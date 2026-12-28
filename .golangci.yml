@@ -1,0 +1,30 @@
+version: "2"
+
+linters:
+  enable:
+    - depguard
+    - gochecksumtype
+  settings:
+    depguard:
+      rules:
+        # The functional core must not do I/O. See CLAUDE.md.
+        pure-core:
+          files:
+            - "**/internal/app/*.go"
+            - "**/internal/cli/*.go"
+            - "**/internal/keymap/*.go"
+            - "**/internal/ui/*.go"
+            - "!$test"
+          deny:
+            - pkg: os
+              desc: pure packages do no I/O; return an app.Effect instead
+            - pkg: net$
+              desc: pure packages do no I/O; return an app.Effect instead
+            - pkg: net/http
+              desc: pure packages do no I/O; return an app.Effect instead
+            - pkg: database/sql
+              desc: pure packages do no I/O; return an app.Effect instead
+            - pkg: charm.land/bubbletea
+              desc: only internal/tui talks to Bubble Tea
+            - pkg: flat9.dev/nvsql/internal/tui
+              desc: pure packages must not import the shell
