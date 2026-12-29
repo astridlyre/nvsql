@@ -27,6 +27,17 @@ var counted = []string{"insert", "update", "delete", "replace", "load"}
 
 // Run implements db.Session.
 func (s *session) Run(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
+	return s.runAfter(ctx, "", statement, limit)
+}
+
+// runAfter runs a statement with something before it. Mistakes are those in the
+// statement.
+func (s *session) runAfter(ctx context.Context, before, statement string, limit db.Limit) (db.Result, error) {
+	result, err := s.run(ctx, before+statement, limit)
+	return result, mistaken(err, before, statement)
+}
+
+func (s *session) run(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
 	if sqltext.FirstWord(statement, syntax) == "" {
 		return db.Result{}, errors.New("no statement")
 	}

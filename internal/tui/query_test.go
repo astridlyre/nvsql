@@ -216,3 +216,12 @@ func TestExplainEndToEnd(t *testing.T) {
 		t.Errorf("the log contains SQL:\n%s", term.logs)
 	}
 }
+
+func TestMistakeEndToEnd(t *testing.T) {
+	term := ready(t, &fakeDB{})
+	term.typeKeys("iselect nme" + esc + "\r")
+	term.waitFor("select nme   Unknown nme here")
+	term.waitFor("Error 1054")
+	term.typeKeys("ccselect 1" + esc)
+	term.wait("the message to go", func(screen string) bool { return !strings.Contains(screen, "Unknown") })
+}

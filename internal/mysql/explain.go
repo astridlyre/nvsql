@@ -30,7 +30,7 @@ var planLimit = db.Limit{Rows: 10_000, Bytes: 16 << 20}
 // most changes. Those get the older table.
 func (s *session) Explain(ctx context.Context, statement string) ([]db.Step, error) {
 	statement = sqltext.Bare(statement, syntax)
-	result, err := s.Run(ctx, "explain format=tree "+statement, planLimit)
+	result, err := s.runAfter(ctx, "explain format=tree ", statement, planLimit)
 	var problem *driver.MySQLError
 	noTree := errors.As(err, &problem) && problem.Number == unknownFormat
 	if err != nil && !noTree {
@@ -41,7 +41,7 @@ func (s *session) Explain(ctx context.Context, statement string) ([]db.Step, err
 			return steps, nil
 		}
 	}
-	result, err = s.Run(ctx, "explain format=traditional "+statement, planLimit)
+	result, err = s.runAfter(ctx, "explain format=traditional ", statement, planLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func (s *session) Measure(ctx context.Context, statement string) ([]db.Step, err
 	if sqltext.Changes(statement, syntax) {
 		return nil, errors.New("not run, because it may change something")
 	}
-	result, err := s.Run(ctx, "explain analyze "+sqltext.Bare(statement, syntax), planLimit)
+	result, err := s.runAfter(ctx, "explain analyze ", sqltext.Bare(statement, syntax), planLimit)
 	if err != nil {
 		return nil, err
 	}

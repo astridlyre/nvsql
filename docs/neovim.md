@@ -219,6 +219,15 @@ for key, direction in pairs({ ['<C-j>'] = 1, ['<C-k>'] = -1 }) do
   end, { expr = true })
 end
 
+-- In normal mode they go to the next and the previous mistake in a statement. If
+-- there is none, they are Vim's own keys here too.
+for key, count in pairs({ ['<C-j>'] = 1, ['<C-k>'] = -1 }) do
+  vim.keymap.set('n', key, function()
+    if #vim.diagnostic.get(0) == 0 then return key end
+    return ('<Cmd>lua vim.diagnostic.jump({ count = %d })<CR>'):format(count)
+  end, { expr = true })
+end
+
 -- Vim's own SQL support: MySQL instead of Oracle, and no mappings that start
 -- with ctrl+c, which would make it slow to leave insert mode.
 vim.g.sql_type_default = 'mysql'

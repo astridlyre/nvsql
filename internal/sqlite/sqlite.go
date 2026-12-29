@@ -97,6 +97,10 @@ func (s *session) Close() error {
 
 // Run implements db.Session.
 func (s *session) Run(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
+	return s.runAfter(ctx, "", statement, limit)
+}
+
+func (s *session) run(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
 	var result db.Result
 	err := s.stoppable(ctx, func() error {
 		var err error

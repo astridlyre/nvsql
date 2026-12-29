@@ -111,6 +111,9 @@ Create a package only when a test needs it.
 - Not everyone wants to be asked before a `DELETE`, so never run a statement the cursor isn't clearly on. When in doubt, `sqltext.At` returns nothing.
 - `sqltext.Changes` decides what asks first. An adapter lists what only reads (`Syntax.Reading`); all else asks, also what we never heard of. While the question is there every key is an answer, and only `y` is a yes.
 - One query runs at a time. Cancelling must keep the session, with its transaction and temporary tables; that's why the MySQL adapter sends `KILL QUERY` instead of cancelling the driver's context.
+- An adapter returns a `db.MistakeError` with what the database says about the place of an error: an offset, or a name and its clause. `sqltext.Locate` finds it in the statement; if it isn't sure, only the line gets the message. A mark on the wrong word is worse than none.
+- A request says where its text is from (`Place`), and that travels with the statement, also through a question or a reconnect. Neovim marks a mistake (`mark` in `queries.lua`) only if the statement is still there, and takes the mark away once its lines change.
+- An `expr` mapping that does its work by itself returns `<Ignore>`. After an empty string Neovim waits for more keys and draws nothing.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
 - Each connection has a file of queries that saves itself. Switching closes the old file in every window, or its statements would run on the new connection; what can't be saved goes to a copy next to it. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
 

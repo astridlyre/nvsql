@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -161,5 +162,35 @@ func TestWhatStepsDo(t *testing.T) {
 		if err != nil || strings.Join(got, ", ") != want {
 			t.Errorf("%s: %q, %v, want %q\n%+v", statement, got, err, want, steps)
 		}
+	}
+}
+
+func TestMistakes(t *testing.T) {
+	session, err := Adapter{}.Open(t.Context(), file(":memory:"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	for _, statement := range []string{"create table people (id integer primary key, name text)", "insert into people values (1, 'a')"} {
+		if _, err := session.Run(t.Context(), statement, everything); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dbtest.Mistakes(t, session, syntax, map[string]string{
+		"«selec» 1": "syntax error",
+		"select 'é',\n 1 from people whre «id» = 1": "syntax error",
+		"select 1 «+»":                                 "incomplete input",
+		"select «'abc»":                                "unrecognized token",
+		"select «nme» from people":                     "no such column: nme",
+		"select «p.nme» from people p":                 "no such column: p.nme",
+		"select «nofn»(1)":                             "no such function: nofn",
+		"select nope from «nope»":                      "no such table: nope",
+		"insert into people (id, «nme») values (1, 2)": "no column named nme",
+	})
+	// This one shows only once it runs.
+	_, err = session.Run(t.Context(), "insert into people values (1, 'b')", everything)
+	var problem *db.MistakeError
+	if !errors.As(err, &problem) || !strings.HasPrefix(problem.Mistake.Message, "UNIQUE constraint failed") {
+		t.Errorf("got %v", err)
 	}
 }

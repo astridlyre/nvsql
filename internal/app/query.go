@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/grid"
@@ -30,6 +31,7 @@ type Run struct {
 	Profile    string // the connection it ran on
 	Connection int    // its ID
 	Statement  string
+	Place      Place // of the statement
 	Status     RunStatus
 	Problem    string
 	Took       time.Duration
@@ -54,9 +56,13 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	if Asking(state) || state.Saving.Open { // the answer must not be to something else than was read
 		return state, nil
 	}
-	statement := strings.TrimSpace(event.Text)
+	statement, start := strings.TrimSpace(event.Text), len(event.Text)-len(strings.TrimLeftFunc(event.Text, unicode.IsSpace))
 	if !event.Selected && state.Connection.familiar() {
-		statement = sqltext.At(event.Text, event.Cursor, currentProfile(state).Syntax)
+		statement, start = sqltext.Find(event.Text, event.Cursor, currentProfile(state).Syntax)
+	}
+	place := event.Place
+	if place.Buffer != 0 {
+		place.At += start
 	}
 	switch {
 	case state.Run.active():
@@ -75,19 +81,19 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 		state.Notice = "No statement here to " + string(event.For) + "."
 		return state, nil
 	case event.For != ToRun:
-		return requestPlan(state, statement, event.For == ToMeasure)
+		return requestPlan(state, statement, place, event.For == ToMeasure)
 	case state.Connection.Status != Connected:
-		state, effects, _ := reopenFor(state, nextStatement(statement, currentProfile(state).Syntax))
+		state, effects, _ := reopenFor(state, nextStatement(statement, place, currentProfile(state).Syntax))
 		return state, effects
 	case state.PromptForMutations && sqltext.Changes(statement, currentProfile(state).Syntax):
-		return ask(state, statement), nil
+		return ask(state, statement, place), nil
 	}
-	return run(state, statement)
+	return run(state, statement, place)
 }
 
-func run(state State, statement string) (State, []Effect) {
+func run(state State, statement string, place Place) (State, []Effect) {
 	state.ResultsHidden, state.Detail.Open = false, false
-	state.Run = Run{ID: state.Run.ID + 1, Profile: currentProfile(state).Name, Connection: state.Connection.ID, Statement: statement, Status: Running}
+	state.Run = Run{ID: state.Run.ID + 1, Profile: currentProfile(state).Name, Connection: state.Connection.ID, Statement: statement, Place: place, Status: Running}
 	return state, []Effect{RunQuery{ID: state.Run.ID, Connection: state.Connection.ID, Statement: statement, Limit: queryLimit}}
 }
 
@@ -116,9 +122,12 @@ func queryFailed(state State, event QueryFailed) (State, []Effect) {
 	state.Run.Status, state.Run.Took, state.Run.Problem = Failed, event.Took, event.Problem
 	if event.Cancelled {
 		state.Run.Status = Cancelled
+		if !event.ConnectionLost {
+			return state, nil
+		}
 	}
 	if !event.ConnectionLost {
-		return state, nil
+		return state, markMistake(state, state.Run, event.Mistake)
 	}
 	return loseConnection(state, event.Problem)
 }

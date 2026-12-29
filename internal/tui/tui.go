@@ -182,6 +182,9 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.OpenQueries:
 		s.log(effect)
 		s.editor.OpenQueries(effect.Path, effect.Adapter)
+	case app.MarkMistake:
+		s.log(effect)
+		s.editor.MarkMistake(effect.Place.Buffer, effect.Place.At, effect.Statement, effect.Start, effect.End, effect.Message)
 	case app.RunQuery:
 		s.log(effect)
 		return s.runQuery(effect)
@@ -238,8 +241,10 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		Hover: func(id int, text string, cursor int) {
 			s.send(app.DescriptionRequested{ID: id, Text: text, Cursor: cursor})
 		},
-		Run: func(text string, cursor int, selected bool, purpose string) {
-			s.send(app.QueryRequested{Text: text, Cursor: cursor, Selected: selected, For: app.Purpose(purpose)})
+		Run: func(r nvim.Request) {
+			s.send(app.QueryRequested{
+				Text: r.Text, Cursor: r.Cursor, Selected: r.Selected, For: app.Purpose(r.Purpose), Place: app.Place{Buffer: r.Buffer, At: r.At},
+			})
 		},
 		Exit: func(err error) { s.send(exited(err)) },
 	}, s.config.Logger)

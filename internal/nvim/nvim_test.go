@@ -21,6 +21,7 @@ type session struct {
 	t      *testing.T
 	exited chan error
 	runs   chan string
+	places chan [2]int // of the texts in runs
 	asks   chan [2]any // id, and the text with the cursor as |
 	hovers chan [2]any // the same for K
 
@@ -40,7 +41,7 @@ func start(t *testing.T, command []string) *session {
 
 func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logger) *session {
 	t.Helper()
-	s := &session{t: t, exited: make(chan error, 1), runs: make(chan string, 10), asks: make(chan [2]any, 100), hovers: make(chan [2]any, 10)}
+	s := &session{t: t, exited: make(chan error, 1), runs: make(chan string, 10), places: make(chan [2]int, 10), asks: make(chan [2]any, 100), hovers: make(chan [2]any, 10)}
 	editor, err := Start(command, setup, Handlers{
 		Redraw: func(events [][]any) {
 			changes, err := screen.Decode(events)
@@ -56,8 +57,9 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 			defer s.mu.Unlock()
 			s.splits = strings.Join(directions, "")
 		},
-		Run: func(text string, cursor int, selected bool, purpose string) {
-			s.runs <- strings.TrimPrefix(purpose+" ", "run ") + fmt.Sprint(cursor, selected, " ", text)
+		Run: func(r Request) {
+			s.places <- [2]int{r.Buffer, r.At}
+			s.runs <- strings.TrimPrefix(r.Purpose+" ", "run ") + fmt.Sprint(r.Cursor, r.Selected, " ", r.Text)
 		},
 		Hover:    func(id int, text string, cursor int) { s.hovers <- [2]any{id, text[:cursor] + "|" + text[cursor:]} },
 		Complete: func(id int, text string, cursor int) { s.asks <- [2]any{id, text[:cursor] + "|" + text[cursor:]} },

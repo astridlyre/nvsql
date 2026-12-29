@@ -179,6 +179,17 @@ type Column struct {
 	Filled bool   // by the database itself, when a row is added
 }
 
+// MistakeError is an error that tells what is wrong with a statement. Run,
+// Explain and Measure may return one.
+type MistakeError struct {
+	Err     error
+	Mistake sqltext.Mistake // in the statement as it was given
+}
+
+func (e *MistakeError) Error() string { return e.Err.Error() }
+
+func (e *MistakeError) Unwrap() error { return e.Err }
+
 // ErrPasswordRejected means that another password might work.
 var ErrPasswordRejected = errors.New("password rejected")
 

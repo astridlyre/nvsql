@@ -20,13 +20,73 @@ local function warn(text)
   end)
 end
 
+-- What is wrong with a statement: underlined, with the message behind the line.
+local mistakes = vim.api.nvim_create_namespace('nvsql')
+local wrong -- the buffer with the mark, and the lines of the statement, if there is one
+
+local function forget()
+  if wrong then
+    vim.diagnostic.reset(mistakes)
+    wrong = nil
+  end
+end
+
+local function contents(buffer)
+  return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, true), '\n')
+end
+
+local function lines(text) return '\n' .. text .. '\n' end
+
+-- Offsets count bytes: at is where the statement starts in the buffer, first and
+-- last are in the statement. Without anything in between, nothing is underlined.
+local function mark(buffer, at, statement, first, last, message)
+  forget()
+  local text = vim.api.nvim_buf_is_loaded(buffer) and contents(buffer) or ''
+  local rest = text:sub(at + #statement + 1)
+  local longer = (statement:sub(-1) .. rest:sub(1, 1)):find('^[%w_$\128-\255][%w_$\128-\255]') -- its last word
+  if text:sub(at + 1, at + #statement) ~= statement or longer then
+    return -- the user has changed it in the meantime
+  end
+  local function place(offset)
+    for row, line in ipairs(vim.api.nvim_buf_get_lines(buffer, 0, -1, true)) do
+      if offset <= #line then
+        return row - 1, offset
+      end
+      offset = offset - #line - 1
+    end
+  end
+  local row, column = place(at + first)
+  local last_row, last_column = place(at + last)
+  vim.diagnostic.config({
+    virtual_text = { prefix = '', spacing = 1 }, underline = last > first, signs = false, update_in_insert = true,
+  }, mistakes)
+  local first_row, final_row = place(at), place(at + #statement)
+  wrong = { buffer = buffer, lines = table.concat(vim.api.nvim_buf_get_lines(buffer, first_row, final_row + 1, true), '\n') }
+  vim.diagnostic.set(mistakes, buffer, { {
+    lnum = row, col = column, end_lnum = last_row, end_col = last_column,
+    message = message, severity = vim.diagnostic.severity.ERROR, source = 'nvsql',
+  } })
+end
+
+vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'TextChangedP' }, {
+  group = group,
+  callback = function(event)
+    if wrong and wrong.buffer == event.buf and not lines(contents(event.buf)):find(lines(wrong.lines), 1, true) then
+      forget()
+    end
+  end,
+})
+
 for _, map in ipairs({
   { key = '<CR>', purpose = 'run', does = 'Run' },
   { key = 'g<CR>', purpose = 'measure', does = 'Run and explain' },
   { key = 'gK', purpose = 'explain', does = 'Explain' },
 }) do
-  local function send(lines, cursor, selected)
-    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, map.purpose)
+  -- at is where the lines start in the buffer, or nil if they aren't in one piece.
+  local function send(lines, cursor, selected, at)
+    vim.schedule(forget) -- what was wrong the last time
+    local buffer = at and vim.api.nvim_get_current_buf() or 0
+    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, map.purpose, buffer, at or 0)
   end
 
   vim.keymap.set('n', map.key, function()
@@ -34,12 +94,16 @@ for _, map in ipairs({
       return map.key
     end
     local row, column = unpack(vim.api.nvim_win_get_cursor(0))
-    send(vim.api.nvim_buf_get_lines(0, 0, -1, true), vim.api.nvim_buf_get_offset(0, row - 1) + column, false)
-    return ''
+    send(vim.api.nvim_buf_get_lines(0, 0, -1, true), vim.api.nvim_buf_get_offset(0, row - 1) + column, false, 0)
+    return '<Ignore>' -- with nothing, Neovim waits for more and draws no changes
   end, { expr = true, desc = map.does .. ' the statement under the cursor' })
 
   vim.keymap.set('x', map.key, function()
-    send(vim.fn.getregion(vim.fn.getpos('v'), vim.fn.getpos('.'), { type = vim.fn.mode() }), 0, true)
+    local from, to, mode = vim.fn.getpos('v'), vim.fn.getpos('.'), vim.fn.mode()
+    local first = (from[2] < to[2] or from[2] == to[2] and from[3] < to[3]) and from or to
+    local start = vim.api.nvim_buf_get_offset(0, first[2] - 1)
+    local at = ({ v = start + first[3] - 1, V = start })[mode] -- and none for a block
+    send(vim.fn.getregion(from, to, { type = mode }), 0, true, at)
     return '<Esc>'
   end, { expr = true, desc = map.does .. ' the selection' })
 end
@@ -231,4 +295,4 @@ vim.api.nvim_create_autocmd('BufEnter', {
   callback = function() created = nil end,
 })
 
-package.loaded['nvsql'] = { open = open }
+package.loaded['nvsql'] = { open = open, mark = mark }

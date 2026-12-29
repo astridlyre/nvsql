@@ -12,6 +12,7 @@ type Next struct {
 	Held      bool   // there was one that may change something, and it won't run
 	Plan      string // the statement to explain
 	Measure   bool   // and to run, for the real numbers
+	Place     Place  // of either
 	Aspect    Aspect // to show of Node
 	Node      Node
 }
@@ -93,11 +94,11 @@ func reopenFor(state State, next Next) (State, []Effect, bool) {
 // nextStatement decides what becomes of a statement that has to wait for a new
 // session. That one lacks the transaction, the temporary tables and the current
 // database a change may count on, so changes wait for another look.
-func nextStatement(statement string, syntax sqltext.Syntax) Next {
+func nextStatement(statement string, place Place, syntax sqltext.Syntax) Next {
 	if sqltext.Changes(statement, syntax) {
 		return Next{Held: true}
 	}
-	return Next{Statement: statement}
+	return Next{Statement: statement, Place: place}
 }
 
 // reopened goes on with what we connected for.
@@ -107,9 +108,9 @@ func reopened(state State, next Next) (State, []Effect) {
 	case next.Held:
 		state.Notice = "Reconnected, but not run: this session has no transaction or temporary tables yet."
 	case next.Statement != "":
-		return run(state, next.Statement)
+		return run(state, next.Statement, next.Place)
 	case next.Plan != "":
-		return explain(state, next.Plan, next.Measure)
+		return explain(state, next.Plan, next.Place, next.Measure)
 	case next.Aspect != "" && state.Focus == Sidebar && state.Selected == next.Node:
 		return inspect(state, next.Aspect)
 	}

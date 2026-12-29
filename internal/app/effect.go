@@ -85,6 +85,16 @@ type Inspect struct {
 	Aspect     Aspect
 }
 
+// MarkMistake shows in Neovim what is wrong with a statement, if that is still
+// there. Start and End are offsets into it; if they are the same, only the line is
+// known.
+type MarkMistake struct {
+	Place      Place
+	Statement  string
+	Start, End int
+	Message    string
+}
+
 // ShowDefinition shows a statement in a tab of its own in Neovim.
 type ShowDefinition struct{ Name, Text string }
 
@@ -173,6 +183,7 @@ func (Tick) isEffect()             {}
 func (Copy) isEffect()             {}
 func (LoadSchema) isEffect()       {}
 func (ShowDefinition) isEffect()   {}
+func (MarkMistake) isEffect()      {}
 func (Inspect) isEffect()          {}
 func (Explain) isEffect()          {}
 func (CancelExplain) isEffect()    {}

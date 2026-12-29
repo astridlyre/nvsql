@@ -44,13 +44,22 @@ type Handlers struct {
 	Reading func(reading bool)
 	// Closed reports that the user closed that tab.
 	Closed func()
-	Colors func(palette bool)                                           // use the palette styles, or the exact ones
-	Run    func(text string, cursor int, selected bool, purpose string) // the user asked to do this with it: "run", "explain" or "measure"
+	Colors func(palette bool) // use the palette styles, or the exact ones
+	Run    func(Request)
 	// Hover asks what the name under the cursor is. Editor.Describe answers.
 	Hover func(id int, text string, cursor int)
 	// Complete asks for suggestions. Editor.Complete answers.
 	Complete func(id int, text string, cursor int)
 	Exit     func(err error) // the process ended; nil means a clean exit
+}
+
+// Request is a text that the user asked to do something with.
+type Request struct {
+	Text       string
+	Cursor     int // byte offset
+	Selected   bool
+	Purpose    string // "run", "explain" or "measure"
+	Buffer, At int    // where the text is from; Buffer is 0 if it isn't in one piece
 }
 
 //go:embed config.lua
@@ -192,6 +201,12 @@ func (e *Editor) OpenQueries(path, adapter string) {
 	e.finish("nvim_exec_lua", "require('nvsql').open(...)", []any{path, adapter})
 }
 
+// MarkMistake shows a message about a piece of a statement, up to the next one. It
+// does nothing if the statement is no longer at that place.
+func (e *Editor) MarkMistake(buffer, at int, statement string, start, end int, message string) {
+	e.finish("nvim_exec_lua", "require('nvsql').mark(...)", []any{buffer, at, statement, start, end, message})
+}
+
 // ShowDefinition shows a statement in a tab of its own, the same one each time.
 func (e *Editor) ShowDefinition(name, text string) {
 	e.finish("nvim_exec_lua", "require('nvsql').show(...)", []any{name, text})
@@ -322,11 +337,11 @@ func (e *Editor) hovered(id int, text string, cursor int) {
 	}
 }
 
-func (e *Editor) run(text string, cursor int, selected bool, purpose string) {
+func (e *Editor) run(text string, cursor int, selected bool, purpose string, buffer, at int) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !e.exited {
-		e.handlers.Run(text, cursor, selected, purpose)
+		e.handlers.Run(Request{Text: text, Cursor: cursor, Selected: selected, Purpose: purpose, Buffer: buffer, At: at})
 	}
 }
 

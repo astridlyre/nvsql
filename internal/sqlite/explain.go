@@ -35,7 +35,7 @@ func workOf(text string) []db.Work {
 
 // Explain implements db.Explainer. SQLite tells the steps, but no estimates.
 func (s *session) Explain(ctx context.Context, statement string) ([]db.Step, error) {
-	result, err := s.Run(ctx, "explain query plan "+sqltext.Bare(statement, syntax), everything)
+	result, err := s.runAfter(ctx, "explain query plan ", sqltext.Bare(statement, syntax), everything)
 	if err != nil {
 		return nil, err
 	}

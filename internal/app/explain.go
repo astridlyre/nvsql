@@ -40,20 +40,20 @@ func unexplainable(statement string, measure bool, syntax sqltext.Syntax) (probl
 }
 
 // requestPlan shows the plan of a statement, connecting again first if need be.
-func requestPlan(state State, statement string, measure bool) (State, []Effect) {
+func requestPlan(state State, statement string, place Place, measure bool) (State, []Effect) {
 	if problem := unexplainable(statement, measure, currentProfile(state).Syntax); problem != "" {
 		state.Notice = problem
 		return state, nil
 	}
-	if again, effects, ok := reopenFor(state, Next{Plan: statement, Measure: measure}); ok {
+	if again, effects, ok := reopenFor(state, Next{Plan: statement, Place: place, Measure: measure}); ok {
 		return again, effects
 	}
-	return explain(state, statement, measure)
+	return explain(state, statement, place, measure)
 }
 
 // explain asks for the plan of a statement and makes room for it. The focus
 // stays, as after running one.
-func explain(state State, statement string, measure bool) (State, []Effect) {
+func explain(state State, statement string, place Place, measure bool) (State, []Effect) {
 	state.Asked = Question{ID: state.Asked.ID + 1, Answered: true} // nothing about a table
 	id, connection := state.Asked.ID, state.Connection.ID
 	state.Planning = Planning{ID: id, Active: true, Connection: connection, Measure: measure}
@@ -61,7 +61,7 @@ func explain(state State, statement string, measure bool) (State, []Effect) {
 	if measure {
 		title = "plan  measured"
 	}
-	state.Detail = Detail{Open: true, Title: title, From: Query, Run: Run{ID: id, Statement: statement, Status: Running}}
+	state.Detail = Detail{Open: true, Title: title, From: Query, Run: Run{ID: id, Statement: statement, Place: place, Status: Running}}
 	state.ResultsHidden = false
 	return state, []Effect{Explain{ID: id, Connection: connection, Statement: statement, Measure: measure}}
 }
@@ -105,6 +105,8 @@ func explainFailed(state State, event ExplainFailed) (State, []Effect) {
 		run.Status, run.Problem = Failed, event.Problem
 		if event.Cancelled {
 			run.Status = Cancelled
+		} else if !event.ConnectionLost {
+			return state, markMistake(state, *run, event.Mistake)
 		}
 	}
 	if event.ConnectionLost && state.Connection.awaits(state.Planning.Connection, Connected) {

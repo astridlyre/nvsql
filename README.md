@@ -158,6 +158,21 @@ These get you started:
 
 Neovim's own keys work in the query pane, so `:qa` quits as well.
 
+### Mistakes
+
+When a statement fails, the results show the whole message. In the editor the place
+is underlined, with a short message behind the line:
+
+```
+select id, nme   Unknown column 'nme' in 'field list'
+           ~~~
+```
+
+`ctrl+j` and `ctrl+k` in normal mode jump there, and so do Neovim's own `]d` and
+`[d`. The mark goes away when you change those lines or run something else. If the
+database doesn't say enough to be sure of the place, only the message shows, at
+the start of the statement.
+
 ### Query plans
 
 `gK` shows how the database would carry out the statement under the cursor, or the

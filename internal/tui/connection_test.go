@@ -85,6 +85,8 @@ func (s fakeSession) Run(ctx context.Context, statement string, _ db.Limit) (db.
 		time.Sleep(50 * time.Millisecond)
 		s.db.record("stopped " + s.name)
 		return db.Result{}, ctx.Err()
+	case "select nme":
+		return db.Result{}, &db.MistakeError{Err: errors.New("Error 1054: nme"), Mistake: sqltext.Mistake{Message: "Unknown nme here", Name: "nme"}}
 	case "gone":
 		return db.Result{}, errors.Join(errors.New("server has gone"), db.ErrSessionLost)
 	}

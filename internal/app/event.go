@@ -5,6 +5,7 @@ import (
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/screen"
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 // Event describes something that happened.
@@ -80,6 +81,13 @@ type QueryRequested struct {
 	Cursor   int     // byte offset in Text
 	Selected bool    // Text is a selection, to be run as it is
 	For      Purpose // only ToRun runs it as it is
+	Place    Place   // of Text
+}
+
+// Place is where a text starts in the editor.
+type Place struct {
+	Buffer int // 0 if it can't be told
+	At     int // byte offset
 }
 
 // Purpose is what to do with a statement.
@@ -102,6 +110,7 @@ type Explained struct {
 type ExplainFailed struct {
 	ID             int
 	Problem        string
+	Mistake        sqltext.Mistake
 	Cancelled      bool
 	ConnectionLost bool
 }
@@ -117,6 +126,7 @@ type QueryFinished struct {
 type QueryFailed struct {
 	ID             int
 	Problem        string
+	Mistake        sqltext.Mistake
 	Took           time.Duration
 	Cancelled      bool
 	ConnectionLost bool

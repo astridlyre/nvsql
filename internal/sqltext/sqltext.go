@@ -74,6 +74,12 @@ type span struct{ start, bodyEnd, end int }
 // "" when the cursor isn't clearly on one: running the wrong statement is worse
 // than running none.
 func At(text string, cursor int, syntax Syntax) string {
+	statement, _ := Find(text, cursor, syntax)
+	return statement
+}
+
+// Find is At, and also tells where the statement starts.
+func Find(text string, cursor int, syntax Syntax) (statement string, start int) {
 	cursor = min(max(cursor, 0), len(text))
 	spans := split(text, syntax)
 	for _, near := range []func(span) bool{
@@ -84,11 +90,11 @@ func At(text string, cursor int, syntax Syntax) string {
 		// The last one, for when several end on the cursor's line.
 		for _, s := range slices.Backward(spans) {
 			if near(s) {
-				return text[s.start:s.bodyEnd]
+				return text[s.start:s.bodyEnd], s.start
 			}
 		}
 	}
-	return ""
+	return "", 0
 }
 
 func sameLine(text string) bool { return !strings.Contains(text, "\n") }

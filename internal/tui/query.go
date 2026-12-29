@@ -9,6 +9,7 @@ import (
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 // slot is a kind of work that may take long. There is one job of each at most.
@@ -111,7 +112,7 @@ func (s *shell) runQuery(effect app.RunQuery) tea.Cmd {
 		s.config.Logger.Info("query ended", "took", took, "rows", len(result.Rows), "failed", err != nil)
 		if err != nil {
 			return app.QueryFailed{
-				ID: effect.ID, Problem: err.Error(), Took: took,
+				ID: effect.ID, Problem: err.Error(), Mistake: mistakeIn(err), Took: took,
 				Cancelled: errors.Is(err, context.Canceled), ConnectionLost: errors.Is(err, db.ErrSessionLost),
 			}
 		}
@@ -142,12 +143,20 @@ func (s *shell) explain(effect app.Explain) tea.Cmd {
 		s.config.Logger.Info("plan ended", "took", took, "steps", len(steps), "failed", err != nil)
 		if err != nil { // not logged, as it may quote the statement
 			return app.ExplainFailed{
-				ID: effect.ID, Problem: err.Error(),
+				ID: effect.ID, Problem: err.Error(), Mistake: mistakeIn(err),
 				Cancelled: errors.Is(err, context.Canceled), ConnectionLost: errors.Is(err, db.ErrSessionLost),
 			}
 		}
 		return app.Explained{ID: effect.ID, Steps: steps, Took: took}
 	}
+}
+
+func mistakeIn(err error) sqltext.Mistake {
+	var problem *db.MistakeError
+	if errors.As(err, &problem) {
+		return problem.Mistake
+	}
+	return sqltext.Mistake{}
 }
 
 // countRows says nothing if it can't tell: the user didn't ask.
