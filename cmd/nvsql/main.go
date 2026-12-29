@@ -105,6 +105,9 @@ func start(w world) error {
 	if state.QueryDir, err = config.QueryDir(w.getenv); err != nil {
 		return err
 	}
+	if state.SavedDir, err = config.SavedDir(w.getenv); err != nil {
+		return err
+	}
 	if state.HistoryDir, err = config.HistoryDir(w.getenv); err != nil {
 		return err
 	}

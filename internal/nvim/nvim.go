@@ -42,8 +42,11 @@ type Handlers struct {
 	Splits func(directions []string) // which of h, j, k, l lead to another split
 	// Reading reports whether the tab made by ShowDefinition is the current one.
 	Reading func(reading bool)
-	// History reports that the user wants to see what ran.
-	History func()
+	// Show reports that the user wants to see a list, such as "history".
+	Show func(list string)
+	// Save reports a text to save, or the statement at the cursor in it. The name
+	// may be empty.
+	Save func(text string, cursor int, selected bool, name string)
 	// Closed reports that the user closed that tab.
 	Closed func()
 	Colors func(palette bool) // use the palette styles, or the exact ones
@@ -128,7 +131,8 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 		endpoint.Register("nvsql_run", e.run),
 		endpoint.Register("nvsql_colors", e.colors),
 		endpoint.Register("nvsql_reading", e.reading),
-		endpoint.Register("nvsql_history", e.history),
+		endpoint.Register("nvsql_show", e.show),
+		endpoint.Register("nvsql_save", e.save),
 		endpoint.Register("nvsql_closed", e.closed),
 		endpoint.Register("nvsql_complete", e.asked),
 		endpoint.Register("nvsql_hover", e.hovered),
@@ -329,11 +333,19 @@ func (e *Editor) reading(reading bool) {
 	}
 }
 
-func (e *Editor) history() {
+func (e *Editor) save(text string, cursor int, selected bool, name string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !e.exited {
-		e.handlers.History()
+		e.handlers.Save(text, cursor, selected, name)
+	}
+}
+
+func (e *Editor) show(list string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.Show(list)
 	}
 }
 

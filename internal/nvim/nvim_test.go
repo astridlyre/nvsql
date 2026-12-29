@@ -69,7 +69,10 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 			defer s.mu.Unlock()
 			s.reading = reading
 		},
-		History: func() { s.runs <- "history" },
+		Show: func(list string) { s.runs <- list },
+		Save: func(text string, cursor int, selected bool, name string) {
+			s.runs <- fmt.Sprintf("save %q %d %v %s", name, cursor, selected, text)
+		},
 		Closed: func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()

@@ -102,6 +102,21 @@ type LoadHistory struct {
 	Path string
 }
 
+// LoadQueries answers with QueriesLoaded: those in a folder.
+type LoadQueries struct {
+	ID     int
+	Folder string
+}
+
+// SaveQuery writes a query to a file, and answers with QuerySaved.
+type SaveQuery struct {
+	Path, Name, Text string
+	Replace          bool // there may be one already
+}
+
+// DeleteQuery answers with QueryDeleted.
+type DeleteQuery struct{ Path, Name string }
+
 // PutText adds text at the end of what the user is editing, or of the queries if
 // that can't be changed.
 type PutText struct {
@@ -182,8 +197,9 @@ type ListFolders struct {
 
 // CheckFile asks whether a file can be written. The answer is FileChecked.
 type CheckFile struct {
-	ID   int
-	Path string
+	ID      int
+	Path    string
+	Private bool // it is for our own folder, which may not be there yet
 }
 
 // Export writes rows to a file: those the statement gives, or the result if
@@ -219,6 +235,9 @@ func (MarkMistake) isEffect()      {}
 func (NoteOutcome) isEffect()      {}
 func (Remember) isEffect()         {}
 func (LoadHistory) isEffect()      {}
+func (LoadQueries) isEffect()      {}
+func (SaveQuery) isEffect()        {}
+func (DeleteQuery) isEffect()      {}
 func (PutText) isEffect()          {}
 func (Inspect) isEffect()          {}
 func (Explain) isEffect()          {}

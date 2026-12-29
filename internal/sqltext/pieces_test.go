@@ -91,3 +91,15 @@ func TestPiecesLeaveNothingOut(t *testing.T) {
 		check(text[at:])
 	}
 }
+
+func TestClosed(t *testing.T) {
+	for text, want := range map[string]string{
+		"select 1": "select 1;", "select 1;": "select 1;", "select 1 ; -- x": "select 1 ; -- x", "a; b\n": "a; b;\n",
+		"select 1 -- x\n": "select 1; -- x\n", "-- only words": "-- only words", "": "",
+		"delimiter $$\ncreate procedure p() begin end$$\ndelimiter ;\n": "delimiter $$\ncreate procedure p() begin end$$\ndelimiter ;\n",
+	} {
+		if got := Closed(text, mysql); got != want {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+}

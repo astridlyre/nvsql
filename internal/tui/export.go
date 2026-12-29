@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"path/filepath"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -33,6 +34,11 @@ func checkFile(effect app.CheckFile) tea.Cmd {
 		path, err := files.Resolve(effect.Path)
 		if err != nil {
 			return app.FileChecked{ID: effect.ID, Problem: err.Error()}
+		}
+		if effect.Private {
+			if err := makeOurs(filepath.Dir(path)); err != nil {
+				return app.FileChecked{ID: effect.ID, Problem: err.Error()}
+			}
 		}
 		exists, err := files.Check(path)
 		if err != nil {

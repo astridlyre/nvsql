@@ -141,6 +141,7 @@ These get you started:
 | ----------------- | ---------------------------- | ---------------------------------------------------- |
 | Everywhere        | `ctrl+w` and `h` `j` `k` `l` | go to another pane                                   |
 |                   | `g` `l`                      | list what you ran; `enter` puts it in the query pane |
+|                   | `g` `s`                      | list the queries you saved with `:NvsqlSave`         |
 |                   | `ctrl+w p`                   | go back to the pane before                           |
 | Query             | `enter`                      | run the statement under the cursor, or the selection |
 |                   | `gK`                         | show the plan of that statement, without running it  |
@@ -257,6 +258,13 @@ refused, and SQLite can't do this.
   but other values in your SQL are kept: `history = false` turns it off, at the top
   of the config or for a single connection. What is already there stays until you
   delete the file.
+- `:NvsqlSave top customers` keeps the statement under the cursor under that name, and
+  `:'<,'>NvsqlSave` the lines you selected. In the history, `s` does so. `g` `s` lists
+  what you saved for this connection: `enter` puts a copy below your queries, `s`
+  saves it under another name and `D` deletes it. To change one, save it again under
+  the same name. They are ordinary files in `~/.local/share/nvsql/saved`, so you can
+  add, edit and rename them there. nvsql leaves nothing out of them, passwords
+  included.
 - An export has all rows. To get them it runs the statement again, but never one
   that may change something: then you get the rows you see.
 - Copying uses `wl-copy`, `xclip`, `xsel` or `pbcopy`. Without one, for example

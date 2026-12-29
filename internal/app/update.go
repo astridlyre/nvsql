@@ -72,8 +72,16 @@ func handle(state State, event Event) (State, []Effect) {
 		}
 	case EditorSplitsChanged:
 		state.Editor.Splits = event.Directions
-	case HistoryRequested:
-		return openHistory(state)
+	case ListRequested:
+		return openList(state, event.List)
+	case SaveRequested:
+		return requestSave(state, event)
+	case QueriesLoaded:
+		return queriesLoaded(state, event), nil
+	case QuerySaved:
+		return querySaved(state, event)
+	case QueryDeleted:
+		return queryDeleted(state, event), nil
 	case HistoryLoaded:
 		return historyLoaded(state, event), nil
 	case NotRemembered:
@@ -249,6 +257,8 @@ func KeyContext(state State) keymap.Context {
 		return answerContext(state)
 	case state.Saving.Exists:
 		return keymap.Replacing
+	case state.Saving.Open && state.Saving.Query.Text != "":
+		return keymap.Titling
 	case state.Saving.Open:
 		return keymap.Naming
 	case state.Search.Open:
@@ -263,8 +273,8 @@ func KeyContext(state State) keymap.Context {
 		return keymap.List
 	case state.Focus == Results && InRecord(state):
 		return keymap.Record
-	case state.Focus == Results && state.Detail.Open && state.Detail.History:
-		return keymap.History
+	case state.Focus == Results && state.Detail.Open && state.Detail.List != "":
+		return lists[state.Detail.List].keys
 	case state.Focus == Results && state.Detail.Open:
 		return keymap.Detail
 	case state.Focus == Results && state.Batch.Shown:
@@ -319,7 +329,7 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.SaveFile:
 		return checkName(state)
 	case keymap.ReplaceFile:
-		return startExport(state, true)
+		return finishNaming(state, true)
 	case keymap.KeepFile:
 		state.Saving.Exists = false
 	case keymap.CancelSaving:
@@ -378,11 +388,17 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.FindPrevious:
 		return searchAgain(state, -1), nil
 	case keymap.ShowHistory:
-		return openHistory(state)
+		return openList(state, PastRuns)
+	case keymap.ShowSaved:
+		return openList(state, SavedQueries)
+	case keymap.SaveEntry:
+		return saveEntry(state), nil
+	case keymap.DeleteQuery:
+		return askDelete(state), nil
 	case keymap.PutStatement:
-		return putEntry(state, false)
+		return putSelected(state)
 	case keymap.PutBlock:
-		return putEntry(state, true)
+		return putBlock(state)
 	case keymap.OpenStatement:
 		return openStatement(state)
 	case keymap.OpenRecord:

@@ -109,7 +109,7 @@ func past() HistoryLoaded {
 }
 
 func TestShowingTheHistory(t *testing.T) {
-	for _, open := range []Event{HistoryRequested{}, nil} {
+	for _, open := range []Event{ListRequested{List: PastRuns}, nil} {
 		state := recording()
 		events := []Event{open}
 		if open == nil {
@@ -151,31 +151,31 @@ func TestShowingTheHistory(t *testing.T) {
 
 	// It covers a result, and leads back to it.
 	result, _ := play(recording(), []Event{one("select 1"), gave(1, 9)})
-	state, _ := play(result, []Event{HistoryRequested{}, past()})
+	state, _ := play(result, []Event{ListRequested{List: PastRuns}, past()})
 	if back, _ := play(state, keys("q")); !reflect.DeepEqual(Shown(back), Shown(result)) || back.Focus != Query || back.ResultsHidden {
 		t.Errorf("back at %+v, focus %s", Shown(back), back.Focus)
 	}
 	if late, _ := play(state, append(keys("esc"), past())); late.Detail.Open {
 		t.Error("a late answer opens it again")
 	}
-	if late, _ := play(result, []Event{HistoryRequested{}, HistoryRequested{}, past()}); Shown(late).Status != Running {
+	if late, _ := play(result, []Event{ListRequested{List: PastRuns}, ListRequested{List: PastRuns}, past()}); Shown(late).Status != Running {
 		t.Error("an answer to an earlier question counts")
 	}
-	if failed, _ := play(result, []Event{HistoryRequested{}, HistoryLoaded{ID: 1, Problem: "no permission"}}); Shown(failed).Problem != "no permission" {
+	if failed, _ := play(result, []Event{ListRequested{List: PastRuns}, HistoryLoaded{ID: 1, Problem: "no permission"}}); Shown(failed).Problem != "no permission" {
 		t.Errorf("failed: %+v", Shown(failed))
 	}
 
 	off := recording()
 	off.Profiles[0].History = false
 	for name, state := range map[string]State{"off": off, "not connected": atQuery(local)} {
-		if got, effects := play(state, []Event{HistoryRequested{}}); got.Detail.Open || len(only[LoadHistory](effects)) > 0 || got.Notice == "" {
+		if got, effects := play(state, []Event{ListRequested{List: PastRuns}}); got.Detail.Open || len(only[LoadHistory](effects)) > 0 || got.Notice == "" {
 			t.Errorf("%s: %+v", name, got.Detail)
 		}
 	}
 }
 
 func TestPuttingItBack(t *testing.T) {
-	state, _ := play(recording(), []Event{HistoryRequested{}, past()})
+	state, _ := play(recording(), []Event{ListRequested{List: PastRuns}, past()})
 	const block = "begin;\n-- left out, may contain a password\ncommit;\n"
 	for typed, want := range map[string]string{
 		"enter": "commit;\n", "g g enter": "select\n  1;\n", "P": block, "g g j P": block, "g g P": "select\n  1;\n",
@@ -196,7 +196,7 @@ func TestPuttingItBack(t *testing.T) {
 	if got, effects := play(stopped, keys("enter")); len(only[PutText](effects)) > 0 || !strings.Contains(got.Notice, "Neovim") {
 		t.Errorf("without Neovim: %v", effects)
 	}
-	empty, _ := play(recording(), []Event{HistoryRequested{}, HistoryLoaded{ID: 1}})
+	empty, _ := play(recording(), []Event{ListRequested{List: PastRuns}, HistoryLoaded{ID: 1}})
 	if _, effects := play(empty, keys("enter P y c")); len(effects) > 0 {
 		t.Errorf("empty: %v", effects)
 	}

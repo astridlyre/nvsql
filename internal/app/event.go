@@ -136,8 +136,31 @@ type QueryFailed struct {
 	Transaction    Transaction
 }
 
-// HistoryRequested reports that the user wants to see the history.
-type HistoryRequested struct{}
+// ListRequested reports that the user wants to see a list.
+type ListRequested struct{ List List }
+
+// SaveRequested reports that the user wants to keep a statement, or what they
+// selected, under a name. Without a name we ask for one.
+type SaveRequested struct {
+	Text     string
+	Cursor   int // byte offset
+	Selected bool
+	Name     string
+}
+
+// QueriesLoaded answers LoadQueries.
+type QueriesLoaded struct {
+	ID      int
+	Now     time.Time
+	Queries []SavedQuery
+	Problem string
+}
+
+// QuerySaved answers SaveQuery.
+type QuerySaved struct{ Name, Problem string }
+
+// QueryDeleted answers DeleteQuery.
+type QueryDeleted struct{ Name, Problem string }
 
 // HistoryLoaded answers LoadHistory. Now is when, for the times.
 type HistoryLoaded struct {
@@ -253,7 +276,11 @@ func (RetryDue) isEvent()             {}
 func (Ticked) isEvent()               {}
 func (Copied) isEvent()               {}
 func (CopyFailed) isEvent()           {}
-func (HistoryRequested) isEvent()     {}
+func (ListRequested) isEvent()        {}
+func (SaveRequested) isEvent()        {}
+func (QueriesLoaded) isEvent()        {}
+func (QuerySaved) isEvent()           {}
+func (QueryDeleted) isEvent()         {}
 func (HistoryLoaded) isEvent()        {}
 func (NotRemembered) isEvent()        {}
 func (SchemaLoaded) isEvent()         {}

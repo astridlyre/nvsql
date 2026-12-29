@@ -58,12 +58,15 @@ func statusBar(state app.State) string {
 	return fit(line, state.Width)
 }
 
-// question asks whether to leave, or to run a statement, as much of it as fits before the
+// question asks whether to leave, delete or run something, as much of it as fits before the
 // keys for the answer.
 func question(state app.State, keys string, room int) string {
 	asked, leaving := leavingQuestions[state.Confirmation.Leaving]
 	if !leaving {
 		asked = "Run " + grid.Clean(state.Confirmation.Summary)
+	}
+	if state.Confirmation.Deleting != "" {
+		asked = "Delete " + grid.Clean(state.Confirmation.Summary)
 	}
 	space := room - lipgloss.Width(keys) - len(between+" ? ")
 	text := " " + ansi.Truncate(asked, max(space, 0), "…") + "? "
@@ -109,7 +112,7 @@ func statusItems(state app.State) []keymap.Entry {
 	}
 	run := app.Shown(state)
 	rows := len(run.Result.Rows)
-	if !slices.Contains([]keymap.Context{keymap.Grid, keymap.Looking, keymap.Overview, keymap.History, keymap.Detail, keymap.Record}, context) {
+	if !slices.Contains([]keymap.Context{keymap.Grid, keymap.Looking, keymap.Overview, keymap.History, keymap.Saved, keymap.Detail, keymap.Record}, context) {
 		return keymap.Hints(keymap.Default, context)
 	}
 	if rows == 0 {
@@ -187,7 +190,10 @@ func namePrompt(state app.State, room int) (text string, cursor int) {
 		return notice.Render(" Replace "+name+"? ") + surface.Render(between) + keys, -1
 	}
 
-	question := " Export " + exportedRows(state) + " as " + strings.ToUpper(string(saving.Format)) + " to "
+	question := " Save query as "
+	if saving.Query.Text == "" {
+		question = " Export " + exportedRows(state) + " as " + strings.ToUpper(string(saving.Format)) + " to "
+	}
 	news := saving.Problem
 	if len(saving.Folders) > 0 {
 		news = grid.Clean(strings.Join(saving.Folders, "/  ") + "/")

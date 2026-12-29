@@ -358,13 +358,25 @@ vim.api.nvim_create_autocmd('BufEnter', {
   callback = function() created = nil end,
 })
 
-vim.keymap.set('n', 'gl', function()
-  if vim.fn.getcmdwintype() ~= '' then
-    return 'gl'
-  end
-  vim.rpcnotify(channel, 'nvsql_history')
-  return '<Ignore>'
-end, { expr = true, desc = 'Show the history' })
+for key, list in pairs({ gl = 'history', gs = 'saved queries' }) do
+  vim.keymap.set('n', key, function()
+    if vim.fn.getcmdwintype() ~= '' then
+      return key
+    end
+    vim.rpcnotify(channel, 'nvsql_show', list)
+    return '<Ignore>'
+  end, { expr = true, desc = 'Show the ' .. list })
+end
+
+-- Without a range it is the statement under the cursor, otherwise those lines.
+vim.api.nvim_create_user_command('NvsqlSave', function(command)
+  local selected = command.range > 0
+  local row, column = unpack(vim.api.nvim_win_get_cursor(0))
+  local first, last = selected and command.line1 - 1 or 0, selected and command.line2 or -1
+  local lines = vim.api.nvim_buf_get_lines(0, first, last, true)
+  local cursor = selected and 0 or vim.api.nvim_buf_get_offset(0, row - 1) + column
+  vim.rpcnotify(channel, 'nvsql_save', table.concat(lines, '\n'), cursor, selected, command.args)
+end, { nargs = '*', range = true, desc = 'Save the statement under the cursor, or the selected lines' })
 
 local function writable()
   return vim.bo.buftype == '' and vim.bo.modifiable and not vim.bo.readonly

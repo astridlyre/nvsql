@@ -38,6 +38,9 @@ func TestRenderGolden(t *testing.T) {
 			Profiles: []config.Profile{{Name: "work"}}, Connection: app.Connection{Status: app.Connected},
 			Run: app.Run{Status: app.Succeeded, Profile: "work", Took: 1234567890, Result: people, Widths: []int{2, 4, 4}, Row: 1}}},
 		{golden: "history", state: pastState()},
+		{golden: "saved", state: savedState("")},
+		{golden: "saving", state: savedState("s")},
+		{golden: "deleting", state: savedState("D")},
 		{golden: "record", state: wholeRow(80, 16)},
 		{golden: "working", state: working(app.Results)},
 		{golden: "tree", state: treeState()},
@@ -324,7 +327,7 @@ func BenchmarkRenderManyTables(b *testing.B) {
 func pastState() app.State {
 	noon := time.Date(2026, 5, 4, 12, 0, 0, 0, time.UTC)
 	state := app.State{Width: 80, Height: 20, Focus: app.Query, HistoryDir: "/h", Connection: app.Connection{ID: 1, Status: app.Connected}, Profiles: []config.Profile{{Name: "work", History: true}}}
-	state, _ = app.Update(state, app.HistoryRequested{})
+	state, _ = app.Update(state, app.ListRequested{List: app.PastRuns})
 	state, _ = app.Update(state, app.HistoryLoaded{ID: 1, Now: noon, Entries: []app.Entry{
 		{When: noon.AddDate(0, 0, -1), Statement: "select *\nfrom customers\nwhere id = 7", Outcome: "1 row", Took: 3 * time.Millisecond, Database: "shop"},
 		{When: noon.Add(-time.Hour), Statement: "begin", Outcome: "done", Batch: "a"},
@@ -332,5 +335,20 @@ func pastState() app.State {
 		{When: noon.Add(-time.Hour), Statement: "commit", Outcome: "not run", Batch: "a"},
 		{When: noon.Add(-time.Minute), Statement: "delete from customers", Outcome: "failed: Table 'x' doesn't exist"},
 	}})
+	return state
+}
+
+// savedState shows the saved queries, after a key.
+func savedState(key string) app.State {
+	noon := time.Date(2026, 5, 4, 12, 0, 0, 0, time.UTC)
+	state := app.State{Width: 80, Height: 8, Focus: app.Query, SavedDir: "/s", Connection: app.Connection{ID: 1, Status: app.Connected}, Profiles: []config.Profile{{Name: "work"}}}
+	state, _ = app.Update(state, app.ListRequested{List: app.SavedQueries})
+	state, _ = app.Update(state, app.QueriesLoaded{ID: 1, Now: noon, Queries: []app.SavedQuery{
+		{Name: "big", Problem: "too big", Changed: noon}, {Name: "top customers", Text: "select *\nfrom customers", Changed: noon.AddDate(0, 0, -1)},
+	}})
+	state, _ = app.Update(state, app.KeyPressed{Key: "j", Text: "j"})
+	if key != "" {
+		state, _ = app.Update(state, app.KeyPressed{Key: key, Text: key})
+	}
 	return state
 }

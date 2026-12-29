@@ -71,5 +71,8 @@ func answerContext(state State) keymap.Context {
 	if state.Confirmation.Leaving != "" {
 		return keymap.Abandoning
 	}
+	if state.Confirmation.Deleting != "" {
+		return keymap.Deleting
+	}
 	return keymap.Confirming
 }

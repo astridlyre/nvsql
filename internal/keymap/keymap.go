@@ -20,6 +20,12 @@ const (
 	Overview Context = "overview"
 	// History is the list of what ran before.
 	History Context = "history"
+	// Saved is the list of saved queries.
+	Saved Context = "saved"
+	// Titling is the prompt for the name of a query.
+	Titling Context = "titling"
+	// Deleting is the question whether to delete a query.
+	Deleting Context = "deleting"
 	// Detail is the same pane while it shows something about a table.
 	Detail Context = "detail"
 	// List is the sidebar, at a connection to choose.
@@ -89,6 +95,9 @@ const (
 	ShowDefinition   Action = "show definition"
 	CloseDetail      Action = "close detail"
 	ShowHistory      Action = "show history"
+	ShowSaved        Action = "show saved"
+	SaveEntry        Action = "save entry"
+	DeleteQuery      Action = "delete query"
 	PutStatement     Action = "put statement"
 	PutBlock         Action = "put block"
 	OpenStatement    Action = "open statement"
@@ -214,12 +223,12 @@ var sections = []struct {
 	{"Results", []Context{Grid}},
 	{"Several statements", []Context{Overview}},
 	{"History", []Context{History}},
+	{"Saved queries", []Context{Saved}},
 	{"Whole row", []Context{Record}},
 	{"Connections", []Context{List}},
 	{"Tables", []Context{Table}},
 	{"Procedures, events", []Context{Routine}},
 	{"Query", []Context{Query}},
-	{"Definition", []Context{Reading}},
 }
 
 // group collects the keys that share a prefix and a description.
@@ -254,13 +263,13 @@ func entries(groups []group, separator string) []Entry {
 
 var (
 	// panels are the panes outside the editor.
-	panels = []Context{Grid, Looking, Overview, History, Detail, Record, Waiting, List, Branch, Table, Routine}
+	panels = []Context{Grid, Looking, Overview, History, Saved, Detail, Record, Waiting, List, Branch, Table, Routine}
 	// lists are the panes with something to move through.
-	lists = []Context{List, Branch, Table, Routine, Grid, Looking, Overview, History, Detail, Record}
+	lists = []Context{List, Branch, Table, Routine, Grid, Looking, Overview, History, Saved, Detail, Record}
 	// tables are the panes with columns.
-	tables = []Context{Grid, Looking, Overview, History, Detail}
+	tables = []Context{Grid, Looking, Overview, History, Saved, Detail}
 	// rows are the panes with rows of a table.
-	rows = []Context{Grid, Looking, Overview, History, Detail, Record}
+	rows = []Context{Grid, Looking, Overview, History, Saved, Detail, Record}
 	// tree is the sidebar, below a connection.
 	tree = []Context{Branch, Table, Routine}
 	// nodes is the part of it that opens and closes.
@@ -268,9 +277,9 @@ var (
 	// editor is where the keys go to Neovim.
 	editor = []Context{Query, Reading}
 	// typing are the prompts with a cursor.
-	typing = []Context{Naming, Searching}
+	typing = []Context{Naming, Titling, Searching}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Looking, Overview, History, Detail, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
+	moving = []Context{Grid, Looking, Overview, History, Saved, Detail, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
@@ -285,28 +294,32 @@ var Default = []Binding{
 	{In: []Context{Table}, Keys: []string{"i"}, Action: ShowIndexes, Help: "indexes", Hint: true},
 	{In: []Context{Table}, Keys: []string{"s"}, Action: ShowDefinition, Help: "create table", Hint: true},
 	{In: []Context{Routine}, Keys: []string{"s", "enter"}, Action: ShowDefinition, Help: "definition", Hint: true},
-	{In: []Context{Looking, History, Detail}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back to results", Hint: true},
+	{In: []Context{Looking, History, Saved, Detail}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back to results", Hint: true},
 	{In: []Context{List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results"},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: editor},
 	{In: []Context{Query}, Keys: []string{"gK"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: editor},
 	{In: moving, Keys: []string{"g l"}, Action: ShowHistory, Help: "history", Inside: editor},
+	{In: moving, Keys: []string{"g s"}, Action: ShowSaved, Help: "saved", Inside: editor},
 	{In: []Context{Query}, Keys: []string{"g enter"}, Action: MeasureStatement, Help: "run and explain", Inside: editor},
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: editor},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
-	{In: []Context{Query, Reading, Grid, Looking, Overview, History, Detail, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query, Reading, Grid, Looking, Overview, History, Saved, Detail, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
 	{In: []Context{Prompt}, Keys: []string{"ctrl+u", "ctrl+w"}, Action: EraseAll, Help: "erase all"},
 	{In: []Context{Confirming}, Keys: []string{"y"}, Action: ConfirmRun, Help: "run", Hint: true},
 	{In: []Context{Confirming}, Keys: []string{"n", "esc", "ctrl+c"}, Action: DeclineRun, Help: "cancel", Hint: true},
+	{In: []Context{Deleting}, Keys: []string{"y"}, Action: ConfirmRun, Help: "delete", Hint: true},
+	{In: []Context{Deleting}, Keys: []string{"n", "esc", "ctrl+c"}, Action: DeclineRun, Help: "keep", Hint: true},
 	{In: []Context{Abandoning}, Keys: []string{"y"}, Action: ConfirmRun, Help: "roll back", Hint: true},
 	{In: []Context{Abandoning}, Keys: []string{"n", "esc", "ctrl+c"}, Action: DeclineRun, Help: "stay", Hint: true},
 	{In: []Context{Naming}, Keys: []string{"enter"}, Action: SaveFile, Help: "export", Hint: true},
 	{In: []Context{Naming}, Keys: []string{"tab"}, Action: CompleteFolder, Help: "folders", Hint: true},
-	{In: []Context{Naming}, Keys: []string{"esc", "ctrl+c"}, Action: CancelSaving, Help: "cancel", Hint: true},
+	{In: []Context{Titling}, Keys: []string{"enter"}, Action: SaveFile, Help: "save", Hint: true},
+	{In: []Context{Naming, Titling}, Keys: []string{"esc", "ctrl+c"}, Action: CancelSaving, Help: "cancel", Hint: true},
 	{In: []Context{Searching}, Keys: []string{"enter"}, Action: AcceptSearch, Help: "go there", Hint: true},
 	{In: []Context{Searching}, Keys: []string{"esc", "ctrl+c"}, Action: CancelSearch, Help: "cancel", Hint: true},
 	{In: typing, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
@@ -323,8 +336,10 @@ var Default = []Binding{
 	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
 
 	{In: []Context{Grid, Looking, Detail}, Keys: []string{"enter"}, Action: OpenRecord, Help: "whole row", Hint: true},
-	{In: []Context{History}, Keys: []string{"enter"}, Action: PutStatement, Help: "put in query", Hint: true},
+	{In: []Context{History, Saved}, Keys: []string{"enter"}, Action: PutStatement, Help: "put in query", Hint: true},
 	{In: []Context{History}, Keys: []string{"P"}, Action: PutBlock, Help: "put its block", Hint: true},
+	{In: []Context{History, Saved}, Keys: []string{"s"}, Action: SaveEntry, Help: "save as", Hint: true},
+	{In: []Context{Saved}, Keys: []string{"D"}, Action: DeleteQuery, Help: "delete", Hint: true},
 	{In: []Context{Overview}, Keys: []string{"enter"}, Action: OpenStatement, Help: "its result", Hint: true},
 	{In: []Context{Record}, Keys: []string{"esc", "q"}, Action: CloseRecord, Help: "back", Hint: true},
 	{In: []Context{Record}, Keys: []string{"h", "left"}, Action: PreviousRow, Help: "other rows", Hint: true},

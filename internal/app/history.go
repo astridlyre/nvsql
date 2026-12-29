@@ -101,32 +101,9 @@ func fileFor(state State, dir, ending string) string {
 
 func historyPath(state State) string { return fileFor(state, state.HistoryDir, ".jsonl") }
 
-// openHistory shows what ran on this connection, in place of the results.
-func openHistory(state State) (State, []Effect) {
-	switch {
-	case Asking(state) || state.Saving.Open:
-		return state, nil
-	case !state.Connection.familiar():
-		state.Notice = "Not connected. Choose a connection in the sidebar."
-		return state, nil
-	case !currentProfile(state).History || state.HistoryDir == "":
-		state.Notice = "The history of this connection is turned off."
-		return state, nil
-	}
-	from, hid := state.Focus, state.ResultsHidden
-	if state.Detail.Open { // that goes, so esc leads back to where it came from
-		from, hid = state.Detail.From, state.Detail.Hid
-	}
-	state, effects := stopPlanning(state)
-	state.Asked = Question{ID: state.Asked.ID + 1, Answered: true} // nothing about a table
-	state.Detail = Detail{Open: true, History: true, Title: "history", From: from, Hid: hid, Run: Run{ID: state.Asked.ID, Status: Running}}
-	state.ResultsHidden = false
-	return focus(state, Results), append(effects, LoadHistory{ID: state.Asked.ID, Path: historyPath(state)})
-}
-
 func historyLoaded(state State, event HistoryLoaded) State {
 	run := &state.Detail.Run // our own copy
-	if !state.Detail.Open || !state.Detail.History || run.ID != event.ID {
+	if !state.Detail.Open || state.Detail.List != PastRuns || run.ID != event.ID {
 		return state
 	}
 	if event.Problem != "" {
@@ -187,23 +164,18 @@ func bracket(entries []Entry, i int) string {
 	return brackets[[2]bool{i > 0 && entries[i-1].Batch == batch, i+1 < len(entries) && entries[i+1].Batch == batch}]
 }
 
-// putEntry puts the selected statement where the user writes, or all that ran
-// together with it. It never runs anything.
-func putEntry(state State, block bool) (State, []Effect) {
-	if !state.Detail.History || len(state.Detail.Entries) == 0 {
+// putBlock puts back all that ran together with the selected statement.
+func putBlock(state State) (State, []Effect) {
+	if len(state.Detail.Entries) == 0 {
 		return state, nil
 	}
 	selected := state.Detail.Entries[state.Detail.Run.Row]
 	entries := []Entry{selected}
-	if block && selected.Batch != "" {
+	if selected.Batch != "" {
 		entries = slices.DeleteFunc(slices.Clone(state.Detail.Entries), func(e Entry) bool { return e.Batch != selected.Batch })
 	}
-	switch {
-	case !slices.ContainsFunc(entries, func(e Entry) bool { return e.LeftOut == "" }):
-		state.Notice = "This was left out of the history: " + selected.LeftOut + "."
-		return state, nil
-	case state.Editor.Status != EditorRunning:
-		state.Notice = "Neovim is not running, so it can't take this."
+	if !slices.ContainsFunc(entries, func(e Entry) bool { return e.LeftOut == "" }) {
+		state.Notice = leftOut(selected)
 		return state, nil
 	}
 	var text strings.Builder
@@ -214,22 +186,7 @@ func putEntry(state State, block bool) (State, []Effect) {
 		}
 		text.WriteString(entry.Statement + ";\n")
 	}
-	state = focus(closeHistory(state), Query)
-	return state, []Effect{PutText{Path: queriesPath(state), Adapter: currentProfile(state).Adapter, Text: text.String()}}
+	return putText(state, text.String())
 }
 
-// closeHistory goes back to where the user was, unless they have moved on.
-func closeHistory(state State) State {
-	state.Detail.Open = false
-	to := state.Detail.From
-	if state.Run.Status == NotRun || state.Detail.Hid {
-		if to == Results { // that goes out of sight
-			to = Query
-		}
-		return hideResults(state, to)
-	}
-	if state.Focus == Results {
-		return focus(state, to)
-	}
-	return state
-}
+func leftOut(entry Entry) string { return "This was left out of the history: " + entry.LeftOut + "." }

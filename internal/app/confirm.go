@@ -5,15 +5,16 @@ import (
 	"flat9.dev/nvsql/internal/sqltext"
 )
 
-// Confirmation is what happens only if the user says so: a statement, or leaving
-// a transaction.
+// Confirmation is what happens only if the user says so: a statement, leaving a
+// transaction, or deleting a saved query.
 type Confirmation struct {
 	Leaving    Leaving // empty for a statement
+	Deleting   string  // the file of a saved query; empty for anything else
 	Connection int     // the one it is meant for
 	Statement  string
 	Place      Place
 	Several    bool   // it is a text with more than one
-	Summary    string // the statement on one line, or what they are
+	Summary    string // the statement on one line, what they are, or a name
 }
 
 // Asking says whether we wait for a yes or a no.
@@ -47,6 +48,9 @@ func confirm(state State) (State, []Effect) {
 		state.Connection.Released = true
 		return left(state, asked.Leaving)
 	}
+	if asked.Deleting != "" {
+		return state, []Effect{DeleteQuery{Path: asked.Deleting, Name: asked.Summary}}
+	}
 	if !state.Connection.awaits(asked.Connection, Connected) {
 		state.Notice = "Not connected any more, so it did not run."
 		return state, nil
@@ -61,7 +65,10 @@ func decline(state State) State {
 	if state.Confirmation.Leaving != "" {
 		return stay(state)
 	}
-	state.Confirmation = Confirmation{}
 	state.Notice = "Not run."
+	if state.Confirmation.Deleting != "" {
+		state.Notice = "Not deleted."
+	}
+	state.Confirmation = Confirmation{}
 	return state
 }

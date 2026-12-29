@@ -190,6 +190,15 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.LoadHistory:
 		s.log(effect)
 		return s.loadHistory(effect)
+	case app.LoadQueries:
+		s.log(effect)
+		return loadQueries(effect)
+	case app.SaveQuery:
+		s.log(effect)
+		return saveQuery(effect)
+	case app.DeleteQuery:
+		s.log(effect)
+		return deleteQuery(effect)
 	case app.PutText:
 		s.log(effect)
 		s.editor.Put(effect.Path, effect.Adapter, effect.Text)
@@ -247,9 +256,12 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		},
 		Splits:  func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
 		Reading: func(reading bool) { s.send(app.EditorReading{Reading: reading}) },
-		History: func() { s.send(app.HistoryRequested{}) },
-		Closed:  func() { s.send(app.DefinitionClosed{}) },
-		Colors:  func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
+		Show:    func(list string) { s.send(app.ListRequested{List: app.List(list)}) },
+		Save: func(text string, cursor int, selected bool, name string) {
+			s.send(app.SaveRequested{Text: text, Cursor: cursor, Selected: selected, Name: name})
+		},
+		Closed: func() { s.send(app.DefinitionClosed{}) },
+		Colors: func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
 		Complete: func(id int, text string, cursor int) {
 			s.send(app.CompletionRequested{ID: id, Text: text, Cursor: cursor})
 		},

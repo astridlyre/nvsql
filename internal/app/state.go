@@ -48,6 +48,7 @@ type State struct {
 
 	QueryDir   string // where each connection's queries are kept
 	HistoryDir string // and what ran on it
+	SavedDir   string // and the queries saved for it
 	Run        Run
 	Behind     Run   // the result that a look into a table covers
 	Batch      Batch // of which Run is one, if there is any

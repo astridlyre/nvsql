@@ -19,6 +19,7 @@ type Saving struct {
 	Open    bool
 	Format  export.Format
 	Source  Source
+	Query   Titled // to save instead of exporting something
 	Name    Line
 	Folders []string // those that fit, if tab can't choose
 	Problem string   // why the name won't do
@@ -102,7 +103,7 @@ func editName(state State, action keymap.Action) State {
 // rename changes the name. What we knew or asked about the old one is void.
 func rename(state State, name Line) State {
 	s := state.Saving
-	state.Saving = Saving{Open: true, Format: s.Format, Source: s.Source, Name: name}
+	state.Saving = Saving{Open: true, Format: s.Format, Source: s.Source, Query: s.Query, Name: name}
 	return state
 }
 
@@ -114,6 +115,9 @@ func question(state State) State {
 }
 
 func checkName(state State) (State, []Effect) {
+	if state.Saving.Query.Text != "" {
+		return checkTitle(state)
+	}
 	path := state.Saving.Name.Text
 	file := path[strings.LastIndex(path, "/")+1:]
 	if name := strings.TrimSuffix(file, "."+string(state.Saving.Format)); strings.TrimSpace(name) == "" {
@@ -132,7 +136,15 @@ func fileChecked(state State, event FileChecked) (State, []Effect) {
 	if event.Problem != "" || event.Exists {
 		return state, nil
 	}
-	return startExport(state, false)
+	return finishNaming(state, false)
+}
+
+// finishNaming does what the name was for.
+func finishNaming(state State, replace bool) (State, []Effect) {
+	if state.Saving.Query.Text != "" {
+		return saveQuery(state, replace)
+	}
+	return startExport(state, replace)
 }
 
 func (s Saving) awaits(id int) bool { return s.Open && s.Asked != 0 && s.Asked == id }

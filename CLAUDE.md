@@ -138,6 +138,12 @@ Create a package only when a test needs it.
 - `enter` only puts text into the editor (`PutText`). It never runs anything.
 - The shell writes in order and in the background, and finishes before nvsql quits.
 
+### Lists and saved queries
+- The history and the saved queries are rows of `lists` in `app/list.go`, shown as a `Detail`. A row says how to load a list and what a line of it stands for; opening, closing and putting text into the editor are the same for all.
+- Saving uses the prompt of the export (`Saving`, with `Query` set): the shell checks the name first, and any change to it makes the answer void. `:NvsqlSave name` goes the same way, so it can't replace a file without a `y`.
+- A saved query is an ordinary file, and its name is the name. So a name must not lead out of the folder or hide the file (`checkTitle`). Users edit these files: `files.Texts` must cope with whatever is there.
+- `sqltext.Closed` adds a missing delimiter, or the next statement would become a part of the last.
+
 ### Explain
 - Keys with `K` only look, keys with `Enter` run something. Keep it that way.
 - `gK` sends the statement like Enter does, and `app/explain.go` shows the plan as a `Detail`. A `Binding` marked `Inside` is only described: Neovim must get its keys at once, or `fg` would wait for another key.
@@ -220,7 +226,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 
 ## Product rules
 - Keys follow Neovim idioms. Don't invent bindings where Vim already has one.
-- Passwords live only in the OS keyring, never in config, logs or error messages. Don't log key presses or SQL text. Only the history holds SQL, and `history = false` turns it off.
+- Passwords live only in the OS keyring, never in config, logs or error messages. Don't log key presses or SQL text. Only the history holds SQL, and `history = false` turns it off. What users save themselves is theirs, whole.
 - Never re-run a query automatically after a reconnect; it may have changed data.
 - v1 has no cell editing. What may change something asks first, unless `prompt_for_mutations = false`.
 - Neovim runs the built-in `config.lua` unless `editor.config` is set, which replaces it entirely.

@@ -1,24 +1,24 @@
 
-  Everywhere                 Results                  Connections
-  g l             history    enter  whole row         enter   connect
-  ctrl+c          cancel     h/l    left, right       ctrl+c  stop
-  ctrl+w h/j/k/l  move       0/$    first, last
-  ctrl+w p        back       y c    copy value        Tables
-  ctrl+w ?        all keys   y j    copy as JSON      enter/l/h  open, close
-                             y v    copy as CSV       p          first rows
-  Outside the query          y V    CSV with names    i          indexes
-  ctrl+w o  zoom             e j    export JSON       s          create table
-  ctrl+w q  hide             e v    export CSV        ctrl+l     refresh names
-  :         command line
-  ctrl+q    quit             Several statements       Procedures, events
-                             enter  its result        s  definition
-  Lists and results
-  j/k            down, up    History                  Query
-  g g            first       esc    back to results   enter    run
-  G              last        enter  put in query      gK       explain
-  /              search      P      put its block     g enter  run and explain
-  n/N            matches
-  ctrl+d/ctrl+u  half page   Whole row                Definition
-                             esc  back                q  close
-                             h/l  other rows
+  Everywhere                 Results                  Whole row
+  g l             history    enter  whole row         esc  back
+  g s             saved      h/l    left, right       h/l  other rows
+  ctrl+c          cancel     0/$    first, last
+  ctrl+w h/j/k/l  move       y c    copy value        Connections
+  ctrl+w p        back       y j    copy as JSON      enter   connect
+  ctrl+w ?        all keys   y v    copy as CSV       ctrl+c  stop
+                             y V    CSV with names
+  Outside the query          e j    export JSON       Tables
+  ctrl+w o  zoom             e v    export CSV        enter/l/h  open, close
+  ctrl+w q  hide                                      p          first rows
+  :         command line     Several statements       i          indexes
+  ctrl+q    quit             enter  its result        s          create table
+                                                      ctrl+l     refresh names
+  Lists and results          History
+  j/k            down, up    esc    back to results   Procedures, events
+  g g            first       enter  put in query      s  definition
+  G              last        P      put its block
+  /              search      s      save as           Query
+  n/N            matches                              enter    run
+  ctrl+d/ctrl+u  half page   Saved queries            gK       explain
+                             D  delete                g enter  run and explain
  no connection   any key closes this

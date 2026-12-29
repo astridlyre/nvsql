@@ -88,6 +88,15 @@ func QueryDir(getenv func(string) string) (string, error) {
 	return "", errors.New("find queries: neither XDG_DATA_HOME nor HOME is set")
 }
 
+// SavedDir returns where saved queries are kept, next to the others.
+func SavedDir(getenv func(string) string) (string, error) {
+	queries, err := QueryDir(getenv)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(queries), "saved"), nil
+}
+
 // HistoryDir returns where the history of each connection is kept, following the
 // XDG rules.
 func HistoryDir(getenv func(string) string) (string, error) {

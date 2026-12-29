@@ -74,6 +74,23 @@ func TestKeyForTheHistory(t *testing.T) {
 	}
 }
 
+func TestSavingFromTheEditor(t *testing.T) {
+	s := start(t, command)
+	s.Input("iselect 1;<CR>select é from b;<CR>commit<Esc>2G0")
+	for typed, want := range map[string]string{
+		":NvsqlSave top 'two'<CR>": `save "top 'two'" 10 false select 1;|select é from b;|commit`,
+		":NvsqlSave<CR>":           `save "" 10 false select 1;|select é from b;|commit`,
+		"Vk:NvsqlSave a<CR>2G0":    `save "a" 0 true select 1;|select é from b;`,
+		":%NvsqlSave all<CR>":      `save "all" 0 true select 1;|select é from b;|commit`,
+		"gs":                       "saved queries",
+	} {
+		s.Input(typed)
+		if got := strings.ReplaceAll(strings.ReplaceAll(<-s.runs, "\n  ", "\n"), "\n", "|"); got != want {
+			t.Errorf("%s: %s, want %s", typed, got, want)
+		}
+	}
+}
+
 func (s *session) text() string {
 	var text string
 	s.lua("return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, true), '\\n')", &text)
