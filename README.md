@@ -46,8 +46,12 @@ PostgreSQL is planned.
 
 ## Install
 
-You need [Neovim](https://neovim.io) (tested with 0.13), and
-[Go](https://go.dev) and [just](https://just.systems) to build nvsql:
+You need [Neovim](https://neovim.io) 0.12 or later. Download nvsql for Linux or macOS
+from the [releases](https://github.com/astridlyre/nvsql/releases), unpack it, and put
+`nvsql` somewhere in your `PATH`. Our tests run on Linux only, so on macOS expect
+surprises, and please tell us about them.
+
+To build it yourself you need [Go](https://go.dev) and [just](https://just.systems):
 
 ```sh
 git clone https://github.com/astridlyre/nvsql.git
@@ -55,7 +59,7 @@ cd nvsql
 just build    # makes build/nvsql
 ```
 
-Put `build/nvsql` somewhere in your `PATH`.
+[CHANGELOG.md](CHANGELOG.md) says what changed in each version.
 
 ### Completion in your shell
 

@@ -1,0 +1,33 @@
+# Changelog
+
+What changes for people who use nvsql, newest first, in the form of
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
+[Semantic Versioning](https://semver.org). Before 1.0.0, a new minor version
+(0.2.0) may change the config file, the keys, the command line or what a Neovim
+config can rely on, and says so here. A patch (0.1.1) never does.
+
+## [0.1.0] - 2026-12-29
+
+The first release. MySQL 8 and later works well, SQLite has the basics.
+
+### Added
+
+- A query editor that is a real Neovim, with a small config of its own or with
+  yours. Queries are saved for each connection.
+- Completion of names, joins and snippets, and `K` to describe a name.
+- A sidebar with tables, views, procedures and events, their columns, indexes,
+  relations, triggers and definitions.
+- Results with search, whole rows, a jump from a foreign key to its row, copying,
+  and export as JSON and CSV.
+- Several statements at once, with an overview of what came of each.
+- Query plans, estimated and measured, with notes on slow steps.
+- Mistakes marked in the statement, where the database reports a place.
+- A history of what ran, and saved queries.
+- A question before a statement that may change something, and before leaving an
+  open transaction.
+- Connections through a tunnel, and reconnecting when one is lost.
+- Passwords in the system's keyring.
+- Light and dark themes, the terminal's own colours, or a theme file.
+- Completion for bash, zsh and fish, and a manual page.
+
+[0.1.0]: https://github.com/astridlyre/nvsql/releases/tag/v0.1.0

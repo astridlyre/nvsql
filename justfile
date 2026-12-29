@@ -11,6 +11,10 @@ run *args:
 build:
 	go build -o build/ ./cmd/nvsql
 
+# build the archives of a release into dist/, as GitHub does for a tag
+dist:
+	./scripts/dist.sh
+
 test:
 	go test ./...
 

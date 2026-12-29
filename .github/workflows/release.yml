@@ -1,0 +1,49 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 tests that commit and publishes it.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # Go looks for the tag
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # what we publish is built from nothing
+      - name: Build the archives
+        run: |
+          version=$(./scripts/dist.sh | tail -n 1)
+          if [[ $version != "$GITHUB_REF_NAME" ]]; then
+            echo "built $version instead of $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          if [[ ! -s dist/notes.md ]]; then
+            echo "CHANGELOG.md says nothing about $version" >&2
+            exit 1
+          fi
+      - name: Publish them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          options=(--verify-tag --title "nvsql $GITHUB_REF_NAME" --notes-file dist/notes.md)
+          if [[ $GITHUB_REF_NAME == *-* ]]; then # such as v0.2.0-rc.1
+            options+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${options[@]}" dist/*.tar.gz dist/SHA256SUMS

@@ -247,7 +247,13 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - Neovim runs the built-in `config.lua` unless `editor.config` is set, which replaces it entirely.
 - The theme is light or dark, like the terminal's background; `theme = "terminal"` takes every colour from its palette. Exact colours belong in `light.toml` and `dark.toml`, never in the code.
 
+## Releases
+- Versions follow Semantic Versioning. Before 1.0.0 a minor version may break the config file, keys, command line, file locations or what `docs/neovim.md` promises; a patch never does.
+- The git tag is the only place where the version is written. Go puts it into the program (`versionOf`).
+- A change that users notice gets a line under `## [Unreleased]` in `CHANGELOG.md`, in the same commit.
+- To release: rename that heading to the version and date, add its link at the bottom, commit, push, wait for CI, then `git tag -a v0.2.0 -m v0.2.0` and push the tag. `release.yml` tests again, runs `scripts/dist.sh` and publishes. Only the user pushes tags. Never move a published tag: release a patch instead.
+
 ## Commands
-`just run [args]`, `just test`, `just test-all`, `just test-race`, `just lint`, `just build`, `just test-db`, `just test-db-stop`.
+`just run [args]`, `just test`, `just test-all`, `just test-race`, `just lint`, `just build`, `just dist`, `just test-db`, `just test-db-stop`.
 
 The project is cgo-free: the justfile sets `CGO_ENABLED=0`. Set it yourself when running `go` directly on a machine without C headers. (`go test -race` does need cgo: use `just test-race`. Run it after touching goroutines; CI runs it too, on two versions of Neovim.)

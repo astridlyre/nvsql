@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"runtime/debug"
 	"strings"
 	"syscall"
 
@@ -31,7 +32,16 @@ import (
 	"flat9.dev/nvsql/internal/tui"
 )
 
-const version = "dev"
+var version = versionOf(debug.ReadBuildInfo())
+
+// versionOf says which version was built. Go takes it from the git tag, so it is
+// written down nowhere else.
+func versionOf(info *debug.BuildInfo, ok bool) string {
+	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return "dev"
+	}
+	return info.Main.Version
+}
 
 // adapters lists the databases nvsql can talk to.
 var adapters = []db.Adapter{mysql.Adapter{}, sqlite.Adapter{}}
