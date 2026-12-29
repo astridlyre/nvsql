@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,6 +42,10 @@ func TestSearchInTheSidebar(t *testing.T) {
 		{"and once more", "j j / o backspace backspace j", "Orders"},
 		{"a whole word", "j j / o r d ctrl+w", "items"},
 		{"n without a pattern", "j j n", "items"},
+		{"up", "G ? o r d", "clean_orders"},
+		{"up, around the start", "g g ? o r d enter", "orders_old"},
+		{"up, each letter counts from the start", "j j j ? i backspace c u s", "customers"},
+		{"up, given up", "j j ? o r d esc", "items"},
 	} {
 		state, _ := play(start, keys(tt.typed))
 		got := strings.Trim(state.Selected.Name+"."+state.Selected.Column, ".")
@@ -88,6 +93,11 @@ func TestSearchInResults(t *testing.T) {
 		"j l / o n e esc":         {1, 1},
 		"j l / z z z enter":       {1, 1},
 		"/ o n e enter n enter n": {1, 2}, // stays in the row
+
+		"j ? o n e":       {0, 1},
+		"? o n e":         {1, 2}, // around the start
+		"? o n e enter n": {0, 1},
+		"? T w o enter":   {0, 0}, // not found, so nothing moves
 	} {
 		state, _ := play(start, keys(typed))
 		if got := [2]int{state.Run.Row, state.Run.Column}; got != want {
@@ -120,7 +130,7 @@ func TestSearchInAWholeRow(t *testing.T) {
 		t.Error("two lines of the value are not one word")
 	}
 	start, _ := play(inResults(result), keys("enter"))
-	for typed, line := range map[string]int{"/ l i n e enter": 1, "/ l i n e enter n": 2, "/ n o t e": len(start.Record.Lines) - 1, "j / l i n e esc": 1} {
+	for typed, line := range map[string]int{"/ l i n e enter": 1, "/ l i n e enter n": 2, "/ n o t e": len(start.Record.Lines) - 1, "G ? l i n e": 2, "G ? l i n e enter n": 1, "j / l i n e esc": 1} {
 		if state, _ := play(start, keys(typed)); state.Record.Line != line {
 			t.Errorf("%q: line %d, want %d", typed, state.Record.Line, line)
 		}
@@ -139,14 +149,56 @@ func TestMarked(t *testing.T) {
 	}
 }
 
+// Another search may go the other way, but only once it is accepted. Neovim does
+// the same with these keys.
+func TestSearchDirection(t *testing.T) {
+	result := db.Result{Columns: []string{"a"}}
+	for _, value := range []string{"x1", "a", "x3", "b", "x5", "c", "x7"} {
+		result.Rows = append(result.Rows, []db.Value{text(value)})
+	}
+	start, _ := play(inResults(result), keys("j j j"))
+	for typed, want := range map[string]int{ // counted from 1, from line 4
+		"? x enter": 3, "? x enter n": 1, "? x enter N": 5, "? x enter n n": 7,
+		"/ x enter ? enter": 3, "/ x enter ? enter n": 1, "? x enter / enter": 5, "? x enter / enter n": 7,
+		"/ x enter ? a esc n": 7, "? x enter / a esc n": 1, "? x enter / a ctrl+c n": 1, "? x enter / backspace n": 1,
+		"? z z enter": 4, "? enter": 4, "? x enter ctrl+w h ctrl+w l ctrl+w j n": 1,
+	} {
+		state, _ := play(start, append([]Event{SchemaLoaded{Connection: 1, Schema: store}}, keys(typed)...))
+		if state.Run.Row+1 != want {
+			t.Errorf("%q: line %d, want %d", typed, state.Run.Row+1, want)
+		}
+	}
+	// Both ways visit the same matches.
+	result.Rows = slices.Repeat(result.Rows, 5)
+	start, _ = play(inResults(result), keys("/ x enter"))
+	down, up := []int{}, []int{}
+	for range 20 {
+		down, start = append(down, start.Run.Row), pressedKey(start, "n")
+	}
+	start, _ = play(start, keys("? enter"))
+	for range 20 {
+		up, start = append(up, start.Run.Row), pressedKey(start, "n")
+	}
+	slices.Sort(down)
+	slices.Sort(up)
+	if !slices.Equal(down, up) || slices.Contains(down, 1) {
+		t.Errorf("down %v\nup   %v", down, up)
+	}
+}
+
+func pressedKey(state State, key string) State {
+	state, _ = play(state, keys(key))
+	return state
+}
+
 // Every key goes into the prompt, also those that mean something elsewhere.
 func TestSearchPromptGetsEveryKey(t *testing.T) {
-	state, effects := play(inResults(letters()), keys("/ y c e j q / n N space ctrl+q"))
-	if state.Search.Input.Text != "ycejq/nN " || len(marksOf(effects)) > 0 {
+	state, effects := play(inResults(letters()), keys("/ y c e j q / ? n N space ctrl+q"))
+	if state.Search.Input.Text != "ycejq/?nN " || len(marksOf(effects)) > 0 {
 		t.Errorf("%q, %v", state.Search.Input.Text, effects)
 	}
 	state, _ = play(state, []Event{Pasted{Text: "pasted\n"}})
-	if state.Search.Input.Text != "ycejq/nN pasted" {
+	if state.Search.Input.Text != "ycejq/?nN pasted" {
 		t.Errorf("%q", state.Search.Input.Text)
 	}
 	// Nothing may take the focus from under it.

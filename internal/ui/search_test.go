@@ -24,6 +24,7 @@ func TestSearchPrompt(t *testing.T) {
 		{[]string{"/", "b", "o"}, "/bo    enter go there   esc cancel", 2},
 		{[]string{"/", "b", "o", "left"}, "/bo    enter go there   esc cancel", 1},
 		{[]string{"/", "z", "o"}, "/zo    not found", 2},
+		{[]string{"?", "b", "o"}, "?bo    enter go there   esc cancel", 2},
 	} {
 		got := pressed(state, tt.keys...)
 		line := bottom(got)
@@ -32,7 +33,7 @@ func TestSearchPrompt(t *testing.T) {
 			continue
 		}
 		at, _, visible := Cursor(got)
-		if start := strings.Index(line, "/"); !visible || at.Y != 19 || at.X != start+1+tt.cursor {
+		if start := strings.Index(line, tt.keys[0]); !visible || at.Y != 19 || at.X != start+1+tt.cursor {
 			t.Errorf("%q: cursor at %+v, %v, the text starts at %d", tt.keys, at, visible, start)
 		}
 	}

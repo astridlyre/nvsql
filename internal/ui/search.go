@@ -14,7 +14,10 @@ import (
 // searchPrompt asks what to look for. The cursor is a cell in it.
 func searchPrompt(state app.State, room int) (text string, cursor int) {
 	surface := style(state.Theme, theme.Surface)
-	news := ""
+	sign, news := "/", ""
+	if state.Search.Up {
+		sign = "?"
+	}
 	if state.Search.Missing {
 		news = over(state.Theme, theme.Notice, theme.Surface).Render("not found")
 	}
@@ -23,7 +26,7 @@ func searchPrompt(state app.State, room int) (text string, cursor int) {
 		news, reserved = "", 1
 	}
 	line, cursor := editedLine(state.Search.Input, max(room-reserved-1, 0))
-	text = surface.Render("/" + line + " ")
+	text = surface.Render(sign + line + " ")
 	rest := news
 	if rest == "" {
 		rest = joinFitting(state, statusItems(state), room-lipgloss.Width(text)-len(between))

@@ -18,7 +18,7 @@
   j/k            down, up   enter  put in query        s  definition
   g g            first      P      put its block
   G              last       s      save as             Query
-  /              search                                enter    run
+  / ?            search                                enter    run
   n/N            matches    Saved queries              gK       explain
   ctrl+d/ctrl+u  half page  D  delete                  g enter  run and explain
  no connection   any key closes this

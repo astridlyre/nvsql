@@ -406,7 +406,9 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.ShowDefinition:
 		return inspect(state, Definition, false)
 	case keymap.OpenSearch:
-		return openSearch(state), nil
+		return openSearch(state, false), nil
+	case keymap.OpenSearchUp:
+		return openSearch(state, true), nil
 	case keymap.AcceptSearch:
 		return acceptSearch(state), nil
 	case keymap.CancelSearch:

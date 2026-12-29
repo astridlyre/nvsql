@@ -169,6 +169,7 @@ Create a package only when a test needs it.
 ### Search
 - `app.Search` is the prompt and the last pattern, one for all panes. Each pane says what there is to search as `places`; the rest is the same everywhere.
 - The selection moves while the user types, always from where the search began (`Origin`), and `esc` restores that, also what the search opened in the tree.
+- `?` searches backwards, and `n` then does too. `Up` belongs to the prompt and `WentUp` to the last pattern, because a search that was given up changes nothing, as in Neovim.
 - In the sidebar it finds names in closed groups, but no columns of closed tables. In the results it looks at whole values, up to `longestValue`.
 - `Marked` says what to mark with `theme.Search`. Any key but `n` and `N` takes the marks away.
 

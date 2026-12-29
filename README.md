@@ -204,7 +204,7 @@ These get you started:
 |                   | `X`                          | disconnect                                           |
 |                   | `ctrl+l`                     | load the names again, or connect again               |
 |                   | `ctrl+c`                     | stop connecting                                      |
-| Sidebar, results  | `/`                          | search; `n` and `N` go to the next and previous match |
+| Sidebar, results  | `/` or `?`                   | search down or up; `n` goes on, `N` the other way    |
 | Results           | `enter`                      | show the whole row; `h` and `l` go to the next ones  |
 |                   | `g d`                        | go to the row that a foreign key refers to           |
 |                   | `esc`, `q` or `ctrl+o`       | go back one step                                     |

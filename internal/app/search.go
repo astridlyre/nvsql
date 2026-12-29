@@ -12,9 +12,11 @@ import (
 // user types, and goes back if they give up.
 type Search struct {
 	Open    bool   // the prompt is there, and gets every key
+	Up      bool   // it looks backwards, as ? does
 	Input   Line   // what is typed in it
 	Missing bool   // it isn't there
 	Pattern string // the last one, for n and N
+	WentUp  bool   // the last one looked backwards, so n does too
 	Lit     bool   // its matches are marked, until the next key
 	Pane    Pane   // where we search
 	From    Origin
@@ -41,13 +43,13 @@ func Marked(state State, pane Pane) string {
 	return ""
 }
 
-func openSearch(state State) State {
+func openSearch(state State, up bool) State {
 	run := Shown(state)
 	if state.Focus == Results && (run.Status != Succeeded || len(run.Result.Rows) == 0) {
 		state.Notice = "There is nothing here to search."
 		return state
 	}
-	state.Search = Search{Open: true, Pattern: state.Search.Pattern, Pane: state.Focus, From: Origin{
+	state.Search = Search{Open: true, Up: up, Pattern: state.Search.Pattern, WentUp: state.Search.WentUp, Pane: state.Focus, From: Origin{
 		Selected: state.Selected, Opened: state.Opened, Run: run.ID, Row: run.Row, Column: run.Column, Line: state.Record.Line, Width: state.Record.Width,
 	}}
 	return state
@@ -99,7 +101,7 @@ func look(state State, input Line) State {
 	if !changed {
 		return state
 	}
-	state, found := jump(back(state), input.Text, 1)
+	state, found := jump(back(state), input.Text, direction(state.Search.Up))
 	state.Search.Missing = !found && input.Text != ""
 	return state
 }
@@ -111,9 +113,10 @@ func acceptSearch(state State) State {
 		if search.Pattern == "" {
 			return state
 		}
+		state.Search.WentUp = search.Up
 		return searchAgain(state, 1)
 	}
-	state.Search.Pattern, state.Search.Lit = search.Input.Text, !search.Missing
+	state.Search.Pattern, state.Search.WentUp, state.Search.Lit = search.Input.Text, search.Up, !search.Missing
 	if search.Missing {
 		state.Notice = notFound(search.Input.Text)
 	}
@@ -122,17 +125,26 @@ func acceptSearch(state State) State {
 
 func cancelSearch(state State) State {
 	state = back(state)
-	state.Search = Search{Pattern: state.Search.Pattern}
+	state.Search = Search{Pattern: state.Search.Pattern, WentUp: state.Search.WentUp}
 	return state
 }
 
+func direction(up bool) int {
+	if up {
+		return -1
+	}
+	return 1
+}
+
+// searchAgain looks for the last pattern, the same way as then, or the other way
+// if step is negative.
 func searchAgain(state State, step int) State {
 	pattern := state.Search.Pattern
 	if pattern == "" {
 		state.Notice = "Nothing to look for yet. / starts a search."
 		return state
 	}
-	state, found := jump(state, pattern, step)
+	state, found := jump(state, pattern, step*direction(state.Search.WentUp))
 	state.Search.Pane, state.Search.Lit = state.Focus, found
 	if !found {
 		state.Notice = notFound(pattern)

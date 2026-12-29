@@ -116,6 +116,7 @@ const (
 	NextRow          Action = "next row"
 	PreviousRow      Action = "previous row"
 	OpenSearch       Action = "open search"
+	OpenSearchUp     Action = "open search up"
 	AcceptSearch     Action = "accept search"
 	CancelSearch     Action = "cancel search"
 	FindNext         Action = "find next"
@@ -272,6 +273,10 @@ func add(groups []group, prefix, key, help string) []group {
 func entries(groups []group, separator string) []Entry {
 	var list []Entry
 	for _, g := range groups {
+		separator := separator
+		if slices.Contains(g.keys, separator) { // it would look like one of them
+			separator = " "
+		}
 		list = append(list, Entry{Keys: g.prefix + strings.Join(g.keys, separator), Help: g.help})
 	}
 	return list
@@ -389,6 +394,7 @@ var Default = []Binding{
 	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},
 	{In: lists, Keys: []string{"G", "end"}, Action: SelectLast, Help: "last"},
 	{In: lists, Keys: []string{"/"}, Action: OpenSearch, Help: "search"},
+	{In: lists, Keys: []string{"?"}, Action: OpenSearchUp, Help: "search"},
 	{In: lists, Keys: []string{"n"}, Action: FindNext, Help: "matches"},
 	{In: lists, Keys: []string{"N"}, Action: FindPrevious, Help: "matches"},
 	{In: lists, Keys: []string{"ctrl+d"}, Action: SelectPageDown, Help: "half page"},
