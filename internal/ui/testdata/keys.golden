@@ -1,11 +1,11 @@
 
   Everywhere                 Results                 Whole row
-  g l             history    enter  whole row        esc  back to table
-  g s             saved      g d    go to its row    h/l  other rows
-  ctrl+c          cancel     h/l    left, right
-  ctrl+w h/j/k/l  move       0/$    first, last      Connections
-  ctrl+w p        back       y c    copy value       enter   connect
-  ctrl+w ?        all keys   y j    copy as JSON     ctrl+c  stop
+  g l             history    enter  whole row        h/l  other rows
+  g s             saved      g d    go to its row
+  ctrl+c          cancel     h/l    left, right      Connections
+  ctrl+w h/j/k/l  move       0/$    first, last      enter  connect
+  ctrl+w p        back       y c    copy value       -      connections
+  ctrl+w ?        all keys   y j    copy as JSON     X      disconnect
                              y v    copy as CSV
   Outside the query          y V    CSV with names   Tables
   ctrl+w o  zoom             e j    export JSON      enter/l/h  open, close

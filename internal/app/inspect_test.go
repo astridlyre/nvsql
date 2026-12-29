@@ -29,12 +29,12 @@ func TestInspecting(t *testing.T) {
 		name, typed, title string
 		want               []Effect
 	}{
-		{"indexes", "j j i", "customers  about", ask(1, customers, About)},
-		{"from a column", "j j l j j i", "customers  about", ask(1, customers, About)},
-		{"a view", "j h j l j i", "recent  about", ask(1, recent, About)},
-		{"not a procedure", "j h j j l j i", "", nil},
-		{"not a group", "j i s", "", nil},
-		{"not a connection", "i s G i s", "", nil},
+		{"indexes", "j i", "customers  about", ask(1, customers, About)},
+		{"from a column", "j l j j i", "customers  about", ask(1, customers, About)},
+		{"a view", "h j l j i", "recent  about", ask(1, recent, About)},
+		{"not a procedure", "h j j l j i", "", nil},
+		{"not a group", "i s G i s", "", nil},
+		{"not a connection", "- i s G i s", "", nil},
 	}
 	for _, tt := range tests {
 		state, effects := play(browsing(), keys(tt.typed))
@@ -54,7 +54,7 @@ func TestInspecting(t *testing.T) {
 }
 
 func TestInspectionAnswers(t *testing.T) {
-	asked, _ := play(browsing(), keys("j j i i"))
+	asked, _ := play(browsing(), keys("j i i"))
 	if state, _ := play(asked, []Event{Inspected{ID: 1, About: indexed(1)}}); Shown(state).Status != Running {
 		t.Errorf("a late answer was taken: %+v", Shown(state))
 	}
@@ -70,7 +70,7 @@ func TestInspectionAnswers(t *testing.T) {
 	if state.Detail.Open || !state.ResultsHidden {
 		t.Errorf("closed, but came back: %+v", state.Detail)
 	}
-	state, _ = play(asked, keys("G enter"))
+	state, _ = play(asked, keys("- j enter"))
 	if state.Detail.Open {
 		t.Error("still about a table of the old connection")
 	}
@@ -81,7 +81,7 @@ func TestDetailKeepsTheResult(t *testing.T) {
 	state, _ := play(browsing(), []Event{request, QueryFinished{ID: 1, Result: table(50, 3)}})
 	state, _ = play(state, keys("ctrl+w l ctrl+w j G l ctrl+w h"))
 	before := state.Run
-	state, _ = play(state, append(keys("j j I"), Inspected{ID: 1, About: indexed(9)}))
+	state, _ = play(state, append(keys("j I"), Inspected{ID: 1, About: indexed(9)}))
 	state, _ = play(state, keys("j j l"))
 	if got := Shown(state); got.Row != 2 || got.Column != 2 || len(got.Result.Rows) != 9 {
 		t.Errorf("in the detail: %d, %d of %d", got.Row, got.Column, len(got.Result.Rows))
@@ -94,7 +94,7 @@ func TestDetailKeepsTheResult(t *testing.T) {
 
 func TestDetailAndQueries(t *testing.T) {
 	// A query that is running goes on, can be cancelled, and shows afterwards.
-	running, _ := play(browsing(), append([]Event{request}, keys("j j I")...))
+	running, _ := play(browsing(), append([]Event{request}, keys("j I")...))
 	if _, effects := play(running, keys("ctrl+c")); !reflect.DeepEqual(effects, []Effect{CancelQuery{ID: 1}}) {
 		t.Errorf("ctrl+c: %#v", effects)
 	}
@@ -106,14 +106,14 @@ func TestDetailAndQueries(t *testing.T) {
 		t.Errorf("shown %+v", Shown(done))
 	}
 	// Running one is a reason to see its result.
-	state, _ := play(browsing(), append(keys("j j i"), request))
+	state, _ := play(browsing(), append(keys("j i"), request))
 	if state.Detail.Open {
 		t.Error("the detail hides the new query")
 	}
 }
 
 func TestClosingTheOnlyThingInTheDrawer(t *testing.T) {
-	state, _ := play(browsing(), append(keys("j j I"), Inspected{ID: 1, About: indexed(1)}))
+	state, _ := play(browsing(), append(keys("j I"), Inspected{ID: 1, About: indexed(1)}))
 	state, _ = play(state, keys("esc"))
 	if !state.ResultsHidden || state.Focus == Results {
 		t.Errorf("an empty drawer stays: focus %s", state.Focus)
@@ -123,8 +123,8 @@ func TestClosingTheOnlyThingInTheDrawer(t *testing.T) {
 func TestShowingADefinition(t *testing.T) {
 	recent := db.Object{Namespace: "shop", Kind: db.View, Name: "recent"}
 	for typed, object := range map[string]db.Object{
-		"j j s": customers, "j j l j s": customers, "j h j l j s": recent,
-		"j h j j l j s": cleanUp, "j h j j l j enter": cleanUp, "j h j j j l j s": nightly,
+		"j s": customers, "j l j s": customers, "h j l j s": recent,
+		"h j j l j s": cleanUp, "h j j l j enter": cleanUp, "h j j j l j s": nightly,
 	} {
 		asked, effects := play(browsing(), keys(typed))
 		if want := []Effect{Inspect{ID: 1, Connection: 1, Object: object, Aspect: Definition}}; !reflect.DeepEqual(effects, want) {
@@ -145,14 +145,14 @@ func TestShowingADefinition(t *testing.T) {
 
 // Code written on Windows would show ^M at the end of every line.
 func TestDefinitionsHaveOneKindOfLineEnd(t *testing.T) {
-	_, effects := play(browsing(), append(keys("j j s"), Inspected{ID: 1, Text: "a\r\nb\nc\rd"}))
+	_, effects := play(browsing(), append(keys("j s"), Inspected{ID: 1, Text: "a\r\nb\nc\rd"}))
 	if want := (ShowDefinition{Name: "customers", Text: "a\nb\nc\rd"}); !slices.Contains(effects, Effect(want)) {
 		t.Errorf("effects %#v", effects)
 	}
 }
 
 func TestClosingADefinition(t *testing.T) {
-	state, _ := play(browsing(), append(keys("j j s"), Inspected{ID: 1, Text: "create it"}))
+	state, _ := play(browsing(), append(keys("j s"), Inspected{ID: 1, Text: "create it"}))
 	back, _ := play(state, []Event{DefinitionClosed{}})
 	if back.Focus != Sidebar || back.Selected.Name != "customers" {
 		t.Errorf("back at %s, %+v", back.Focus, back.Selected)
@@ -167,8 +167,8 @@ func TestClosingADefinition(t *testing.T) {
 // Grabbing the focus while the user has moved on would send keys astray.
 func TestLateDefinitionsAreDropped(t *testing.T) {
 	answer := Inspected{ID: 1, Text: "create it"}
-	for _, typed := range []string{"j", "h", "ctrl+w l", "ctrl+w l ctrl+w h j", "s", "i", "G enter", "ctrl+w ?"} {
-		state, _ := play(browsing(), keys("j j s"))
+	for _, typed := range []string{"j", "h", "ctrl+w l", "ctrl+w l ctrl+w h j", "s", "i", "G enter", "-", "X", "ctrl+w ?"} {
+		state, _ := play(browsing(), keys("j s"))
 		state, _ = play(state, keys(typed))
 		focus := state.Focus
 		after, effects := play(state, []Event{answer})
@@ -181,24 +181,24 @@ func TestLateDefinitionsAreDropped(t *testing.T) {
 		}
 	}
 	// What there is to know is another question. Its answer doesn't move the focus.
-	state, _ := play(browsing(), keys("j j s i"))
+	state, _ := play(browsing(), keys("j s i"))
 	if state, _ = play(state, []Event{Inspected{ID: 2, About: indexed(2)}}); len(Shown(state).Result.Rows) != 2 || state.Focus != Sidebar {
 		t.Errorf("about: %+v, focus %s", Shown(state), state.Focus)
 	}
 }
 
 func TestDefinitionProblems(t *testing.T) {
-	state, _ := play(browsing(), append(keys("j j s"), InspectionFailed{ID: 1, Problem: "denied"}))
+	state, _ := play(browsing(), append(keys("j s"), InspectionFailed{ID: 1, Problem: "denied"}))
 	if !strings.Contains(state.Notice, "customers") || !strings.Contains(state.Notice, "denied") || state.Focus != Sidebar {
 		t.Errorf("notice %q, focus %s", state.Notice, state.Focus)
 	}
 	crashed, _ := play(browsing(), []Event{EditorExited{Problem: "crash"}})
-	state, effects := play(crashed, keys("j j s"))
+	state, effects := play(crashed, keys("j s"))
 	if effects != nil || !strings.Contains(state.Notice, "Neovim") {
 		t.Errorf("without Neovim: %#v, notice %q", effects, state.Notice)
 	}
 	// It may also end while we wait.
-	state, _ = play(browsing(), append(keys("j j s"), EditorExited{Problem: "crash"}))
+	state, _ = play(browsing(), append(keys("j s"), EditorExited{Problem: "crash"}))
 	if _, effects = play(state, []Event{Inspected{ID: 1, Text: "x"}}); effects != nil {
 		t.Errorf("Neovim is gone: %#v", effects)
 	}
@@ -230,7 +230,7 @@ func TestReadingContext(t *testing.T) {
 func TestInspectingOnANarrowTerminal(t *testing.T) {
 	for _, prepare := range [][]Event{{Resized{Width: 50, Height: 20}}, keys("ctrl+w o")} {
 		state, _ := play(browsing(), prepare)
-		state, _ = play(state, keys("j j i"))
+		state, _ = play(state, keys("j i"))
 		if _, visible := insideOf(state, Results); !visible {
 			t.Errorf("after %#v the answer is out of sight, focus %s", prepare, state.Focus)
 		}
@@ -252,7 +252,7 @@ func related() db.About {
 
 // inOrders has asked about the orders, and is in the pane with the answer.
 func inOrders() State {
-	state, _ := play(browsing(), append(keys("j j j I"), Inspected{ID: 1, About: related()}))
+	state, _ := play(browsing(), append(keys("j j I"), Inspected{ID: 1, About: related()}))
 	return state
 }
 
@@ -274,7 +274,7 @@ func TestAboutATable(t *testing.T) {
 	if !slices.Equal(lines, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
 	}
-	empty, _ := play(browsing(), append(keys("j j i"), Inspected{ID: 1}))
+	empty, _ := play(browsing(), append(keys("j i"), Inspected{ID: 1}))
 	if shown := Shown(empty); shown.Status != Succeeded || len(shown.Result.Rows) != 0 {
 		t.Errorf("nothing to tell: %+v", shown)
 	}
@@ -354,7 +354,7 @@ func TestAboutTakesTheFocus(t *testing.T) {
 	ran, _ = play(ran, []Event{QueryFinished{ID: 1, Result: table(3, 1)}})
 	for name, before := range map[string]State{"no result": browsing(), "a result": ran} {
 		before.Focus = Sidebar
-		before, _ = play(before, keys("j j"))
+		before, _ = play(before, keys("j"))
 		asked, _ := play(before, keys("I"))
 		if asked.Focus != Results || asked.Selected != before.Selected {
 			t.Errorf("%s: I leads to %s", name, asked.Focus)
@@ -376,7 +376,7 @@ func TestAboutTakesTheFocus(t *testing.T) {
 		}
 	}
 	// An answer must not call back someone who has left.
-	left, _ := play(browsing(), append(keys("j j I ctrl+w k"), Inspected{ID: 1, About: related()}))
+	left, _ := play(browsing(), append(keys("j I ctrl+w k"), Inspected{ID: 1, About: related()}))
 	if left.Focus == Results {
 		t.Error("the answer takes the focus")
 	}
@@ -386,7 +386,7 @@ func TestAboutTakesTheFocus(t *testing.T) {
 func TestSkimmingTables(t *testing.T) {
 	state := browsing()
 	for i, name := range []string{"customers", "orders"} {
-		state, _ = play(state, append(keys([]string{"j j i", "j i"}[i]), Inspected{ID: i + 1, About: related()}))
+		state, _ = play(state, append(keys("j i"), Inspected{ID: i + 1, About: related()}))
 		if state.Focus != Sidebar || state.Selected.Name != name || state.Detail.Title != name+"  about" || Shown(state).Status != Succeeded {
 			t.Fatalf("focus %s, selected %+v, shown %s", state.Focus, state.Selected, state.Detail.Title)
 		}

@@ -102,10 +102,10 @@ func connect(state State) (State, []Effect) {
 	old := state.Connection
 	if old.Profile == state.Selected.Profile {
 		if old.active() {
-			return state, nil
+			return keepConnection(state), nil
 		}
 		if old.Status == Dropped {
-			return reopen(state, Next{})
+			return reopen(keepConnection(state), Next{})
 		}
 	}
 	return leave(state, Switching)
@@ -113,20 +113,9 @@ func connect(state State) (State, []Effect) {
 
 // switchConnection closes the old connection, if any, and opens the selected one.
 func switchConnection(state State) (State, []Effect) {
-	old := state.Connection
-	var effects []Effect
-	if old.active() {
-		effects = append(effects, CloseConnection{ID: old.ID})
-	}
-	if state.Run.active() { // closing the connection ends it
-		state.Run.Status = Cancelled
-		if inBatch(state) {
-			state = drawOverview(keepRun(state))
-		}
-	}
-
-	state.Connection = Connection{ID: old.ID + 1, Profile: state.Selected.Profile}
-	state.Schema, state.Detail.Open = db.Schema{}, false
+	profile := state.Selected.Profile
+	state, effects := closeSession(state)
+	state.Connection = Connection{ID: state.Connection.ID + 1, Profile: profile}
 	effects = append(effects, openQueries(state)...)
 	state, open := dial(state)
 	return state, append(effects, open...)

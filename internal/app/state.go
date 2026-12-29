@@ -40,6 +40,7 @@ type State struct {
 	Selected   Node          // the line of the sidebar the keys act on
 	Opened     map[Node]bool // the nodes the user opened or closed
 	SidebarTop int           // the first line in sight
+	Choice     Choice
 	Connection Connection
 	Passwords  map[string]db.Secret // typed in this session, by profile name
 

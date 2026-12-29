@@ -32,7 +32,7 @@ func withResult(t *testing.T, clipboard Clipboard) *terminal {
 	t.Helper()
 	term := openConfigured(t, &fakeDB{}, fakePasswords{"work": "letmein"}, Config{Clipboard: clipboard})
 	term.typeKeys("\r")
-	term.waitFor("● work")
+	term.waitForConnection("work")
 	term.typeKeys(ctrlW + "l")
 	term.waitFor("enter run")
 	term.typeKeys("irows" + esc)

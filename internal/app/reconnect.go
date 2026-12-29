@@ -180,9 +180,3 @@ func giveUp(state State) (State, []Effect) {
 	}
 	return state, []Effect{CloseConnection{ID: c.ID}}
 }
-
-// reconnects says whether a line of the sidebar is that of a dropped
-// connection, where Enter means to connect again.
-func reconnects(state State, at Node) bool {
-	return state.Connection.Status == Dropped && at == Node{Profile: state.Connection.Profile}
-}

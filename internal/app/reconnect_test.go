@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"flat9.dev/nvsql/internal/db"
-	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/sqltext"
 )
 
@@ -215,7 +214,7 @@ func TestGivingUp(t *testing.T) {
 	}
 	// The first attempt can take long too.
 	first := inSidebar(steady(false))
-	first, _ = update(first, append(keys("j enter"), keys("ctrl+c")...)...)
+	first, _ = update(first, append(keys("- j enter"), keys("ctrl+c")...)...)
 	if first.Connection.Status != Disconnected {
 		t.Errorf("first: %+v", first.Connection)
 	}
@@ -244,7 +243,7 @@ func TestReconnectingWithAPassword(t *testing.T) {
 
 // What we know of the database stays in sight, and leads back to it.
 func TestTheTreeOutlivesTheConnection(t *testing.T) {
-	state, _ := play(browsing(), keys("ctrl+w h j j"))
+	state, _ := play(browsing(), keys("ctrl+w h j"))
 	before, table := outline(state), state.Selected
 	state, _ = update(state, ConnectionChecked{ID: 1, Problem: "gone"})
 	if outline(state) != before || state.Selected != table {
@@ -267,11 +266,7 @@ func TestTheTreeOutlivesTheConnection(t *testing.T) {
 	if after, effects := update(state, keys("ctrl+l")...); len(effects) != 1 || after.Connection.Status != Connecting {
 		t.Errorf("ctrl+l: %#v", effects)
 	}
-	state.Selected = Node{Profile: state.Connection.Profile}
-	if KeyContext(state) != keymap.List {
-		t.Errorf("no key to connect again on the connection itself: %s", KeyContext(state))
-	}
-	if after, effects := update(state, keys("enter")...); len(effects) != 1 || after.Connection.Status != Connecting || !strings.Contains(outline(after), "customers") {
+	if after, effects := update(state, keys("- enter")...); len(effects) != 1 || after.Connection.Status != Connecting || !strings.Contains(outline(after), "customers") {
 		t.Errorf("enter: %#v", effects)
 	}
 }
@@ -279,7 +274,7 @@ func TestTheTreeOutlivesTheConnection(t *testing.T) {
 // Whatever happens in whatever order, these hold.
 func TestReconnectingIsSafe(t *testing.T) {
 	random := rand.New(rand.NewPCG(3, 4))
-	typed := strings.Fields("ctrl+w h j k l enter i s ctrl+c ctrl+l y n esc e v x")
+	typed := strings.Fields("ctrl+w h j k l enter i s ctrl+c ctrl+l y n esc e v x - X")
 	statements := []string{"select 1", "delete 1", "select 2"}
 	for range 3000 {
 		state := steady(random.IntN(2) == 0)
@@ -390,7 +385,7 @@ func TestAPasswordThatNoLongerWorks(t *testing.T) {
 // The answer comes late. By then the user may be elsewhere, and a tab that takes
 // the focus would catch their next keys.
 func TestInspectingAfterReconnecting(t *testing.T) {
-	dropped, _ := update(browsing(), append(keys("j j"), ConnectionChecked{ID: 1, Problem: "gone"})...)
+	dropped, _ := update(browsing(), append(keys("j"), ConnectionChecked{ID: 1, Problem: "gone"})...)
 	asked, _ := update(dropped, keys("i")...)
 	inspects := func(effects []Effect) bool {
 		return slices.ContainsFunc(effects, func(e Effect) bool { _, ok := e.(Inspect); return ok })

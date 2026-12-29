@@ -84,12 +84,12 @@ const listens = `echo $$ > PID; sleep 0.3; exec python3 -c 'import socket,time; 
 
 // The tunnel is there before the connection, and goes after it.
 func TestTheSetupCommandLivesAsLongAsItsConnection(t *testing.T) {
-	for name, leave := range map[string]string{"switching": "jjjj\r", "quitting": ctrlQ, "closing the window": ""} {
+	for name, leave := range map[string]string{"switching": "-j\r", "quitting": ctrlQ, "closing the window": ""} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			tun := withTunnel(t, listens)
 			tun.term.waitFor("Running the setup")
-			tun.term.waitFor("● work")
+			tun.term.waitForConnection("work")
 			pid := tun.pid(t)
 			if tun.fake.saw("too early")("") || gone(pid)("") {
 				t.Errorf("events %q", tun.fake.events)
@@ -108,7 +108,7 @@ func TestTheSetupCommandLivesAsLongAsItsConnection(t *testing.T) {
 				t.Error("the tunnel went before the connection")
 			}
 			if name == "switching" {
-				tun.term.waitFor("● other")
+				tun.term.waitForConnection("other")
 			}
 		})
 	}
@@ -142,14 +142,14 @@ func TestGivingUpOnASetupCommand(t *testing.T) {
 // The tunnel breaks while nobody does anything. The next query mends it.
 func TestABrokenTunnel(t *testing.T) {
 	tun := withTunnel(t, listens)
-	tun.term.waitFor("● work")
+	tun.term.waitForConnection("work")
 	first := tun.pid(t)
 	_ = os.Remove(tun.pidFile)
 	tun.fake.mu.Lock()
 	tun.fake.broken = true
 	tun.fake.mu.Unlock()
 	_ = syscall.Kill(first, syscall.SIGTERM)
-	tun.term.waitFor("✗ work")
+	tun.term.waitFor("work  ✗")
 	tun.term.waitFor("The next query")
 	tun.term.waitFor("The setup command")
 	tun.term.waitFor("customers") // still in sight
@@ -176,12 +176,12 @@ func TestABrokenTunnel(t *testing.T) {
 // Commands that only prepare something may end; that isn't a drop.
 func TestACommandThatHasDoneItsJob(t *testing.T) {
 	tun := withTunnel(t, fmt.Sprintf("(%s) >/dev/null 2>&1 & sleep 1", listens))
-	tun.term.waitFor("● work")
+	tun.term.waitForConnection("work")
 	pid := tun.pid(t)
 	defer func() { _ = syscall.Kill(pid, syscall.SIGKILL) }()
 	tun.term.wait("the check", tun.fake.saw("ping work"))
 	time.Sleep(100 * time.Millisecond)
-	if !strings.Contains(tun.term.screen.String(), "● work") {
+	if title(tun.term.screen.String()) != "work" {
 		t.Errorf("dropped:\n%s", tun.term.screen)
 	}
 }

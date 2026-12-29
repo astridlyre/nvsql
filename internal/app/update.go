@@ -42,7 +42,7 @@ func Update(before State, event Event) (State, []Effect) {
 	if state.Search.Open && state.Focus != state.Search.Pane {
 		state.Search.Open = false // it has nothing to move any more
 	}
-	state, sizing := fitEditor(state)
+	state, sizing := fitEditor(fitChoice(state))
 	_, ticked := event.(Ticked)
 	state, ticking := fitWaits(fitSidebar(fitRecord(fitResults(state))), ticked)
 	return state, slices.Concat(effects, sizing, ticking)
@@ -271,12 +271,14 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Searching
 	case state.Focus == Sidebar && state.Connection.Status == AskingPassword:
 		return keymap.Prompt
+	case state.Focus == Sidebar && state.Choice.Open:
+		return keymap.Switching
+	case state.Focus == Sidebar && ListsConnections(state):
+		return keymap.List
 	case state.Focus == Sidebar && state.Selected.Name != "":
 		return groupOf(state.Selected).keys
-	case state.Focus == Sidebar && isBrowsable(state, state.Selected.Profile) && !reconnects(state, state.Selected):
-		return keymap.Branch
 	case state.Focus == Sidebar:
-		return keymap.List
+		return keymap.Branch
 	case state.Focus == Results && InRecord(state):
 		return keymap.Record
 	case state.Focus == Results && state.Detail.Open && state.Detail.List != "":
@@ -376,6 +378,15 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return loadSchema(state)
 	case keymap.Choose:
 		return connect(state)
+	case keymap.SwitchConnection:
+		return offerConnections(state), nil
+	case keymap.KeepConnection:
+		return keepConnection(state), nil
+	case keymap.Disconnect:
+		if state.Connection.Status == Disconnected {
+			return state, nil
+		}
+		return leave(state, Disconnecting)
 	case keymap.Toggle:
 		return toggleNode(state), nil
 	case keymap.Open:

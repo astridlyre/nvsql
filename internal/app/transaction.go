@@ -16,8 +16,9 @@ const (
 type Leaving string
 
 const (
-	Quitting  Leaving = "quit"
-	Switching Leaving = "switch"
+	Quitting      Leaving = "quit"
+	Switching     Leaving = "switch"
+	Disconnecting Leaving = "disconnect"
 )
 
 // InTransaction says whether leaving now would lose a transaction.
@@ -47,6 +48,8 @@ func left(state State, leaving Leaving) (State, []Effect) {
 	switch leaving {
 	case Switching:
 		return switchConnection(state)
+	case Disconnecting:
+		return disconnect(state)
 	case Quitting:
 	}
 	if state.Editor.Status == EditorRunning {

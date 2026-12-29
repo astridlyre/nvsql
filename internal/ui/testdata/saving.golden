@@ -1,6 +1,6 @@
                        ├─ saved queries ────────────────────────────────────────
- Connections           │  name            query                     changed     
- ● work                │  big             can't be read: too big    12:00:00
+ work                  │  name            query                     changed     
+                       │  big             can't be read: too big    12:00:00
                        │  top customers   select * from customers   2026-05-03 1
                        │
                        │

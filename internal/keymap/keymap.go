@@ -34,6 +34,9 @@ const (
 	Linked Context = "linked"
 	// List is the sidebar, at a connection to choose.
 	List Context = "list"
+	// Switching is the same while a connection is open: nothing happens to it until
+	// the user chooses another.
+	Switching Context = "switching"
 	// Branch is the sidebar, at something that opens and closes.
 	Branch Context = "branch"
 	// Table is the sidebar, at a table, a view or one of their columns.
@@ -119,6 +122,9 @@ const (
 	FindPrevious     Action = "find previous"
 	CloseTab         Action = "close tab" // carried out by Neovim
 	Choose           Action = "choose"
+	SwitchConnection Action = "switch connection"
+	KeepConnection   Action = "keep connection"
+	Disconnect       Action = "disconnect"
 	Submit           Action = "submit"
 	Cancel           Action = "cancel"
 	GiveUp           Action = "give up connecting"
@@ -270,9 +276,9 @@ func entries(groups []group, separator string) []Entry {
 
 var (
 	// panels are the panes outside the editor.
-	panels = []Context{Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Branch, Table, Routine}
+	panels = []Context{Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Switching, Branch, Table, Routine}
 	// lists are the panes with something to move through.
-	lists = []Context{List, Branch, Table, Routine, Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record}
+	lists = []Context{List, Switching, Branch, Table, Routine, Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record}
 	// tables are the panes with columns.
 	tables = []Context{Grid, Looking, Referring, Overview, History, Saved, Detail, Linked}
 	// rows are the panes with rows of a table.
@@ -286,14 +292,14 @@ var (
 	// typing are the prompts with a cursor.
 	typing = []Context{Naming, Titling, Searching}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
+	moving = []Context{Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Switching, Branch, Table, Routine, Query, Reading, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
 // hints in this order and drops the last ones when space runs out.
 var Default = []Binding{
-	{In: []Context{List}, Keys: []string{"enter"}, Action: Choose, Help: "connect", Hint: true},
-	{In: []Context{List, Branch, Table, Routine}, Keys: []string{"ctrl+c"}, Action: GiveUp, Help: "stop"},
+	{In: []Context{List, Switching}, Keys: []string{"enter"}, Action: Choose, Help: "connect", Hint: true},
+	{In: []Context{Switching}, Keys: []string{"esc", "q", "ctrl+o", "-"}, Action: KeepConnection, Help: "back", Hint: true},
 	{In: nodes, Keys: []string{"enter"}, Action: Toggle, Help: "open, close", Hint: true},
 	{In: nodes, Keys: []string{"l", "right"}, Action: Open, Help: "open, close"},
 	{In: tree, Keys: []string{"h", "left"}, Action: Close, Help: "open, close"},
@@ -306,7 +312,12 @@ var Default = []Binding{
 	{In: []Context{Grid, List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back"},
 	{In: []Context{Looking, Referring, History, Saved, Detail, Linked}, Keys: []string{"esc", "q", "ctrl+o"}, Action: CloseDetail, Help: "back", Hint: true},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
-	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
+	{In: []Context{Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
+	// Vim's file browsers go up a level with this key. In the list it does nothing.
+	{In: []Context{List}, Keys: []string{"-"}, Action: SwitchConnection, Help: "connections"},
+	{In: tree, Keys: []string{"-"}, Action: SwitchConnection, Help: "connections", Hint: true},
+	{In: []Context{List, Table, Routine}, Keys: []string{"X"}, Action: Disconnect, Help: "disconnect"},
+	{In: []Context{Switching, Branch}, Keys: []string{"X"}, Action: Disconnect, Help: "disconnect", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: editor},
 	{In: []Context{Query}, Keys: []string{"gK"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: editor},
 	{In: moving, Keys: []string{"g l"}, Action: ShowHistory, Help: "history", Inside: editor},
@@ -315,6 +326,7 @@ var Default = []Binding{
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: editor},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
 	{In: []Context{Query, Reading, Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{List, Switching, Branch, Table, Routine}, Keys: []string{"ctrl+c"}, Action: GiveUp, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
@@ -353,7 +365,7 @@ var Default = []Binding{
 	{In: []Context{History, Saved}, Keys: []string{"s"}, Action: SaveEntry, Help: "save as", Hint: true},
 	{In: []Context{Saved}, Keys: []string{"D"}, Action: DeleteQuery, Help: "delete", Hint: true},
 	{In: []Context{Overview}, Keys: []string{"enter"}, Action: OpenStatement, Help: "its result", Hint: true},
-	{In: []Context{Record}, Keys: []string{"esc", "q", "ctrl+o"}, Action: CloseRecord, Help: "back to table", Hint: true},
+	{In: []Context{Record}, Keys: []string{"esc", "q", "ctrl+o"}, Action: CloseRecord, Help: "back", Hint: true},
 	{In: []Context{Record}, Keys: []string{"h", "left"}, Action: PreviousRow, Help: "other rows", Hint: true},
 	{In: []Context{Record}, Keys: []string{"l", "right"}, Action: NextRow, Help: "other rows", Hint: true},
 	{In: tables, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},

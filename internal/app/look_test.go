@@ -34,12 +34,12 @@ func queries(effects []Effect) []RunQuery {
 
 func TestLookIntoATable(t *testing.T) {
 	for typed, want := range map[string]string{
-		"j j p":         "`shop`.`customers`",
-		"j j l j j p":   "`shop`.`customers`", // from a column
-		"j h j l j p":   "`shop`.`recent`",    // a view
-		"j h j j l j p": "",                   // not a procedure
-		"j p":           "",                   // not a group
-		"p":             "",                   // not a connection
+		"j p":         "`shop`.`customers`",
+		"j l j j p":   "`shop`.`customers`", // from a column
+		"h j l j p":   "`shop`.`recent`",    // a view
+		"h j j l j p": "",                   // not a procedure
+		"p":           "",                   // not a group
+		"- p":         "",                   // not a connection
 	} {
 		state, effects := play(lookable(), keys(typed))
 		if want == "" {
@@ -56,31 +56,31 @@ func TestLookIntoATable(t *testing.T) {
 		}
 	}
 	// A pane that can't be seen beside the sidebar gets the focus.
-	if state, _ := play(lookable(), keys("ctrl+w o j j p")); state.Focus != Results {
+	if state, _ := play(lookable(), keys("ctrl+w o j p")); state.Focus != Results {
 		t.Errorf("zoomed: focus %s", state.Focus)
 	}
 	// Without a way to say it.
 	silent := browsing()
 	silent.Profiles[0].Syntax = sqltext.Syntax{}
-	if state, effects := play(silent, keys("j j p")); len(queries(effects)) > 0 || state.Notice == "" {
+	if state, effects := play(silent, keys("j p")); len(queries(effects)) > 0 || state.Notice == "" {
 		t.Errorf("%v, notice %q", effects, state.Notice)
 	}
 }
 
 // It takes the session, so it waits its turn, and never asks first.
 func TestLookWaitsItsTurn(t *testing.T) {
-	busy, _ := play(lookable(), append([]Event{request}, keys("j j")...))
+	busy, _ := play(lookable(), append([]Event{request}, keys("j")...))
 	state, effects := play(busy, keys("p"))
 	if len(queries(effects)) > 0 || state.Run.ID != busy.Run.ID || state.Notice == "" {
 		t.Errorf("while a query runs: %v, %q", effects, state.Notice)
 	}
-	state, effects = play(lookable(), keys("j j p p"))
+	state, effects = play(lookable(), keys("j p p"))
 	if len(queries(effects)) != 1 || state.Notice == "" {
 		t.Errorf("twice: %v", effects)
 	}
 	asking := lookable()
 	asking.PromptForMutations = true
-	if state, effects := play(asking, keys("j j p")); Asking(state) || len(queries(effects)) != 1 {
+	if state, effects := play(asking, keys("j p")); Asking(state) || len(queries(effects)) != 1 {
 		t.Errorf("asks: %v", effects)
 	}
 
@@ -88,7 +88,7 @@ func TestLookWaitsItsTurn(t *testing.T) {
 	dropped := lookable()
 	dropped.Connection.Status = Dropped
 	for typed, want := range map[string]int{"": 1, "j": 0, "ctrl+w l": 0} {
-		state, _ := play(dropped, keys("j j p"))
+		state, _ := play(dropped, keys("j p"))
 		state, _ = play(state, keys(typed))
 		_, effects = play(state, []Event{ConnectionOpened{ID: state.Connection.ID}})
 		if got := len(queries(effects)); got != want {
@@ -104,7 +104,7 @@ func TestLookKeepsTheResult(t *testing.T) {
 	state, _ = play(state, keys("ctrl+w l ctrl+w j j j l ctrl+w h"))
 	before := state.Run
 
-	state, _ = play(state, append(keys("j j p"), QueryFinished{ID: 2, Result: table(9, 2)}))
+	state, _ = play(state, append(keys("j p"), QueryFinished{ID: 2, Result: table(9, 2)}))
 	if len(state.Run.Result.Rows) != 9 {
 		t.Fatalf("shows %+v", state.Run)
 	}
@@ -149,16 +149,16 @@ func TestLookKeepsTheResult(t *testing.T) {
 }
 
 func TestLookWithoutAResultBefore(t *testing.T) {
-	state, _ := play(lookable(), append(keys("j j p"), QueryFinished{ID: 1, Result: table(3, 1)}))
+	state, _ := play(lookable(), append(keys("j p"), QueryFinished{ID: 1, Result: table(3, 1)}))
 	if got, _ := play(state, keys("ctrl+w l ctrl+w j esc")); !got.ResultsHidden || got.Focus != Sidebar || got.Run.Status != NotRun {
 		t.Errorf("hidden %v, focus %s, %+v", got.ResultsHidden, got.Focus, got.Run)
 	}
-	failed, _ := play(lookable(), append(keys("j j p"), QueryFailed{ID: 1, Problem: "denied"}))
+	failed, _ := play(lookable(), append(keys("j p"), QueryFailed{ID: 1, Problem: "denied"}))
 	if got, _ := play(failed, keys("esc")); failed.Run.Problem != "denied" || !got.ResultsHidden {
 		t.Errorf("failed: %+v", got.Run)
 	}
 	// While it loads, esc must not leave a query behind that nobody can cancel.
-	loading, _ := play(lookable(), keys("j j p esc"))
+	loading, _ := play(lookable(), keys("j p esc"))
 	if !loading.Run.active() {
 		t.Error("lost sight of a running query")
 	}
@@ -198,7 +198,7 @@ func TestNoLookLosesTheResult(t *testing.T) {
 			switch {
 			case key == "answer", key == "fail":
 				finish(key == "answer")
-			case key == "enter" && state.Selected == Node{Profile: state.Selected.Profile}: // another connection
+			case key == "enter" && ListsConnections(state): // another connection
 			default:
 				state, _ = play(state, keys(key))
 			}

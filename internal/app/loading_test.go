@@ -53,9 +53,9 @@ func TestLoaders(t *testing.T) {
 		{"another list", from(keys("ctrl+l")...), []Load{LoadingNames}, []Event{listed, SchemaFailed{Connection: 1}}},
 		{"a query", from(request), []Load{LoadingRows}, []Event{QueryFinished{ID: 1}, QueryFailed{ID: 1}, QueryFailed{ID: 1, ConnectionLost: true}}},
 		{"cancelling", from(append([]Event{request}, keys("ctrl+w l ctrl+c")...)...), []Load{LoadingRows}, []Event{QueryFailed{ID: 1, Cancelled: true}}},
-		{"indexes", from(keys("j j i")...), []Load{LoadingDetail}, []Event{Inspected{ID: 1}, InspectionFailed{ID: 1}, keys("esc")[0]}},
-		{"a definition", from(keys("j j s")...), []Load{LoadingDefinition}, []Event{Inspected{ID: 1}, InspectionFailed{ID: 1}, keys("j")[0]}},
-		{"two at once", from(append(keys("j j i"), keys("ctrl+l")...)...), []Load{LoadingNames, LoadingDetail}, nil},
+		{"indexes", from(keys("j i")...), []Load{LoadingDetail}, []Event{Inspected{ID: 1}, InspectionFailed{ID: 1}, keys("esc")[0]}},
+		{"a definition", from(keys("j s")...), []Load{LoadingDefinition}, []Event{Inspected{ID: 1}, InspectionFailed{ID: 1}, keys("j")[0]}},
+		{"two at once", from(append(keys("j i"), keys("ctrl+l")...)...), []Load{LoadingNames, LoadingDetail}, nil},
 	} {
 		if !tt.state.Ticking {
 			t.Errorf("%s: no clock", tt.name)
@@ -101,7 +101,7 @@ func TestLoaderMoves(t *testing.T) {
 		t.Errorf("at once: %v", got)
 	}
 	// Even if the one before ended in the same moment.
-	loading, _ := ticks(func() State { s, _ := play(browsing(), keys("j j i")); return s }(), 5)
+	loading, _ := ticks(func() State { s, _ := play(browsing(), keys("j i")); return s }(), 5)
 	if again, _ := play(loading, keys("i")); loaders(again) != nil {
 		t.Errorf("another question shows at once: %v", loaders(again))
 	}

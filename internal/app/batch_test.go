@@ -174,7 +174,7 @@ func TestStoppingAtAProblem(t *testing.T) {
 		t.Errorf("lost: %q, %v", outcomes(state), effects)
 	}
 	// Nor must another database.
-	state, _ = play(running, keys("ctrl+w h G enter"))
+	state, _ = play(running, keys("ctrl+w h - j enter"))
 	state, effects = play(state, []Event{changed(2, 1)})
 	if len(only[RunQuery](effects)) > 0 || !strings.Contains(outcomes(state), "cancelled, not run") {
 		t.Errorf("switched: %q, %v", outcomes(state), effects)
@@ -241,7 +241,7 @@ func TestLookFromTheOverview(t *testing.T) {
 	state := browsing()
 	state.Profiles = batching().Profiles
 	state, _ = play(state, []Event{QueryRequested{Text: "select 1; select 2", Selected: true, For: ToRun}, gave(1, 3), gave(2, 4)})
-	looked, _ := play(state, append(keys("j j p"), gave(3, 9)))
+	looked, _ := play(state, append(keys("j p"), gave(3, 9)))
 	if len(Shown(looked).Result.Rows) != 9 || looked.Batch.Shown {
 		t.Fatalf("shows %+v", Shown(looked))
 	}
@@ -255,7 +255,7 @@ func TestLookFromTheOverview(t *testing.T) {
 	if back, _ := play(twice, keys("esc")); !back.Batch.Shown {
 		t.Errorf("after two looks: %+v", Shown(back))
 	}
-	inside, _ := play(state, append(keys("ctrl+w l ctrl+w j g g enter ctrl+w h j j p"), gave(3, 9)))
+	inside, _ := play(state, append(keys("ctrl+w l ctrl+w j g g enter ctrl+w h j p"), gave(3, 9)))
 	if back, _ := play(inside, keys("esc")); back.Batch.Shown || len(Shown(back).Result.Rows) != 3 {
 		t.Errorf("came back to %+v", Shown(back))
 	}

@@ -37,22 +37,42 @@ func connectionNews(state app.State) string {
 		return "Connecting, ctrl+c stops"
 	case c.Status == app.Dropped && c.Attempt > 0:
 		return problem + "\nTrying again soon, ctrl+c stops"
+	case c.Status == app.Dropped:
+		return problem + "\nctrl+l connects again"
 	}
 	return problem
 }
 
-// drawSidebar shows the connections and what is open below them, with news about the current one below.
+// drawSidebar shows the connections, or what is in the open one, with news about it
+// below.
 func drawSidebar(state app.State, width, height int) string {
 	if len(state.Profiles) == 0 {
 		return ansi.Wrap("No connections yet. Add one to "+state.ConfigPath+", see nvsql --example-config.", width, "")
 	}
 	var lines []string
 	if app.HasHeading(app.Region{Height: height}) {
-		lines = []string{heading(state, app.Sidebar, "Connections")}
+		lines = []string{heading(state, app.Sidebar, ansi.Truncate(sidebarTitle(state), width, "…"))}
 	}
 	news := newsLines(state.Connection, sidebarNews(state), width, (height-len(lines))/2)
 	lines = append(lines, listLines(state, width, height-len(lines)-len(news))...)
 	return strings.Join(append(lines, news...), "\n")
+}
+
+// sidebarTitle names what the list is of. The mark says that the connection isn't as
+// it should be, or that its names are loading.
+func sidebarTitle(state app.State) string {
+	if app.ListsConnections(state) {
+		return "Connections"
+	}
+	title := grid.Clean(state.Profiles[state.Connection.Profile].Name)
+	if mark := connectionMark(state); mark != connectionMarks[app.Connected] {
+		title += "  " + mark
+	}
+	return title
+}
+
+func connectionMark(state app.State) string {
+	return loader(state, app.LoadingConnection, loader(state, app.LoadingNames, connectionMarks[state.Connection.Status]))
 }
 
 // listLines draws as many lines of the tree as fit, the selected one among them.
@@ -71,15 +91,15 @@ func listLines(state app.State, width, height int) []string {
 }
 
 func drawTreeRow(state app.State, row app.TreeRow, selected bool, width int) string {
+	connection := app.ListsConnections(state)
 	mark := " "
-	if row.Depth == 0 && row.Node.Profile == state.Connection.Profile && state.Connection.Status != app.Disconnected {
-		mark = connectionMarks[state.Connection.Status]
-		mark = loader(state, app.LoadingConnection, loader(state, app.LoadingNames, mark))
+	switch {
+	case connection && row.Node.Profile == state.Connection.Profile && state.Connection.Status != app.Disconnected:
+		mark = connectionMark(state)
+	case !connection && row.Node == state.Asked.Node:
+		mark = loader(state, app.LoadingDefinition, mark)
 	}
-	text := mark + " " + strings.Repeat("  ", row.Depth) + grid.Clean(row.Label)
-	if row.Depth > 0 && row.Node == state.Asked.Node { // the picture takes some of the space before the name
-		text = strings.Repeat("  ", row.Depth) + loader(state, app.LoadingDefinition, " ") + " " + grid.Clean(row.Label)
-	}
+	text := strings.Repeat("  ", row.Depth) + mark + " " + grid.Clean(row.Label)
 	detail := ""
 	if row.Detail != "" {
 		detail = "  " + grid.Clean(row.Detail)
@@ -89,9 +109,9 @@ func drawTreeRow(state app.State, row app.TreeRow, selected bool, width int) str
 	}
 	muted, main := style(state.Theme, theme.Muted), lipgloss.NewStyle()
 	switch {
-	case mark != " ":
+	case connection && mark != " ":
 		main = main.Bold(true)
-	case row.Depth == 0, row.Node.Name == "" && row.Node.Group != "":
+	case connection, row.Node.Name == "" && row.Node.Group != "":
 		main = muted
 	}
 	text = ansi.Truncate(text, width, "…")

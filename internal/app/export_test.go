@@ -83,7 +83,7 @@ func TestExportNeverAsksAnotherDatabase(t *testing.T) {
 }
 
 func TestExportOfWhatCoversTheResult(t *testing.T) {
-	state, _ := play(browsing(), append(keys("ctrl+w h j j I"), Inspected{ID: 1, About: indexed(1)}))
+	state, _ := play(browsing(), append(keys("ctrl+w h j I"), Inspected{ID: 1, About: indexed(1)}))
 	state, _ = play(state, append(keys("e j x"), keys("enter")...))
 	_, effects := play(state, []Event{FileChecked{ID: state.Saving.Asked}})
 	if exported := effects[0].(Export).Result; len(effects) != 1 || len(exported.Rows) != 1 || !reflect.DeepEqual(exported, Shown(state).Result) {
@@ -263,7 +263,7 @@ func TestWhileExporting(t *testing.T) {
 	}
 
 	// The next connection has nothing to do with it.
-	other, _ := play(state, append(keys("ctrl+w h j enter"), ConnectionOpened{ID: 2}, QueryRequested{Text: "select 2", Selected: true, For: ToRun}))
+	other, _ := play(state, append(keys("ctrl+w h - j enter"), ConnectionOpened{ID: 2}, QueryRequested{Text: "select 2", Selected: true, For: ToRun}))
 	if other.Connection.ID != 2 || other.Run.Status != Running {
 		t.Errorf("another connection has to wait: %+v, %q", other.Connection, other.Notice)
 	}

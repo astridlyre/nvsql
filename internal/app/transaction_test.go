@@ -134,7 +134,7 @@ func TestQuittingATransaction(t *testing.T) {
 }
 
 func TestSwitchingInATransaction(t *testing.T) {
-	asked, effects := play(changing(), keys("G enter"))
+	asked, effects := play(changing(), keys("- j enter"))
 	if len(leavers(effects)) > 0 || asked.Connection.ID != 1 || asked.Confirmation.Leaving != Switching {
 		t.Fatalf("asks %+v, %#v", asked.Confirmation, effects)
 	}
@@ -145,7 +145,7 @@ func TestSwitchingInATransaction(t *testing.T) {
 	if got := leavers(effects); len(got) != 2 || got[0] != (CloseConnection{ID: 1}) || state.Connection.ID != 2 || InTransaction(state) || Asking(state) {
 		t.Errorf("yes: %#v, %+v", effects, state.Connection)
 	}
-	if state, effects := play(changing(), keys("g g enter")); Asking(state) || len(leavers(effects)) > 0 {
+	if state, effects := play(changing(), keys("- enter")); Asking(state) || len(leavers(effects)) > 0 {
 		t.Error("asks about the same connection")
 	}
 	// The connection may go while the question is there.

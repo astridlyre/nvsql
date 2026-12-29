@@ -33,7 +33,7 @@ func TestTransactionShows(t *testing.T) {
 		t.Errorf("without one: %q", got)
 	}
 	for width := 10; width < 120; width++ {
-		for _, leaving := range []app.Leaving{"", app.Quitting, app.Switching} {
+		for _, leaving := range []app.Leaving{"", app.Quitting, app.Switching, app.Disconnecting} {
 			state := inTransaction(width)
 			state.Confirmation.Leaving = leaving
 			got := bottomLine(state)
@@ -46,8 +46,9 @@ func TestTransactionShows(t *testing.T) {
 
 func TestAskingBeforeLeaving(t *testing.T) {
 	for leaving, want := range map[app.Leaving]string{
-		app.Quitting:  " Quit and roll back the open transaction?    y roll back   n stay",
-		app.Switching: " Switch and roll back the open transaction?    y roll back   n stay",
+		app.Quitting:      " Quit and roll back the open transaction?    y roll back   n stay",
+		app.Disconnecting: " Disconnect and roll back the transaction?    y roll back   n stay",
+		app.Switching:     " Switch and roll back the open transaction?    y roll back   n stay",
 	} {
 		state := inTransaction(80)
 		state.Confirmation.Leaving = leaving

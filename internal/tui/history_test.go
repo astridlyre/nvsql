@@ -24,7 +24,7 @@ func TestHistoryOutlivesTheApp(t *testing.T) {
 		term := open(t, state, Config{Editor: neovim, Adapters: []db.Adapter{&fakeDB{}}})
 		term.waitFor("enter connect")
 		term.typeKeys("\r")
-		term.waitFor("● a/b")
+		term.waitForConnection("a/b")
 		term.typeKeys(ctrlW + "l")
 		term.waitFor("enter run")
 		return term
@@ -68,7 +68,7 @@ func TestHistoryThatCannotBeWritten(t *testing.T) {
 	term := open(t, state, Config{Editor: neovim, Adapters: []db.Adapter{&fakeDB{}}})
 	term.waitFor("enter connect")
 	term.typeKeys("\r")
-	term.waitFor("● work")
+	term.waitForConnection("work")
 	term.typeKeys(ctrlW + "liselect 1" + esc)
 	term.waitFor("select 1")
 	term.typeKeys("\r")
@@ -95,7 +95,7 @@ func TestHistoryOnASlowDisk(t *testing.T) {
 	term := open(t, state, Config{Editor: neovim, Adapters: []db.Adapter{&fakeDB{}}})
 	term.waitFor("enter connect")
 	term.typeKeys("\r")
-	term.waitFor("● work")
+	term.waitForConnection("work")
 	term.typeKeys(ctrlW + "liselect 1" + esc)
 	term.waitFor("select 1")
 

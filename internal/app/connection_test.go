@@ -75,7 +75,7 @@ func TestConnecting(t *testing.T) {
 			want: []Effect{OpenConnection{ID: 1, Profile: local}, OpenConnection{ID: 2, Profile: local}}, wantStatus: Connecting},
 
 		// Staying on the old database without noticing would be dangerous.
-		{name: "choosing another one closes the first at once", events: append(append(keys("G enter"), ConnectionOpened{ID: 1}), keys("k enter")...),
+		{name: "choosing another one closes the first at once", events: append(append(keys("G enter"), ConnectionOpened{ID: 1}), keys("- k enter")...),
 			want: []Effect{OpenConnection{ID: 1, Profile: local}, LoadSchema{Connection: 1}, CloseConnection{ID: 1}, FindPassword{ID: 2, Profile: "staging"}}, wantStatus: FindingPassword},
 		{name: "a connection nobody waits for any more is closed", events: append(keys("G enter k enter"), ConnectionOpened{ID: 1}),
 			want: []Effect{OpenConnection{ID: 1, Profile: local}, CloseConnection{ID: 1}, FindPassword{ID: 2, Profile: "staging"}, CloseConnection{ID: 1}}, wantStatus: FindingPassword},
@@ -152,7 +152,7 @@ func TestTypedPasswordsLastForTheSession(t *testing.T) {
 	typed := inSidebar(append(append(keys("enter"), PasswordMissing{ID: 1}), keys("p w enter")...)...)
 
 	opened, _ := play(typed, []Event{ConnectionOpened{ID: 1}})
-	_, effects := play(opened, keys("j enter k enter"))
+	_, effects := play(opened, keys("- j enter k enter"))
 	want := OpenConnection{ID: 3, Profile: work, Password: secret("pw")}
 	if last := effects[len(effects)-1]; !reflect.DeepEqual(last, want) {
 		t.Errorf("coming back: %+v, want %+v", last, want)

@@ -40,7 +40,7 @@ func aRow() db.Result {
 
 // inRows looks into the orders, with the focus on the first value.
 func inRows() State {
-	state, _ := play(referring(), append(keys("j j j p"), QueryFinished{ID: 1, Result: aRow()}))
+	state, _ := play(referring(), append(keys("j j p"), QueryFinished{ID: 1, Result: aRow()}))
 	state, _ = play(state, keys("ctrl+w l ctrl+w j"))
 	return state
 }
@@ -80,7 +80,7 @@ func TestJump(t *testing.T) {
 // However far one goes, esc leads back step by step, each time to the same value.
 func TestJumpsLeadBack(t *testing.T) {
 	own, _ := play(referring(), []Event{request, QueryFinished{ID: 1, Result: table(3, 1)}})
-	first, _ := play(own, append(keys("ctrl+w h j j j p"), QueryFinished{ID: 2, Result: aRow()}))
+	first, _ := play(own, append(keys("ctrl+w h j j p"), QueryFinished{ID: 2, Result: aRow()}))
 	first, _ = play(first, keys("ctrl+w l ctrl+w j j l l l l l"))
 	second, _ := play(first, append(keys("g d"), QueryFinished{ID: 3, Result: aRow()}))
 	second, _ = play(second, keys("l"))
@@ -177,7 +177,7 @@ func TestNoJumpLosesTheResult(t *testing.T) {
 	random := rand.New(rand.NewPCG(5, 2)) //nolint:gosec // only picks keys
 	pool := []string{"g d", "l g d", "G 0 l l l l l g d", "G 0 l l l l l g d", "G 0 l l l l l g d", "l", "h", "j", "k", "enter", "esc", "q", "ctrl+w h p", "ctrl+w h I esc", "ctrl+w l ctrl+w j", "ctrl+w l ctrl+w j", "answer", "answer", "answer", "fail", "count"}
 	start, _ := play(referring(), []Event{request, QueryFinished{ID: 1, Result: table(5, 2)}})
-	start, _ = play(start, append(keys("ctrl+w h j j j p"), QueryFinished{ID: 2, Result: aRow()}))
+	start, _ = play(start, append(keys("ctrl+w h j j p"), QueryFinished{ID: 2, Result: aRow()}))
 	deepest := 0
 	for range 500 {
 		state, typed := start, []string{}
@@ -219,7 +219,7 @@ func TestJumpsAboveAnOverview(t *testing.T) {
 	state := referring()
 	state.Batch = Batch{Runs: []Run{{ID: 1, Status: Succeeded}, {ID: 2, Status: Succeeded}}, At: 1, Shown: true}
 	state.Run, state.Runs = state.Batch.Runs[1], 2
-	state, _ = play(state, append(keys("j j j p"), QueryFinished{ID: 3, Result: aRow()}))
+	state, _ = play(state, append(keys("j j p"), QueryFinished{ID: 3, Result: aRow()}))
 	state, _ = play(state, append(keys("ctrl+w l ctrl+w j l g d"), QueryFinished{ID: 4, Result: table(1, 1)}))
 	if state, _ = play(state, keys("esc")); state.Run.ID != 3 || state.Batch.Shown {
 		t.Errorf("one step back: %d, overview %v", state.Run.ID, state.Batch.Shown)
@@ -232,7 +232,7 @@ func TestJumpsAboveAnOverview(t *testing.T) {
 // ctrl+o is Vim's key for the way back. The editor keeps its own.
 func TestCtrlOGoesBack(t *testing.T) {
 	jumped, _ := play(inRows(), append(keys("l g d"), QueryFinished{ID: 2, Result: aRow()}))
-	about, _ := play(browsing(), append(keys("j j I"), Inspected{ID: 1, About: related()}))
+	about, _ := play(browsing(), append(keys("j I"), Inspected{ID: 1, About: related()}))
 	list := inRows()
 	list.Profiles = slices.Clone(list.Profiles)
 	list.Profiles[0].History, list.HistoryDir = true, "/h"

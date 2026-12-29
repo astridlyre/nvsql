@@ -129,39 +129,33 @@ func isOpen(state State, node Node) bool {
 	return groupOf(node).open
 }
 
-// Tree returns the lines of the sidebar: the connections and, below the current
-// one, whatever is open of its database.
+// Tree returns the lines of the sidebar: the connections, or whatever is open of
+// the database.
 func Tree(state State) []TreeRow {
 	return tree(state, func(node Node) bool { return isOpen(state, node) })
 }
 
 // tree is Tree with another idea of what is open.
 func tree(state State, open func(Node) bool) []TreeRow {
-	var rows []TreeRow
+	if !ListsConnections(state) {
+		return databaseRows(state, Node{Profile: state.Connection.Profile}, open)
+	}
+	rows := make([]TreeRow, len(state.Profiles))
 	for i, profile := range state.Profiles {
-		node := Node{Profile: i}
-		rows = append(rows, TreeRow{Node: node, Label: profile.Name})
-		if isBrowsable(state, i) && open(node) {
-			rows = append(rows, databaseRows(state, node, open)...)
-		}
+		rows[i] = TreeRow{Node: Node{Profile: i}, Label: profile.Name}
 	}
 	return rows
 }
 
-// isBrowsable says whether a connection has a database to look into.
-func isBrowsable(state State, profile int) bool {
-	return state.Connection.familiar() && state.Connection.Profile == profile
-}
-
-// databaseRows lists the current namespace right below the connection, and the
-// others in a group of their own.
+// databaseRows lists what is in the current namespace, and the others in a group of
+// their own.
 func databaseRows(state State, connection Node, open func(Node) bool) []TreeRow {
 	schema := state.Schema
 	var rows []TreeRow
 	if schema.Current != "" {
 		node := connection
 		node.Namespace = schema.Current
-		rows = groupRows(state, node, 1, open)
+		rows = groupRows(state, node, 0, open)
 	}
 
 	others := otherNamespaces(schema)
@@ -170,16 +164,16 @@ func databaseRows(state State, connection Node, open func(Node) bool) []TreeRow 
 	}
 	heading := connection
 	heading.Group = schema.Others
-	rows = append(rows, TreeRow{Node: heading, Depth: 1, Label: schema.Others, Detail: strconv.Itoa(len(others))})
+	rows = append(rows, TreeRow{Node: heading, Depth: 0, Label: schema.Others, Detail: strconv.Itoa(len(others))})
 	if !open(heading) {
 		return rows
 	}
 	for _, name := range others {
 		node := connection
 		node.Namespace = name
-		rows = append(rows, TreeRow{Node: node, Depth: 2, Label: name})
+		rows = append(rows, TreeRow{Node: node, Depth: 1, Label: name})
 		if open(node) {
-			rows = append(rows, groupRows(state, node, 3, open)...)
+			rows = append(rows, groupRows(state, node, 2, open)...)
 		}
 	}
 	return rows
@@ -238,8 +232,20 @@ func fitSidebar(state State) State {
 	rows := Tree(state)
 	at := SelectedRow(state, rows)
 	for at < 0 {
-		state.Selected = parent(state.Selected, state.Schema)
+		above := parent(state.Selected, state.Schema)
+		if above == state.Selected { // it was in none of these
+			break
+		}
+		state.Selected = above
 		at = SelectedRow(state, rows)
+	}
+	switch {
+	case at < 0 && len(rows) == 0: // an empty database, or one we don't know yet
+		state.Selected, state.SidebarTop = Node{Profile: state.Connection.Profile}, 0
+		return state
+	case at < 0:
+		at = 0
+		state.Selected = rows[at].Node
 	}
 	if inside, visible := insideOf(state, Sidebar); visible {
 		state.SidebarTop = grid.ScrollRows(state.SidebarTop, at, ListHeight(inside), len(rows))
@@ -268,7 +274,9 @@ func closeNode(state State) State {
 	if state.Selected.Column == "" && isOpen(state, state.Selected) {
 		return setOpen(state, state.Selected, false)
 	}
-	state.Selected = parent(state.Selected, state.Schema)
+	if above := parent(state.Selected, state.Schema); above.Group != "" { // or there is no line for it
+		state.Selected = above
+	}
 	return state
 }
 

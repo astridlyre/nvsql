@@ -70,9 +70,9 @@ func TestRunning(t *testing.T) {
 		{name: "late answer", events: []Event{request, QueryFinished{ID: 1}, request, QueryFailed{ID: 1}}, want: []Effect{run(1), run(2)}, wantStatus: Running},
 		{name: "late result", events: []Event{request, QueryFailed{ID: 1}, request, QueryFinished{ID: 1}}, want: []Effect{run(1), run(2)}, wantStatus: Running},
 		{name: "a second answer", events: []Event{request, QueryFailed{ID: 1}, QueryFinished{ID: 1}}, want: []Effect{run(1)}, wantStatus: Failed},
-		{name: "switching gives up the query", events: append([]Event{request}, keys("ctrl+w h j enter")...),
+		{name: "switching gives up the query", events: append([]Event{request}, keys("ctrl+w h - j enter")...),
 			want: []Effect{run(1), CloseConnection{ID: 1}, OpenConnection{ID: 2, Profile: config.Profile{Name: "a/b", Adapter: "file"}}}, wantStatus: Cancelled},
-		{name: "answer after switching", events: append(append([]Event{request}, keys("ctrl+w h j enter")...), QueryFinished{ID: 1}),
+		{name: "answer after switching", events: append(append([]Event{request}, keys("ctrl+w h - j enter")...), QueryFinished{ID: 1}),
 			want: []Effect{run(1), CloseConnection{ID: 1}, OpenConnection{ID: 2, Profile: config.Profile{Name: "a/b", Adapter: "file"}}}, wantStatus: Cancelled},
 	}
 	for _, tt := range tests {
@@ -133,7 +133,7 @@ func TestLostConnectionCanBeReopened(t *testing.T) {
 	if len(effects) == 0 || effects[len(effects)-1] != (CloseConnection{ID: 1}) {
 		t.Errorf("effects = %#v", effects)
 	}
-	_, effects = play(state, keys("ctrl+w h enter"))
+	_, effects = play(state, keys("ctrl+w h ctrl+l"))
 	if len(effects) != 1 || !reflect.DeepEqual(effects[0], OpenConnection{ID: 2, Profile: local}) {
 		t.Errorf("effects = %#v", effects)
 	}
@@ -175,7 +175,7 @@ func TestMovingThroughResults(t *testing.T) {
 func TestQueriesFileFollowsTheConnection(t *testing.T) {
 	start := connected()
 	start.QueryDir = "/data"
-	state, effects := play(start, keys("ctrl+w h j enter"))
+	state, effects := play(start, keys("ctrl+w h - j enter"))
 	if len(effects) < 2 || !reflect.DeepEqual(effects[1], OpenQueries{Path: "/data/a%2Fb.sql", Adapter: "file"}) {
 		t.Errorf("effects = %#v", effects)
 	}

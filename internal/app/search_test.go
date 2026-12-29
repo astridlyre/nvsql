@@ -30,21 +30,21 @@ func TestSearchInTheSidebar(t *testing.T) {
 		{"around the end", "/ o r d enter n n n", "Orders"},
 		{"around the start", "/ o r d enter N", "orders_old"},
 		{"a capital", "/ O r enter n", "Orders"},
-		{"columns of an open table", "j j l / o r d", "customers.order_note"},
+		{"columns of an open table", "j l / o r d", "customers.order_note"},
 		{"but not of a closed one", "/ n o t e", ""},
 		{"another database itself", "/ a r c h", "archive"},
 		{"not a heading", "/ t a b l e s", ""},
-		{"given up", "j j j / o r d esc", "items"},
-		{"given up with ctrl+c", "j j j / o r d ctrl+c", "items"},
+		{"given up", "j j / o r d esc", "items"},
+		{"given up with ctrl+c", "j j / o r d ctrl+c", "items"},
 		{"the last pattern again", "/ o r d enter / enter", "clean_orders"},
-		{"erased to nothing", "j j j / o backspace", "items"},
-		{"and once more", "j j j / o backspace backspace j", "Orders"},
-		{"a whole word", "j j j / o r d ctrl+w", "items"},
-		{"n without a pattern", "j j j n", "items"},
+		{"erased to nothing", "j j / o backspace", "items"},
+		{"and once more", "j j / o backspace backspace j", "Orders"},
+		{"a whole word", "j j / o r d ctrl+w", "items"},
+		{"n without a pattern", "j j n", "items"},
 	} {
 		state, _ := play(start, keys(tt.typed))
 		got := strings.Trim(state.Selected.Name+"."+state.Selected.Column, ".")
-		if got == "" {
+		if got == "" && state.Selected.Group == "" {
 			got = state.Selected.Namespace
 		}
 		if got != tt.want {
@@ -150,7 +150,7 @@ func TestSearchPromptGetsEveryKey(t *testing.T) {
 		t.Errorf("%q", state.Search.Input.Text)
 	}
 	// Nothing may take the focus from under it.
-	browser, _ := play(browsing(), keys("j j s /"))
+	browser, _ := play(browsing(), keys("j s /"))
 	after, effects := play(browser, []Event{Inspected{ID: browser.Asked.ID, Text: "create table"}})
 	if !after.Search.Open || after.Focus != Sidebar || len(marksOf(effects)) > 0 {
 		t.Errorf("open %v, focus %s, %v", after.Search.Open, after.Focus, effects)

@@ -5,15 +5,15 @@ real Neovim, next to a tree of your tables and a pane with the results.
 
 ```
                        │
- Connections           │  select id, name, city from customers;
- ● shop                │
-     Tables  2         │
-       customers       │
-         id  integer   │
-         name  text    │
-         city  text    │
-       orders          │
-     Views  1          │
+ shop                  │  select id, name, city from customers;
+   Tables  2           │
+     customers         │
+       id  integer     │
+       name  text      │
+       city  text      │
+     orders            │
+   Views  1            │
+                       │
                        │
                        ├─ 3 rows  0.6 ms ───────────────────────────────────────────
                        │  id   name     city
@@ -172,8 +172,9 @@ that may change something doesn't reconnect and run in one go either: press
 
 ### Start
 
-Then run `nvsql`. It starts at your connections, so press `enter` to
-connect.
+Then run `nvsql`. It starts at your connections, so press `enter` to connect. The
+sidebar then shows what is in that database. `-` leads back to the list to choose
+another connection, and the open one stays open until you do. `X` disconnects.
 
 ## Keys
 
@@ -195,7 +196,9 @@ These get you started:
 |                   | `i`                          | show its indexes, relations and triggers; see below  |
 |                   | `I`                          | the same, and go there                               |
 |                   | `s`                          | show how something was created; `q` closes it        |
-|                   | `ctrl+l`                     | load the names again                                 |
+|                   | `-`                          | choose another connection; `esc` goes back           |
+|                   | `X`                          | disconnect                                           |
+|                   | `ctrl+l`                     | load the names again, or connect again               |
 |                   | `ctrl+c`                     | stop connecting                                      |
 | Sidebar, results  | `/`                          | search; `n` and `N` go to the next and previous match |
 | Results           | `enter`                      | show the whole row; `h` and `l` go to the next ones  |

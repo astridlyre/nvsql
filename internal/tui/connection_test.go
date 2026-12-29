@@ -227,10 +227,10 @@ func TestConnectWithStoredPassword(t *testing.T) {
 	fake := &fakeDB{}
 	term := openWith(t, fake, fakePasswords{"work": "letmein", "other": "letmein"})
 	term.typeKeys("\r")
-	term.waitFor("● work")
+	term.waitForConnection("work")
 
-	term.typeKeys("hj\r")
-	term.waitFor("● other")
+	term.typeKeys("-j\r")
+	term.waitForConnection("other")
 	term.wait("the first connection closed", fake.saw("close work"))
 
 	term.typeKeys(ctrlQ)
@@ -238,6 +238,28 @@ func TestConnectWithStoredPassword(t *testing.T) {
 	if !fake.saw("close other")("") {
 		t.Error("quitting left the connection open")
 	}
+}
+
+// What was typed stays, and is still there on the way back.
+func TestDisconnecting(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys("iselect secret_thing" + esc)
+	term.wait("normal mode", func(s string) bool { return strings.Contains(s, "secret_thing") && strings.Contains(s, "enter run") })
+	term.typeKeys(ctrlW + "hX")
+	term.waitForConnection("Connections")
+	term.wait("the session closed", fake.saw("close work"))
+	term.waitFor("no connection")
+	term.typeKeys(ctrlW + "l")
+	term.waitFor("enter run")
+	term.typeKeys("\r")
+	term.waitFor("Not connected")
+	term.typeKeys(ctrlW + "h\r")
+	term.waitForConnection("work")
+	term.typeKeys(ctrlW + "l")
+	term.waitFor("enter run")
+	term.typeKeys("\r")
+	term.waitFor("hello")
 }
 
 func TestConnectByTypingThePassword(t *testing.T) {
@@ -253,7 +275,7 @@ func TestConnectByTypingThePassword(t *testing.T) {
 		t.Error("the password is on the screen")
 	}
 	term.typeKeys("\r")
-	term.waitFor("● work")
+	term.waitForConnection("work")
 	term.typeKeys(ctrlQ)
 	term.waitForExit()
 	for _, password := range []string{"letmein", "wrong"} {
@@ -283,10 +305,10 @@ func TestSlowConnectionsAreAbandoned(t *testing.T) {
 	term.typeKeys("jj\r")
 	term.wait("the slow attempt", fake.saw("waiting slow"))
 	term.typeKeys("gg\r")
-	term.waitFor("● work")
+	term.waitForConnection("work")
 	term.wait("the slow attempt stopped", fake.saw("gave up slow"))
 
-	term.typeKeys("jj\r")
+	term.typeKeys("-jj\r")
 	begin := time.Now()
 	term.typeKeys(ctrlQ)
 	term.waitForExit()

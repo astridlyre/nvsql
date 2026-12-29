@@ -160,7 +160,7 @@ func TestPlanCoversTheResult(t *testing.T) {
 func TestPlanLosesAnOldConnection(t *testing.T) {
 	state := browsing()
 	state.Profiles[state.Connection.Profile].Syntax.Explained = []string{"select"}
-	state, _ = play(state, append([]Event{wantPlan}, keys("G enter")...))
+	state, _ = play(state, append([]Event{wantPlan}, keys("- j enter")...))
 	before := state.Connection
 	state, effects := play(state, []Event{ExplainFailed{ID: 1, Problem: "gone", ConnectionLost: true}})
 	if before.ID != 2 || !reflect.DeepEqual(state.Connection, before) || len(effects) > 0 || state.Planning.Active {
@@ -172,7 +172,7 @@ func TestPlanLosesAnOldConnection(t *testing.T) {
 func TestInspectingInsteadOfAPlan(t *testing.T) {
 	state := browsing()
 	state.Profiles[state.Connection.Profile].Syntax.Explained = []string{"select"}
-	state, effects := play(state, append([]Event{wantPlan}, keys("j j i")...))
+	state, effects := play(state, append([]Event{wantPlan}, keys("j i")...))
 	cancelled := false
 	for _, effect := range effects {
 		cancelled = cancelled || reflect.DeepEqual(effect, CancelExplain{ID: 1})

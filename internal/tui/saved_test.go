@@ -22,7 +22,7 @@ func TestSavedQueriesEndToEnd(t *testing.T) {
 	term := open(t, state, Config{Editor: neovim, Adapters: []db.Adapter{&fakeDB{}}})
 	term.waitFor("enter connect")
 	term.typeKeys("\r")
-	term.waitFor("● a/b")
+	term.waitForConnection("a/b")
 	term.typeKeys(ctrlW + "l")
 	term.waitFor("enter run")
 

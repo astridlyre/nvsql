@@ -16,20 +16,28 @@ import (
 
 func TestDrawSidebar(t *testing.T) {
 	profiles := []config.Profile{{Name: "work"}, {Name: "a very long connection name"}, {Name: "local"}}
-	draw := func(connection app.Connection) string {
+	draw := func(connection app.Connection, choosing bool) string {
 		state := app.New(profiles...)
-		state.Selected.Profile, state.Connection = 1, connection
+		state.Selected.Profile, state.Connection, state.Choice.Open = 1, connection, choosing
 		return strings.TrimRight(ansi.Strip(drawSidebar(state, 18, 12)), " \n")
 	}
 	tests := []struct {
 		name       string
 		connection app.Connection
+		choosing   bool
 		want       string
 	}{
 		{name: "nothing open", want: "" +
 			"Connections\n  work\n  a very long con…\n  local"},
 		{name: "connected", connection: app.Connection{Status: app.Connected}, want: "" +
+			"work"},
+		{name: "switching", connection: app.Connection{Status: app.Connected}, choosing: true, want: "" +
 			"Connections\n● work\n  a very long con…\n  local"},
+		{name: "a long name", connection: app.Connection{Status: app.Connected, Profile: 1}, want: "a very long conne…"},
+		{name: "lost", connection: app.Connection{Status: app.Dropped, Problem: "gone"}, want: "" +
+			"work  ✗\n\ngone\nctrl+l connects\nagain"},
+		{name: "connecting again", connection: app.Connection{Status: app.Connecting, Reopening: true}, want: "" +
+			"work  …\n\nReconnecting,\nctrl+c stops"},
 		{name: "connecting", connection: app.Connection{Status: app.Connecting, Profile: 1}, want: "" +
 			"Connections\n  work\n… a very long con…\n  local\n\nConnecting, ctrl+c\nstops"},
 		{name: "failed, with a long reason", connection: app.Connection{Status: app.ConnectionFailed, Profile: 2, Problem: "connection refused by the server"}, want: "" +
@@ -42,7 +50,7 @@ func TestDrawSidebar(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var lines []string
-			for line := range strings.SplitSeq(draw(tt.connection), "\n") {
+			for line := range strings.SplitSeq(draw(tt.connection, tt.choosing), "\n") {
 				lines = append(lines, strings.TrimRight(line, " "))
 			}
 			if got := strings.Join(lines, "\n"); got != tt.want {
@@ -98,6 +106,7 @@ func TestSidebarKeepsTheImportantPartsVisible(t *testing.T) {
 // The current connection stands out even while another one is selected.
 func TestCurrentConnectionStandsOut(t *testing.T) {
 	state := working(app.Query)
+	state.Choice.Open = true
 	header, muted := style(state.Theme, theme.Header), style(state.Theme, theme.Muted)
 	got := strings.Split(drawSidebar(state, 20, 10), "\n")
 	if want := lipgloss.NewStyle().Bold(true).Render("● work"); got[1] != want {
@@ -109,6 +118,10 @@ func TestCurrentConnectionStandsOut(t *testing.T) {
 	state.Focus = app.Sidebar
 	if got := drawSidebar(state, 20, 10); !strings.HasPrefix(got, header.Render("Connections")) {
 		t.Errorf("focus doesn't show in the heading: %q", got)
+	}
+	state.Choice.Open = false
+	if got := drawSidebar(state, 20, 10); !strings.HasPrefix(got, header.Render("work")) {
+		t.Errorf("nor in the name of the connection: %q", got)
 	}
 	state.Connection = app.Connection{}
 	state.Selected.Profile = 1
@@ -129,17 +142,15 @@ func treeState() app.State {
 }
 
 func TestDrawTree(t *testing.T) {
-	want := `Connections
-● work
-    Tables  2
-      customers
-        id  int
-        evil␛[2J  var…
-      orders
-    Views  1
-    Events  1
-    Other databases  1
-  staging`
+	want := `work
+  Tables  2
+    customers
+      id  int
+      evil␛[2J  varch…
+    orders
+  Views  1
+  Events  1
+  Other databases  1`
 	got := strings.Split(ansi.Strip(drawSidebar(treeState(), 22, 15)), "\n")
 	for i := range got {
 		got[i] = strings.TrimRight(got[i], " ")
@@ -156,9 +167,17 @@ func TestDrawTree(t *testing.T) {
 // in sight.
 func TestTreeKeepsItsPlace(t *testing.T) {
 	state := treeState()
-	state.SidebarTop = 2
-	if got := ansi.Strip(drawSidebar(state, 22, 6)); !strings.HasPrefix(got, "Connections\n      customers") {
+	state.SidebarTop = 1
+	if got := ansi.Strip(drawSidebar(state, 22, 6)); !strings.HasPrefix(got, "work\n    customers") {
 		t.Errorf("got:\n%s", got)
+	}
+}
+
+func TestTitleIsHarmless(t *testing.T) {
+	state := app.New(config.Profile{Name: "a\x1b[2Jb"})
+	state.Connection.Status = app.Connected
+	if got := drawSidebar(state, 20, 10); !strings.Contains(got, "a␛[2Jb") {
+		t.Errorf("got %q", got)
 	}
 }
 
@@ -171,7 +190,7 @@ func TestConnectionNews(t *testing.T) {
 		"connecting":   {app.Connection{Status: app.Connecting}, "Connecting, ctrl+c stops"},
 		"keyring":      {app.Connection{Status: app.FindingPassword}, "Asking the keyring"},
 		"reconnecting": {app.Connection{Status: app.Connecting, Reopening: true}, "Reconnecting, ctrl+c stops"},
-		"dropped":      {app.Connection{Status: app.Dropped, Problem: "gone"}, "gone"},
+		"dropped":      {app.Connection{Status: app.Dropped, Problem: "gone"}, "gone\nctrl+l connects again"},
 		"in a pause":   {app.Connection{Status: app.Dropped, Problem: "gone", Attempt: 2}, "gone\nTrying again soon, ctrl+c stops"},
 		"evil":         {app.Connection{Status: app.ConnectionFailed, Problem: "a\x1b[2J\nb"}, "a␛[2J\nb"},
 		"fine":         {app.Connection{Status: app.Connected}, ""},
@@ -185,7 +204,7 @@ func TestConnectionNews(t *testing.T) {
 		t.Errorf("too many tables: %q", got)
 	}
 	partial.Connection = app.Connection{Status: app.Dropped, Problem: "gone"}
-	if got := sidebarNews(partial); got != "gone" {
+	if got := sidebarNews(partial); !strings.HasPrefix(got, "gone\n") {
 		t.Errorf("a lost connection matters more: %q", got)
 	}
 	setup := app.State{Connection: app.Connection{Status: app.Connecting}, Profiles: []config.Profile{{Setup: config.Setup{Command: "ssh"}}}}

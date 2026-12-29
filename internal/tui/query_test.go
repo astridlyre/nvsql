@@ -15,7 +15,7 @@ func ready(t *testing.T, fake *fakeDB) *terminal {
 	t.Helper()
 	term := openWith(t, fake, fakePasswords{"work": "letmein", "other": "letmein"})
 	term.typeKeys("\r")
-	term.waitFor("● work")
+	term.waitForConnection("work")
 	term.typeKeys(ctrlW + "l")
 	term.waitFor("enter run")
 	return term
@@ -55,7 +55,7 @@ func TestCancelAStatement(t *testing.T) {
 
 // The session may only be closed once its query has ended.
 func TestClosingWaitsForTheQuery(t *testing.T) {
-	for name, leave := range map[string]string{"switching": ctrlW + "hhj\r", "quitting": ctrlW + "h" + ctrlQ + ctrlW + ":qa!\r"} {
+	for name, leave := range map[string]string{"switching": ctrlW + "h-j\r", "quitting": ctrlW + "h" + ctrlQ + ctrlW + ":qa!\r"} {
 		t.Run(name, func(t *testing.T) {
 			fake := &fakeDB{}
 			term := ready(t, fake)
@@ -76,10 +76,10 @@ func TestLostConnectionIsShown(t *testing.T) {
 	fake := &fakeDB{}
 	term := ready(t, fake)
 	term.typeKeys("igone" + esc + "\r")
-	term.waitFor("✗ work")
+	term.waitFor("work  ✗")
 	term.wait("the session closed", fake.saw("close work"))
-	term.typeKeys(ctrlW + "h\r")
-	term.waitFor("● work")
+	term.typeKeys(ctrlW + "h\x0c")
+	term.waitForConnection("work")
 	if n := strings.Count(strings.Join(fake.events, "\n"), "run gone"); n != 1 {
 		t.Errorf("the query ran %d times", n)
 	}
@@ -105,7 +105,7 @@ func TestCompletionEndToEnd(t *testing.T) {
 	term := open(t, state, Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')"), Adapters: []db.Adapter{&fakeDB{}}})
 	term.waitFor("enter connect")
 	term.typeKeys("\r")
-	term.waitFor("● work")
+	term.waitForConnection("work")
 	term.typeKeys(ctrlW + "l")
 	term.waitFor("enter run")
 	term.typeKeys("iselect * from cu")
@@ -131,7 +131,7 @@ func TestBrowsingTables(t *testing.T) {
 
 	term.typeKeys(ctrlW + "h")
 	term.waitFor("enter open, close")
-	term.typeKeys("jj\r")
+	term.typeKeys("j\r")
 	term.waitFor("email  text")
 	term.typeKeys("i")
 	term.waitFor("by_email") // although a query is running
@@ -193,7 +193,7 @@ func TestInspectionProblems(t *testing.T) {
 	term := ready(t, fake)
 	term.typeKeys(ctrlW + "h")
 	term.waitFor("locked")
-	term.typeKeys("jjjs")
+	term.typeKeys("jjs")
 	term.waitFor("no privilege")
 }
 
@@ -267,7 +267,7 @@ func TestQuittingATransaction(t *testing.T) {
 	term := open(t, state, Config{Editor: neovim, Adapters: []db.Adapter{fake}})
 	term.waitFor("[No Name]")
 	term.typeKeys("\r")
-	term.waitFor("● work")
+	term.waitForConnection("work")
 	term.typeKeys(ctrlW + "l")
 	term.waitFor("enter run")
 	term.typeKeys("ibegin;\x1b\r")

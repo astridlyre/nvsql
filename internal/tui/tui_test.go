@@ -120,6 +120,22 @@ func (term *terminal) waitFor(want string) {
 	term.wait(want, func(screen string) bool { return strings.Contains(screen, want) })
 }
 
+// waitForConnection waits until the sidebar has the name of the connection as its
+// title. That is on the second line, below some space.
+func (term *terminal) waitForConnection(name string) {
+	term.t.Helper()
+	term.wait("a connection to "+name, func(screen string) bool { return title(screen) == name })
+}
+
+func title(screen string) string {
+	lines := strings.Split(screen, "\n")
+	if len(lines) < 2 {
+		return ""
+	}
+	title, _, _ := strings.Cut(lines[1], "│")
+	return strings.TrimSpace(title)
+}
+
 func (term *terminal) wait(what string, ok func(screen string) bool) {
 	term.t.Helper()
 	for deadline := time.Now().Add(patience); !ok(term.screen.String()); time.Sleep(3 * time.Millisecond) {

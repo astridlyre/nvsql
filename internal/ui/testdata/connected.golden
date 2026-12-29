@@ -1,12 +1,12 @@
                        │
- Connections           │
- ● work                │
-   staging             │
-   local               │
+ work                  │
                        │
                        │
                        │
                        │
                        │
                        │
- work   enter connect   ctrl+l refresh names                      ctrl+w ? keys
+                       │
+                       │
+                       │
+ work   enter open, close   ctrl+l refresh names   - connections  ctrl+w ? keys

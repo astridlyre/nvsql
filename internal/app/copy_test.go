@@ -63,7 +63,7 @@ func TestCopyTakesTheSelectedOne(t *testing.T) {
 		t.Errorf("effects %v, want %q", effects, want)
 	}
 	// What covers the result is what counts.
-	state, _ = play(state, append(keys("ctrl+w h j j i"), Inspected{ID: 1, About: db.About{Indexes: []db.Index{{Name: "by_email"}}}}))
+	state, _ = play(state, append(keys("ctrl+w h j i"), Inspected{ID: 1, About: db.About{Indexes: []db.Index{{Name: "by_email"}}}}))
 	if _, effects := play(state, keys("ctrl+w l ctrl+w j y c")); !reflect.DeepEqual(effects, []Effect{Copy{What: "name", Text: "by_email"}}) {
 		t.Errorf("in the indexes: %v", effects)
 	}
@@ -79,7 +79,7 @@ func TestNothingToCopy(t *testing.T) {
 		"no rows":      at(request, QueryFinished{ID: 1, Result: db.Result{Columns: []string{"a"}}}),
 		"no columns":   at(request, QueryFinished{ID: 1, Result: db.Result{Affected: 3}}),
 		"failed":       at(request, QueryFailed{ID: 1, Problem: "no such table"}),
-		"no answer":    at(append(keys("j j i"), Event(Resized{Width: 90, Height: 30}))...),
+		"no answer":    at(append(keys("j i"), Event(Resized{Width: 90, Height: 30}))...),
 	} {
 		after, effects := play(state, keys("y c"))
 		if effects != nil || !strings.Contains(after.Notice, "copy") {

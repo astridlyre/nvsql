@@ -87,7 +87,7 @@ func TestExportingAllRows(t *testing.T) {
 
 // Whatever ends an export early leaves neither a file nor a busy session.
 func TestExportsThatEndEarly(t *testing.T) {
-	for name, end := range map[string]string{"cancelled": "\x03", "switched": ctrlW + "hhj\r", "quit": ctrlW + "h" + ctrlQ + ctrlW + ":qa!\r"} {
+	for name, end := range map[string]string{"cancelled": "\x03", "switched": ctrlW + "h-j\r", "quit": ctrlW + "h" + ctrlQ + ctrlW + ":qa!\r"} {
 		t.Run(name, func(t *testing.T) {
 			dir, fake := t.TempDir(), &fakeDB{}
 			term := withRows(t, fake, "slowly")

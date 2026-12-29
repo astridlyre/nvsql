@@ -17,7 +17,7 @@ var store = db.Schema{Current: "shop", Others: "Other databases", Tables: []db.T
 	{Namespace: "mysql", Name: "user", Columns: []db.Column{{Name: "Host", Type: "char"}}},
 }, Objects: []db.Object{cleanUp, nightly, {Namespace: "jobs", Kind: db.Procedure, Name: "only"}}}
 
-// browsing is connected to the store, with the connection selected.
+// browsing is connected to the store, with the first line selected.
 func browsing() State {
 	state, _ := play(connected(), append([]Event{SchemaLoaded{Connection: 1, Schema: store}}, keys("ctrl+w h")...))
 	return state
@@ -39,101 +39,89 @@ func outline(state State) string {
 func TestTree(t *testing.T) {
 	tests := []struct{ name, typed, want string }{
 		{"tables show at once", "", `
-local <
-  Tables 2
-    customers
-    orders
-  Views 1
-  Procedures 1
-  Events 1
-  Other databases 2
-a/b`},
-		{"enter opens a table", "j j enter", `
-local
-  Tables 2
-    customers <
-      id int
-      email text
-    orders
-  Views 1
-  Procedures 1
-  Events 1
-  Other databases 2
-a/b`},
-		{"and closes it, l and h do too", "j j enter enter j l j h h j", `
-local
-  Tables 2
-    customers
-    orders
-  Views 1 <
-  Procedures 1
-  Events 1
-  Other databases 2
-a/b`},
-		{"h on a column goes to its table", "j j l j j h", `
-local
-  Tables 2
-    customers <
-      id int
-      email text
-    orders
-  Views 1
-  Procedures 1
-  Events 1
-  Other databases 2
-a/b`},
-		{"enter on a column closes its table", "j j l j j enter", `
-local
-  Tables 2
-    customers <
-    orders
-  Views 1
-  Procedures 1
-  Events 1
-  Other databases 2
-a/b`},
-		{"a closed group", "j h", `
-local
-  Tables 2 <
-  Views 1
-  Procedures 1
-  Events 1
-  Other databases 2
-a/b`},
-		{"views", "j h j l j l", `
-local
-  Tables 2
-  Views 1
-    recent <
-      id int
-  Procedures 1
-  Events 1
-  Other databases 2
-a/b`},
-		{"procedures and events", "j h j j l j l j l j h", `
-local
-  Tables 2
-  Views 1
-  Procedures 1
-    clean_up
-  Events 1 <
-    clean_up
-  Other databases 2
-a/b`},
-		{"other databases", "j h j j j j l j j l j", `
-local
-  Tables 2
-  Views 1
-  Procedures 1
-  Events 1
-  Other databases 2
-    jobs
-    mysql
-      Tables 1 <
-        user
-a/b`},
-		{"a closed connection", "h", "\nlocal <\na/b"},
-		{"open again", "h enter h l h", "\nlocal <\na/b"},
+Tables 2 <
+  customers
+  orders
+Views 1
+Procedures 1
+Events 1
+Other databases 2`},
+		{"enter opens a table", "j enter", `
+Tables 2
+  customers <
+    id int
+    email text
+  orders
+Views 1
+Procedures 1
+Events 1
+Other databases 2`},
+		{"and closes it, l and h do too", "j enter enter j l j h h j", `
+Tables 2
+  customers
+  orders
+Views 1 <
+Procedures 1
+Events 1
+Other databases 2`},
+		{"h on a column goes to its table", "j l j j h", `
+Tables 2
+  customers <
+    id int
+    email text
+  orders
+Views 1
+Procedures 1
+Events 1
+Other databases 2`},
+		{"enter on a column closes its table", "j l j j enter", `
+Tables 2
+  customers <
+  orders
+Views 1
+Procedures 1
+Events 1
+Other databases 2`},
+		{"a closed group", "h", `
+Tables 2 <
+Views 1
+Procedures 1
+Events 1
+Other databases 2`},
+		{"views", "h j l j l", `
+Tables 2
+Views 1
+  recent <
+    id int
+Procedures 1
+Events 1
+Other databases 2`},
+		{"procedures and events", "h j j l j l j l j h", `
+Tables 2
+Views 1
+Procedures 1
+  clean_up
+Events 1 <
+  clean_up
+Other databases 2`},
+		{"other databases", "h j j j j l j j l j", `
+Tables 2
+Views 1
+Procedures 1
+Events 1
+Other databases 2
+  jobs
+  mysql
+    Tables 1 <
+      user`},
+		{"h at the top has nowhere to go", "j j j h h", `
+Tables 2
+  customers
+  orders
+Views 1 <
+Procedures 1
+Events 1
+Other databases 2`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -151,19 +139,19 @@ a/b`},
 func TestTreeWithoutACurrentDatabase(t *testing.T) {
 	schema := db.Schema{Others: "Databases", Tables: store.Tables, Objects: store.Objects}
 	state, _ := play(browsing(), []Event{SchemaLoaded{Connection: 1, Schema: schema}})
-	if want := "local <\n  Databases 3\n    jobs\n    mysql\n    shop\na/b"; outline(state) != want {
+	if want := "Databases 3\n  jobs\n  mysql\n  shop <"; outline(state) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", outline(state), want)
 	}
 	state, _ = play(browsing(), []Event{SchemaLoaded{Connection: 1, Schema: db.Schema{Current: "shop"}}})
-	if want := "local <\n  Tables 0\na/b"; outline(state) != want {
+	if want := "Tables 0 <"; outline(state) != want {
 		t.Errorf("empty database, got:\n%s\nwant:\n%s", outline(state), want)
 	}
 	views := db.Schema{Current: "shop", Others: "Other databases", Tables: []db.Table{{Namespace: "stats", Name: "v", View: true}}}
-	state, _ = play(browsing(), append([]Event{SchemaLoaded{Connection: 1, Schema: views}}, keys("G k l j l")...))
-	if want := "local\n  Tables 0\n  Other databases 1\n    stats <\n      Views 1\na/b"; outline(state) != want {
+	state, _ = play(browsing(), append([]Event{SchemaLoaded{Connection: 1, Schema: views}}, keys("G l j l")...))
+	if want := "Tables 0\nOther databases 1\n  stats <\n    Views 1"; outline(state) != want {
 		t.Errorf("only views elsewhere, got:\n%s\nwant:\n%s", outline(state), want)
 	}
-	if state = connected(); outline(state) != "local <\na/b" {
+	if state = connected(); outline(state) != "" {
 		t.Errorf("not loaded yet, got:\n%s", outline(state))
 	}
 }
@@ -175,15 +163,15 @@ func TestTreeSurvivesReloading(t *testing.T) {
 		state, _ = play(state, []Event{SchemaLoaded{Connection: 1, Schema: db.Schema{Current: "shop", Tables: tables}}})
 		return outline(state)
 	}
-	if got, want := at("j j j l", append([]db.Table{{Namespace: "shop", Name: "added"}}, store.Tables[:2]...)...),
-		"local\n  Tables 3\n    added\n    customers\n    orders <\n      id int\na/b"; got != want {
+	if got, want := at("j j l", append([]db.Table{{Namespace: "shop", Name: "added"}}, store.Tables[:2]...)...),
+		"Tables 3\n  added\n  customers\n  orders <\n    id int"; got != want {
 		t.Errorf("after adding one, got:\n%s\nwant:\n%s", got, want)
 	}
-	if got, want := at("j j j l j", store.Tables[0]), "local\n  Tables 1 <\n    customers\na/b"; got != want {
+	if got, want := at("j j l j", store.Tables[0]), "Tables 1 <\n  customers"; got != want {
 		t.Errorf("after dropping the selected one, got:\n%s\nwant:\n%s", got, want)
 	}
-	seen, _ := play(browsing(), keys("j j"))
-	lost, _ := play(browsing(), append(keys("j j"), QueryRequested{Text: "x", Selected: true, For: ToRun}, QueryFailed{ID: 1, ConnectionLost: true}))
+	seen, _ := play(browsing(), keys("j"))
+	lost, _ := play(browsing(), append(keys("j"), QueryRequested{Text: "x", Selected: true, For: ToRun}, QueryFailed{ID: 1, ConnectionLost: true}))
 	if got := outline(lost); got != outline(seen) { // it is still there, and one query away
 		t.Errorf("after losing the connection, got:\n%s", got)
 	}
@@ -203,13 +191,13 @@ func TestSchemaProblemsAreShown(t *testing.T) {
 // every line hangs under one a level up.
 func TestTreeHoldsTogether(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 2))
-	pool := []string{"j", "j", "j", "k", "l", "l", "h", "enter", "G", "g g", "ctrl+d", "ctrl+u", "i", "s", "p", "p", "esc", "ctrl+w j", "ctrl+w h", "/", "/ c", "/ e enter", "n", "N", "enter", "backspace"}
-	for range 300 {
+	pool := []string{"j", "j", "j", "k", "l", "l", "h", "enter", "G", "g g", "ctrl+d", "ctrl+u", "i", "s", "p", "p", "esc", "ctrl+w j", "ctrl+w h", "/", "/ c", "/ e enter", "n", "N", "enter", "backspace", "-", "X", "q"}
+	for range 600 {
 		state := browsing()
 		var typed []string
 		for range 60 {
 			var event []Event
-			switch random.IntN(12) {
+			switch random.IntN(16) {
 			case 0:
 				tables := append([]db.Table(nil), store.Tables...)
 				random.Shuffle(len(tables), func(i, j int) { tables[i], tables[j] = tables[j], tables[i] })
@@ -220,6 +208,14 @@ func TestTreeHoldsTogether(t *testing.T) {
 				event = []Event{SchemaLoaded{Connection: state.Connection.ID, Schema: schema}}
 			case 1:
 				event = []Event{Resized{Width: 30 + random.IntN(100), Height: 3 + random.IntN(30)}}
+			case 2:
+				if state.Connection.Status == Connecting {
+					event = []Event{ConnectionOpened{ID: state.Connection.ID}}
+				}
+			case 3:
+				if random.IntN(4) == 0 {
+					event = []Event{ConnectionChecked{ID: state.Connection.ID, Problem: "gone"}}
+				}
 			default:
 				key := pool[random.IntN(len(pool))]
 				typed, event = append(typed, key), keys(key)
@@ -236,6 +232,14 @@ func TestTreeHoldsTogether(t *testing.T) {
 				}
 				seen[row.Node] = true
 			}
+			for _, row := range rows { // one or the other, never both
+				if (row.Node == Node{Profile: row.Node.Profile}) != ListsConnections(state) {
+					t.Fatalf("after %q: a mixture:\n%s", typed, outline(state))
+				}
+			}
+			if len(rows) == 0 && !ListsConnections(state) && state.Selected == (Node{Profile: state.Connection.Profile}) {
+				continue
+			}
 			if at < 0 {
 				t.Fatalf("after %q: %+v is not in\n%s", typed, state.Selected, outline(state))
 			}
@@ -248,7 +252,7 @@ func TestTreeHoldsTogether(t *testing.T) {
 }
 
 func TestOpeningLeavesOldStatesAlone(t *testing.T) {
-	first, _ := play(browsing(), keys("j j l"))
+	first, _ := play(browsing(), keys("j l"))
 	before := outline(first)
 	_, _ = play(first, keys("h j l k h"))
 	if outline(first) != before {
@@ -258,14 +262,13 @@ func TestOpeningLeavesOldStatesAlone(t *testing.T) {
 
 func TestSidebarContexts(t *testing.T) {
 	for typed, want := range map[string]keymap.Context{
-		"": keymap.Branch, "j": keymap.Branch, "j j": keymap.Table, "j j l j": keymap.Table, "j h j j": keymap.Branch, "j h j j l j": keymap.Routine, "j h j j j l j": keymap.Routine, "G": keymap.List, "G k": keymap.Branch,
+		"": keymap.Branch, "j": keymap.Table, "j l j": keymap.Table, "h j j": keymap.Branch, "h j j l j": keymap.Routine, "h j j j l j": keymap.Routine, "G": keymap.Branch, "-": keymap.Switching,
 	} {
 		if state, _ := play(browsing(), keys(typed)); KeyContext(state) != want {
 			t.Errorf("after %q: %s, want %s", typed, KeyContext(state), want)
 		}
 	}
-	// Connecting elsewhere works from the bottom of the tree.
-	if _, effects := play(browsing(), keys("G enter")); len(effects) == 0 || !reflect.DeepEqual(effects[0], CloseConnection{ID: 1}) {
+	if _, effects := play(browsing(), keys("- j enter")); len(effects) == 0 || !reflect.DeepEqual(effects[0], CloseConnection{ID: 1}) {
 		t.Errorf("effects %#v", effects)
 	}
 }

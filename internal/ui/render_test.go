@@ -146,6 +146,7 @@ func TestColoursMeanOneThing(t *testing.T) {
 	selected := map[app.Pane][]string{app.Query: nil, app.Results: {" bob  "}, app.Sidebar: {"● work"}}
 	for focus, want := range selected {
 		state := working(focus)
+		state.Choice.Open = focus == app.Sidebar // there is no tree here
 		if focus == app.Results {
 			state.Run.Column = 1
 		}
@@ -207,8 +208,8 @@ func TestStatusLine(t *testing.T) {
 		{"after e", base(func(s *app.State) { s.PendingKeys = "e" }), " work   j JSON   v CSV", "e"},
 		{"evil notice", base(func(s *app.State) { s.Notice = "a\x1b[2J" }), " work    a␛[2J", "ctrl+w ? keys"},
 		{"query", working(app.Query), " work   enter run", "ctrl+w ? keys"},
-		{"sidebar", working(app.Sidebar), " work   enter open, close   ctrl+l refresh names", "ctrl+w ? keys"},
-		{"another connection", base(func(s *app.State) { s.Focus, s.Selected.Profile = app.Sidebar, 1 }), " work   enter connect", "ctrl+w ? keys"},
+		{"sidebar", working(app.Sidebar), " work   enter open, close   ctrl+l refresh names   - connections", "ctrl+w ? keys"},
+		{"another connection", base(func(s *app.State) { s.Focus, s.Selected.Profile, s.Choice.Open = app.Sidebar, 1, true }), " work   enter connect   esc back   X disconnect", "ctrl+w ? keys"},
 		{"a table", treeState(), " work   enter open, close   p first rows   i about   s create table", "ctrl+w ? keys"},
 		{"reading", base(func(s *app.State) { s.Focus, s.Editor.Reading = app.Query, true }), " work   q close", "ctrl+w ? keys"},
 		{"typing", base(func(s *app.State) { s.Focus, s.Editor.Screen.Mode = app.Query, "insert" }), " work", ""},

@@ -83,6 +83,10 @@ func TestLoadersAreDrawn(t *testing.T) {
 	}
 	results := func(s app.State) string { return drawResults(s, 40, 5) }
 	sidebar := func(s app.State) string { return drawSidebar(s, 22, 15) }
+	mark := func(s app.State) string { // at the end of the first line
+		title, _, _ := strings.Cut(ansi.Strip(sidebar(s)), "\n")
+		return strings.TrimPrefix(title, "work  ")
+	}
 	for _, tt := range []struct {
 		name   string
 		load   app.Load
@@ -98,16 +102,20 @@ func TestLoadersAreDrawn(t *testing.T) {
 			s.Detail = app.Detail{Open: true, Run: app.Run{ID: 7, Status: app.Running}}
 			s.Planning = app.Planning{ID: 7, Active: true}
 		}, results, " Planning, ctrl+c cancels"},
-		{"connecting", app.LoadingConnection, func(s *app.State) { s.Connection.Status = app.Connecting }, sidebar, " work"},
-		{"names", app.LoadingNames, func(*app.State) {}, sidebar, " work"},
+		{"connecting", app.LoadingConnection, func(s *app.State) { s.Connection.Status, s.Connection.Reopening = app.Connecting, true }, mark, ""},
+		{"names", app.LoadingNames, func(*app.State) {}, mark, ""},
 		{"a definition", app.LoadingDefinition, func(s *app.State) { s.Asked.Node = s.Selected }, sidebar, " customers"},
 	} {
 		seen := map[string]bool{}
 		for ticks := 5; ticks < 15; ticks++ {
 			state := waiting(tt.load, ticks, tt.change)
-			before, _, found := strings.Cut(ansi.Strip(tt.draw(state)), tt.after)
-			picture := []rune(before)
-			if !found || len(picture) == 0 || picture[len(picture)-1] < '⠀' || picture[len(picture)-1] > '⣿' {
+			drawn := ansi.Strip(tt.draw(state))
+			at := strings.Index(drawn, tt.after)
+			if tt.after == "" {
+				at = len(drawn)
+			}
+			picture := []rune(drawn[:max(at, 0)])
+			if len(picture) == 0 || picture[len(picture)-1] < '⠀' || picture[len(picture)-1] > '⣿' {
 				t.Fatalf("%s:\n%s", tt.name, ansi.Strip(tt.draw(state)))
 			}
 			seen[string(picture[len(picture)-1])] = true

@@ -185,6 +185,7 @@ Create a package only when a test needs it.
 - `db.Streamer` and `db.Counter` are optional. `db.Collect` builds `Run` on top of a stream.
 
 ### Sidebar and details
+- The sidebar lists the connections or shows what is in the open one, never both: `ListsConnections` decides, and the title says which. The list is there until a connection has worked, and while the user chooses another (`Choice`), which closes nothing yet. In an empty database there is no line, so `Selected` may have none.
 - `app.Tree` computes the lines of the sidebar from the state. A line is known by its `Node`, its place in the tree, never by its number, so that the selection survives a reload. If it is gone, its parent is selected.
 - The kinds of things in a namespace are rows of the `groups` table in `app/tree.go`; a row also says which keys work there. To add a kind, add a `db.ObjectKind` and a row, and let the adapter list it in `Schema.Objects`; a group without anything stays hidden. The adapter names the group of other namespaces.
 - `i` and `s` ask a `db.Inspector`, which is optional and must not wait for a running query.
@@ -203,6 +204,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 
 ### Connections
 - There is one connection at a time. Choosing another closes the old one first, so nobody runs a query on the wrong database.
+- Disconnecting takes a new ID too, so that a plan or an export that still ends on the old one keeps nobody waiting. The queries stay in the editor until another connection brings its own.
 - Every attempt has an ID, and answers carry it. `app` ignores late answers and closes connections nobody waits for any more.
 - `Dropped` means that a connection worked and is gone. The tree stays, and anything that needs the database connects again (`reopenFor`). `auto_reconnect` does so at once, with the pauses in `retries`. Never retry a rejected password by ourselves.
 - A new session lacks the old one's transaction, temporary tables and current database. So `Next` holds only statements that change nothing. Others are dropped with a message.

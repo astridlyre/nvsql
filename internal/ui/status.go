@@ -75,8 +75,9 @@ func question(state app.State, keys string, room int) string {
 
 // leavingQuestions ask whether an open transaction may go.
 var leavingQuestions = map[app.Leaving]string{
-	app.Quitting:  "Quit and roll back the open transaction",
-	app.Switching: "Switch and roll back the open transaction",
+	app.Quitting:      "Quit and roll back the open transaction",
+	app.Switching:     "Switch and roll back the open transaction",
+	app.Disconnecting: "Disconnect and roll back the transaction",
 }
 
 // transactionLabel tells that changes aren't committed yet. The question about

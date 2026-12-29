@@ -37,7 +37,7 @@ func TestWhatRanIsRemembered(t *testing.T) {
 		"cancelled":  {[]Event{one("select x"), QueryFailed{ID: 1, Cancelled: true}}, []Entry{{Statement: "select x", Outcome: "cancelled", Database: "shop"}}},
 		"a password": {[]Event{one("set password = 'x'"), QueryFailed{ID: 1, Problem: "near 'x'"}}, []Entry{{LeftOut: "may contain a password", Outcome: "failed", Database: "shop"}}},
 		"too long":   {[]Event{one("select " + strings.Repeat("1", longestKept)), gave(1, 1)}, []Entry{{LeftOut: "too long", Outcome: "1 row", Database: "shop"}}},
-		"a look":     {append(keys("ctrl+w h j j p"), gave(1, 3)), nil},
+		"a look":     {append(keys("ctrl+w h j p"), gave(1, 3)), nil},
 		"late":       {[]Event{one("select 1"), gave(7, 3)}, nil},
 	} {
 		state, effects := play(recording(), tt.events)
@@ -60,7 +60,7 @@ func TestWhatRanIsRemembered(t *testing.T) {
 	}
 
 	// Leaving during a statement: it may have done its work.
-	_, effects := play(recording(), append([]Event{one("delete x")}, keys("ctrl+w h G enter")...))
+	_, effects := play(recording(), append([]Event{one("delete x")}, keys("ctrl+w h - j enter")...))
 	if got := only[Remember](effects); len(got) != 1 || got[0].Entries[0].Outcome != "cancelled" || got[0].Path != historyFile {
 		t.Errorf("switching: %+v", got)
 	}
@@ -79,7 +79,7 @@ func TestBatchesAreRemembered(t *testing.T) {
 	}{
 		"all":      {[]Event{several, done(1), changed(2, 7), gave(3, 5), done(4)}, "done, 7 rows affected, 5 rows, done"},
 		"stopped":  {[]Event{several, done(1), QueryFailed{ID: 2, Problem: "no"}}, "done, failed: no, not run, not run"},
-		"switched": {append([]Event{several, done(1)}, keys("ctrl+w h G enter")...), "done, cancelled, not run, not run"},
+		"switched": {append([]Event{several, done(1)}, keys("ctrl+w h - j enter")...), "done, cancelled, not run, not run"},
 	} {
 		_, effects := play(recording(), tt.events)
 		var outcomes, statements []string
