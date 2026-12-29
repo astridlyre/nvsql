@@ -1,23 +1,33 @@
 # Theme
 
-Without a theme, nvsql uses the colours of your terminal, in Neovim too. If you
-change your terminal's theme, nvsql changes with it.
+nvsql comes with a light and a dark theme, and picks the one that suits your
+terminal's background. If the terminal doesn't say what that is, you get the
+dark one. To choose yourself, put one of these at the top of
+`~/.config/nvsql/config.toml`:
 
-To choose your own colours, write a theme file and name it at the top of
-`~/.config/nvsql/config.toml`. A relative path starts from that folder.
+| Setting | Colours |
+|---|---|
+| `theme = "auto"` | light or dark, like your terminal (the default) |
+| `theme = "light"` | dark text on a warm light background |
+| `theme = "dark"` | the same in dark |
+| `theme = "terminal"` | your terminal's own palette |
+| `theme = "theme.toml"` | your own file; a relative path starts from that folder |
 
-```
-theme = "theme.toml"
-```
+In the built-in themes, colour always means something. Orange is the connection
+your statements run on, and nothing else. Blue is what is selected.
 
-For example, `~/.config/nvsql/theme.toml`:
+## Your own theme
+
+The quickest start is a copy of [light.toml](../internal/theme/light.toml) or
+[dark.toml](../internal/theme/dark.toml). Whatever a file leaves out follows
+your terminal's palette. For example, `~/.config/nvsql/theme.toml`:
 
 ```toml
 # These two replace the colours of the terminal itself while nvsql runs.
 foreground = "#cdd6f4"
 background = "#1e1e2e"
 
-accent = "#89b4fa"
+accent = { fg = "#1e1e2e", bg = "#fab387", bold = true }
 selection = { bg = "#45475a", bold = true }
 keyword = { fg = "#cba6f7", bold = true }
 string = "#a6e3a1"
@@ -40,15 +50,18 @@ table replaces the whole look. It can have `fg`, `bg`, `bold`, `italic`,
 
 ## Roles
 
-You only need to name the ones you want to change.
+You only need to name the ones you want to change. The defaults here are those of
+`theme = "terminal"`.
 
 | Role | Used for | Default |
 |---|---|---|
-| `accent` | the focused pane, headings | cyan |
-| `muted` | other borders, key hints, NULL, line numbers | faint |
-| `header` | column names in the results | bold |
+| `accent` | the connection you are on, and nothing else | bold black on yellow |
 | `selection` | the selected row, cell or text | reverse |
-| `search` | search matches | black on yellow |
+| `surface` | the bottom line, and the row the cursor is in | plain text |
+| `line` | the lines between panes | faint |
+| `header` | headings, column names | bold |
+| `muted` | quiet text: key hints, NULL, line numbers | faint |
+| `search` | search matches | black on cyan |
 | `popup` | completion menus | white on black |
 | `notice` | messages that need attention | yellow |
 | `error` | errors | red |

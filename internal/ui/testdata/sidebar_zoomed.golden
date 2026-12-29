@@ -1,10 +1,10 @@
-┏ sidebar (zoomed) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃No connections yet. Add one to                            ┃
-┃~/.config/nvsql/config.toml, see nvsql --help.            ┃
-┃                                                          ┃
-┃                                                          ┃
-┃                                                          ┃
-┃                                                          ┃
-┃                                                          ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- SIDEBAR  enter connect • ctrl+w h/j/k/l/p move
+
+ No connections yet. Add one to
+ ~/.config/nvsql/config.toml, see nvsql --help.
+
+
+
+
+
+
+ no connection   enter connect       zoomed   ctrl+w ? keys

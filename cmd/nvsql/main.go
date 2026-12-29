@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"golang.org/x/term"
 
 	"flat9.dev/nvsql/internal/app"
@@ -37,6 +38,7 @@ type world struct {
 	out         io.Writer
 	passwords   passwordStore
 	askPassword func(prompt string) (db.Secret, error)
+	isDark      func() bool // the background of the terminal
 	startTUI    func(state app.State, editor []string) error
 }
 
@@ -52,7 +54,9 @@ func main() {
 		out:         os.Stdout,
 		passwords:   keyring.Keyring{},
 		askPassword: askPassword,
-		startTUI:    startTUI,
+		// Without an answer it is taken to be dark, as most are.
+		isDark:   func() bool { return lipgloss.HasDarkBackground(os.Stdin, os.Stdout) },
+		startTUI: startTUI,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -93,12 +97,26 @@ func start(w world) error {
 	if state.QueryDir, err = config.QueryDir(w.getenv); err != nil {
 		return err
 	}
-	if settings.Theme != "" {
-		if state.Theme, err = loadTheme(settings.ThemePath(path, w.getenv("HOME")), w); err != nil {
-			return err
-		}
+	if state.Theme, err = chooseTheme(settings, path, w); err != nil {
+		return err
 	}
 	return w.startTUI(state, settings.Editor.Command(w.getenv("HOME")))
+}
+
+// chooseTheme returns a built-in theme or the user's own. Without a choice, the
+// terminal's background decides.
+func chooseTheme(settings config.Config, configPath string, w world) (theme.Theme, error) {
+	name := settings.Theme
+	if name == "" || name == "auto" {
+		name = "light"
+		if w.isDark() {
+			name = "dark"
+		}
+	}
+	if t, ok := theme.BuiltIn(name); ok {
+		return t, nil
+	}
+	return loadTheme(settings.ThemePath(configPath, w.getenv("HOME")), w)
 }
 
 func loadTheme(path string, w world) (theme.Theme, error) {

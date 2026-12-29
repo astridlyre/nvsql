@@ -48,6 +48,7 @@ const (
 	SelectPageDown  Action = "select page down"
 	SelectPageUp    Action = "select page up"
 	Refresh         Action = "refresh"
+	ShowKeys        Action = "show keys"
 	Choose          Action = "choose"
 	Submit          Action = "submit"
 	Cancel          Action = "cancel"
@@ -70,6 +71,94 @@ type Binding struct {
 	Keys   []string
 	Action Action
 	Help   string
+	Hint   bool // worth showing all the time
+}
+
+// Entry describes one or more bindings that belong together.
+type Entry struct{ Keys, Help string }
+
+// Section is a part of the page with all keys.
+type Section struct {
+	Title   string
+	Entries []Entry
+}
+
+// Next describes what can follow the keys typed so far: "h j k l", "move".
+func Next(bindings []Binding, in Context, pending string) []Entry {
+	var groups []group
+	for _, binding := range bindings {
+		i := slices.IndexFunc(binding.Keys, func(keys string) bool { return strings.HasPrefix(keys, pending+" ") })
+		if i >= 0 && binding.appliesIn(in) {
+			groups = add(groups, "", binding.Keys[i][len(pending)+1:], binding.Help)
+		}
+	}
+	return entries(groups, " ")
+}
+
+// Guide describes all bindings, but not those for a pane that asks something:
+// it shows them itself.
+func Guide(bindings []Binding) []Section {
+	groups := make([][]group, len(sections))
+	for _, binding := range bindings {
+		for i, section := range sections {
+			if !slices.ContainsFunc(section.in, func(in Context) bool { return !binding.appliesIn(in) }) {
+				groups[i] = addBinding(groups[i], binding)
+				break
+			}
+		}
+	}
+	var guide []Section
+	for i, section := range sections {
+		if len(groups[i]) > 0 {
+			guide = append(guide, Section{Title: section.title, Entries: entries(groups[i], "/")})
+		}
+	}
+	return guide
+}
+
+// sections says where a binding is listed: in the first section whose contexts
+// it all has.
+var sections = []struct {
+	title string
+	in    []Context
+}{
+	{"Everywhere", []Context{Grid, Query}},
+	{"Outside the query", []Context{Grid, Waiting, List}},
+	{"Lists and results", []Context{Grid, List}},
+	{"Results", []Context{Grid}},
+	{"While a query runs", []Context{Waiting}},
+	{"Connections", []Context{List}},
+	{"Query", []Context{Query}},
+}
+
+// group collects the keys that share a prefix and a description.
+type group struct {
+	prefix, help string
+	keys         []string
+}
+
+func addBinding(groups []group, binding Binding) []group {
+	keys := binding.Keys[0]
+	split := strings.LastIndex(keys, " ") + 1
+	return add(groups, keys[:split], keys[split:], binding.Help)
+}
+
+func add(groups []group, prefix, key, help string) []group {
+	for i := range groups {
+		if groups[i].prefix == prefix && groups[i].help == help {
+			groups[i].keys = append(groups[i].keys, key)
+			return groups
+		}
+	}
+	return append(groups, group{prefix, help, []string{key}})
+}
+
+func entries(groups []group, separator string) []Entry {
+	var list []Entry
+	for _, g := range groups {
+		list = append(list, Entry{Keys: g.prefix + strings.Join(g.keys, separator), Help: g.help})
+	}
+	return list
 }
 
 var (
@@ -81,38 +170,42 @@ var (
 	moving = []Context{Grid, Waiting, List, Query, Stopped}
 )
 
-// Default is the built-in keymap. Treat it as read-only. The status bar shows
+// Default is the built-in keymap. Treat it as read-only. The status line shows
 // hints in this order and drops the last ones when space runs out.
 var Default = []Binding{
-	{In: []Context{List}, Keys: []string{"enter"}, Action: Choose, Help: "connect"},
-	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run"},
-	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
-	{In: []Context{Query}, Keys: []string{"ctrl+c"}, Action: CancelQuery},
-	{In: []Context{Grid}, Keys: []string{"l", "right"}, Action: NextColumn},
-	{In: []Context{Grid}, Keys: []string{"h", "left"}, Action: PreviousColumn},
-	{In: []Context{Grid}, Keys: []string{"0", "^"}, Action: FirstColumn},
-	{In: []Context{Grid}, Keys: []string{"$"}, Action: LastColumn},
-	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext},
-	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious},
-	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst},
-	{In: lists, Keys: []string{"G", "end"}, Action: SelectLast},
-	{In: lists, Keys: []string{"ctrl+d"}, Action: SelectPageDown},
-	{In: lists, Keys: []string{"ctrl+u"}, Action: SelectPageUp},
-	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect"},
-	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel"},
-	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter},
-	{In: []Context{Prompt}, Keys: []string{"ctrl+u", "ctrl+w"}, Action: EraseAll},
+	{In: []Context{List}, Keys: []string{"enter"}, Action: Choose, Help: "connect", Hint: true},
+	{In: []Context{List}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
+	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true},
+	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
+	{In: []Context{Query}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
+	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
+	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
+	{In: []Context{Prompt}, Keys: []string{"ctrl+u", "ctrl+w"}, Action: EraseAll, Help: "erase all"},
+	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart", Hint: true},
+	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
+
+	{In: []Context{Grid}, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},
+	{In: []Context{Grid}, Keys: []string{"l", "right"}, Action: NextColumn, Help: "left, right"},
+	{In: []Context{Grid}, Keys: []string{"0", "^"}, Action: FirstColumn, Help: "first, last column"},
+	{In: []Context{Grid}, Keys: []string{"$"}, Action: LastColumn, Help: "first, last column"},
+	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext, Help: "down, up"},
+	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
+	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},
+	{In: lists, Keys: []string{"G", "end"}, Action: SelectLast, Help: "last"},
+	{In: lists, Keys: []string{"ctrl+d"}, Action: SelectPageDown, Help: "half a page"},
+	{In: lists, Keys: []string{"ctrl+u"}, Action: SelectPageUp, Help: "half a page"},
+
 	{In: moving, Keys: []string{"ctrl+w h", "ctrl+w ctrl+h", "ctrl+w left"}, Action: FocusLeft, Help: "move"},
 	{In: moving, Keys: []string{"ctrl+w j", "ctrl+w ctrl+j", "ctrl+w down"}, Action: FocusDown, Help: "move"},
 	{In: moving, Keys: []string{"ctrl+w k", "ctrl+w ctrl+k", "ctrl+w up"}, Action: FocusUp, Help: "move"},
 	{In: moving, Keys: []string{"ctrl+w l", "ctrl+w ctrl+l", "ctrl+w right"}, Action: FocusRight, Help: "move"},
-	{In: moving, Keys: []string{"ctrl+w p", "ctrl+w ctrl+p"}, Action: FocusPrevious, Help: "move"},
+	{In: moving, Keys: []string{"ctrl+w p", "ctrl+w ctrl+p"}, Action: FocusPrevious, Help: "back"},
 	{In: panels, Keys: []string{"ctrl+w o", "ctrl+w ctrl+o"}, Action: ToggleZoom, Help: "zoom"},
 	{In: panels, Keys: []string{"ctrl+w q"}, Action: HidePane, Help: "hide"},
-	{In: panels, Keys: []string{":"}, Action: OpenCommandLine},
-	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart"},
-	{In: []Context{Grid, Waiting, List, Prompt, Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
-	{In: []Context{List}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
+	{In: moving, Keys: []string{"ctrl+w ?"}, Action: ShowKeys, Help: "all keys"},
+	{In: panels, Keys: []string{":"}, Action: OpenCommandLine, Help: "command line"},
+	{In: []Context{Grid, Waiting, List, Prompt}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
 }
 
 // Match is the result of adding one key to the keys already typed. At most one
@@ -143,31 +236,15 @@ func Resolve(bindings []Binding, in Context, pending, key string) Match {
 	return Match{}
 }
 
-// Hints describes the bindings available in a context, merging those that
-// share a prefix and help text: "ctrl+w h/j/k/l move".
-func Hints(bindings []Binding, in Context) []string {
-	type group struct{ prefix, help string }
-	var order []group
-	lastKeys := map[group][]string{}
-
+// Hints describes the bindings that are worth showing all the time.
+func Hints(bindings []Binding, in Context) []Entry {
+	var groups []group
 	for _, binding := range bindings {
-		if binding.Help == "" || !binding.appliesIn(in) {
-			continue
+		if binding.Hint && binding.appliesIn(in) {
+			groups = addBinding(groups, binding)
 		}
-		shown := binding.Keys[0]
-		split := strings.LastIndex(shown, " ") + 1
-		g := group{prefix: shown[:split], help: binding.Help}
-		if _, seen := lastKeys[g]; !seen {
-			order = append(order, g)
-		}
-		lastKeys[g] = append(lastKeys[g], shown[split:])
 	}
-
-	hints := make([]string, len(order))
-	for i, g := range order {
-		hints[i] = g.prefix + strings.Join(lastKeys[g], "/") + " " + g.help
-	}
-	return hints
+	return entries(groups, "/")
 }
 
 func (b Binding) appliesIn(in Context) bool {

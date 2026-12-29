@@ -113,7 +113,7 @@ func firstSet(colors ...screen.Color) (color.Color, bool) {
 // false when the cursor should be hidden.
 func Cursor(state app.State) (screen.Position, screen.Caret, bool) {
 	grid := state.Editor.Screen
-	if state.Focus != app.Query || state.Editor.Status != app.EditorRunning || grid.Busy {
+	if state.Focus != app.Query || state.Editor.Status != app.EditorRunning || grid.Busy || state.Keys {
 		return screen.Position{}, screen.Caret{}, false
 	}
 	for _, region := range app.Layout(state) {

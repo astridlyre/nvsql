@@ -63,7 +63,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/db` | pure | What we need from any database; `dbtest` is the contract suite |
 | `internal/sqltext` | pure | Splits SQL into tokens, finds the statement under the cursor |
 | `internal/grid` | pure | Measures, scrolls and cleans tables of values |
-| `internal/theme` | pure | Parses the theme; its table of roles colours the panes and Neovim |
+| `internal/theme` | pure | Parses the theme, holds the built-in ones; its table of roles colours the panes and Neovim |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
 | `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
 | `internal/vimkey` | pure | Translates key names to Neovim notation |
@@ -91,6 +91,9 @@ Create a package only when a test needs it.
 
 ### Theme
 - Code asks for a role (`theme.Muted`), never for a colour. A new role is one row in `theme.Roles` plus one in `docs/theme.md`; a test compares them.
+- Orange (`Accent`) marks one thing: the connection statements run on. `Selection` marks what the keys act on, only in the focused pane. Give nothing else either colour.
+- No boxes. Panes are separated by one line and by space; `margins` in `app/layout.go` holds that space. The results line up with the SQL above them.
+- The status line shows only bindings marked `Hint`. The rest appear after `ctrl+w` and on the page of `ctrl+w ?`, both made from the keymap.
 - After changing `config.lua`, copy it to `docs/neovim.md`; a test checks that too.
 
 ### Queries
@@ -133,7 +136,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - Never re-run a query automatically after a reconnect; it may have changed data.
 - v1 has no cell editing. `UPDATE` and `DELETE` run without a confirmation.
 - Neovim runs the built-in `config.lua` unless `editor.config` is set, which replaces it entirely.
-- Without a theme, every colour comes from the terminal's palette, in Neovim too. Never write an exact colour into the code.
+- The theme is light or dark, like the terminal's background; `theme = "terminal"` takes every colour from its palette. Exact colours belong in `light.toml` and `dark.toml`, never in the code.
 
 ## Commands
 `just run [args]`, `just test`, `just test-all`, `just lint`, `just build`, `just test-db`, `just test-db-stop`.

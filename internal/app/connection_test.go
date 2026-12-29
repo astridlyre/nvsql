@@ -46,8 +46,8 @@ func TestSelecting(t *testing.T) {
 func TestSelectingPages(t *testing.T) {
 	many := New(make([]config.Profile, 100)...)
 	state, _ := play(many, append([]Event{Resized{Width: 80, Height: 24}}, keys("ctrl+w h ctrl+d")...))
-	if state.Selected != 10 { // 21 rows inside the frame
-		t.Errorf("selected %d, want 10", state.Selected)
+	if state.Selected != 11 { // half of 22 rows
+		t.Errorf("selected %d, want 11", state.Selected)
 	}
 }
 

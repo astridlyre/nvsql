@@ -2,11 +2,15 @@ package ui
 
 import (
 	"flag"
+	"image/color"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	vt "charm.land/cvt"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -31,6 +35,8 @@ func TestRenderGolden(t *testing.T) {
 		{golden: "results", state: app.State{Width: 80, Height: 20, Focus: app.Results,
 			Profiles: []config.Profile{{Name: "work"}}, Connection: app.Connection{Status: app.Connected},
 			Run: app.Run{Status: app.Succeeded, Profile: "work", Took: 1234567890, Result: people, Widths: []int{2, 4, 4}, Row: 1}}},
+		{golden: "working", state: working(app.Results)},
+		{golden: "keys", state: app.State{Width: 80, Height: 24, Focus: app.Query, Keys: true}},
 		{golden: "all_panes", state: app.State{Width: 80, Height: 24, Focus: app.Results}},
 		{golden: "sidebar_zoomed", state: app.State{Width: 60, Height: 10, Focus: app.Sidebar, Zoomed: true}},
 		{golden: "neovim_stopped", state: app.State{Width: 80, Height: 8, Focus: app.Query, PendingKeys: "ctrl+w",
@@ -64,7 +70,7 @@ func TestRenderFitsTheTerminal(t *testing.T) {
 	for width := 1; width <= 100; width += 3 {
 		for height := 1; height <= 30; height++ {
 			for _, focus := range []app.Pane{app.Sidebar, app.Query, app.Results} {
-				state := app.State{Width: width, Height: height, Focus: focus, PendingKeys: "ctrl+w"}
+				state := app.State{Width: width, Height: height, Focus: focus, PendingKeys: "ctrl+w", Profiles: []config.Profile{{Name: "work"}}, Run: working(focus).Run}
 				lines := strings.Split(Render(state), "\n")
 				if len(lines) != height {
 					t.Fatalf("%dx%d focus %s: %d lines", width, height, focus, len(lines))
@@ -85,62 +91,183 @@ func TestRenderWaitsForTheSize(t *testing.T) {
 	}
 }
 
-func TestFrame(t *testing.T) {
-	tests := []struct {
-		name           string
-		title, content string
-		width, height  int
-		focused        bool
-		want           string
-	}{
-		{name: "pads short content", title: "a", content: "hi", width: 8, height: 4, want: "" +
-			"┌ a ───┐\n" +
-			"│hi    │\n" +
-			"│      │\n" +
-			"└──────┘"},
-		{name: "focused is heavier", title: "a", content: "hi", width: 8, height: 3, focused: true, want: "" +
-			"┏ a ━━━┓\n" +
-			"┃hi    ┃\n" +
-			"┗━━━━━━┛"},
-		{name: "crops long lines and extra lines", title: "a", content: "abcdefgh\ntwo\nthree", width: 6, height: 4, want: "" +
-			"┌ a ─┐\n" +
-			"│abcd│\n" +
-			"│two │\n" +
-			"└────┘"},
-		{name: "never splits a wide character", title: "a", content: "a日本語", width: 6, height: 3, want: "" +
-			"┌ a ─┐\n" +
-			"│a日 │\n" +
-			"└────┘"},
-		{name: "crops a long title", title: "results", content: "", width: 7, height: 2, want: "" +
-			"┌ resu┐\n" +
-			"└─────┘"},
-		{name: "too small for a border", title: "a", content: "x", width: 1, height: 2, want: " \n "},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := ansi.Strip(frame(theme.Theme{}, tt.title, tt.content, tt.width, tt.height, tt.focused)); got != tt.want {
-				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
+// working has everything on screen: a connection, a query and its rows.
+func working(focus app.Pane) app.State {
+	state := running()
+	state.Width, state.Height, state.Focus, state.ResultsHidden = 100, 24, focus, false
+	state.Profiles = []config.Profile{{Name: "work"}, {Name: "staging"}}
+	state.Connection = app.Connection{Status: app.Connected}
+	state.Theme, _ = theme.BuiltIn("light")
+	state.Run = app.Run{Status: app.Succeeded, Profile: "work", Took: 12 * time.Millisecond, Result: people, Widths: []int{2, 4, 4}, Row: 1}
+	return state
+}
+
+// colored returns the texts that are drawn on the background of a role.
+func colored(state app.State, role theme.Role) []string {
+	screen := vt.NewEmulator(state.Width, state.Height)
+	_, _ = screen.WriteString(strings.ReplaceAll(Render(state), "\n", "\r\n"))
+	want := Color(state.Theme.Look(role).Background)
+	var texts []string
+	for y := range state.Height {
+		text := ""
+		for x := range state.Width {
+			cell := screen.CellAt(x, y)
+			if cell != nil && cell.Style.Bg != nil && sameColor(cell.Style.Bg, want) {
+				text += cell.Content
+			} else if text != "" {
+				texts, text = append(texts, text), ""
 			}
-		})
+		}
+		if text != "" {
+			texts = append(texts, text)
+		}
+	}
+	return texts
+}
+
+func sameColor(a, b color.Color) bool {
+	r1, g1, b1, _ := a.RGBA()
+	r2, g2, b2, _ := b.RGBA()
+	return r1 == r2 && g1 == g2 && b1 == b2
+}
+
+// Orange marks one thing: where a statement would run. Blue marks another: what
+// the keys act on.
+func TestColoursMeanOneThing(t *testing.T) {
+	selected := map[app.Pane][]string{app.Query: nil, app.Results: {" bob  "}, app.Sidebar: {"● work"}}
+	for focus, want := range selected {
+		state := working(focus)
+		if focus == app.Results {
+			state.Run.Column = 1
+		}
+		if got := colored(state, theme.Accent); !slices.Equal(got, []string{" work "}) {
+			t.Errorf("in %s orange is on %q", focus, got)
+		}
+		got := colored(state, theme.Selection)
+		for i := range got {
+			if focus == app.Sidebar {
+				got[i] = strings.TrimSpace(got[i])
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("in %s blue is on %q, want %q", focus, got, want)
+		}
+	}
+	for _, status := range []app.ConnectionStatus{app.Disconnected, app.FindingPassword, app.AskingPassword, app.Connecting, app.ConnectionFailed} {
+		state := working(app.Query)
+		state.Connection.Status = status
+		if got := colored(state, theme.Accent); got != nil {
+			t.Errorf("%q: nothing would run, but orange is on %q", status, got)
+		}
 	}
 }
 
-// Half a hint is worse than none.
-func TestStatusBarDropsWholeHints(t *testing.T) {
-	hints := keymap.Hints(keymap.Default, keymap.Grid)
-	full := " RESULTS  " + strings.Join(hints, " • ")
-	for width := lipgloss.Width(" RESULTS "); width <= lipgloss.Width(full)+10; width++ {
-		bar := ansi.Strip(statusBar(app.State{Width: width, Focus: app.Results}))
-		shown := strings.TrimSpace(strings.TrimPrefix(bar, " RESULTS "))
-		count := 0
-		if shown != "" {
-			count = len(strings.Split(shown, " • "))
+func TestRowUnderTheCursorIsTinted(t *testing.T) {
+	tinted := strings.Join(colored(working(app.Results), theme.Surface), "|")
+	if !strings.Contains(tinted, " bob ") || strings.Contains(tinted, "eve") {
+		t.Errorf("tinted: %q", tinted)
+	}
+	if tinted := strings.Join(colored(working(app.Query), theme.Surface), "|"); strings.Contains(tinted, "bob") {
+		t.Errorf("tinted without focus: %q", tinted)
+	}
+}
+
+func TestErrorsAreTinted(t *testing.T) {
+	state := working(app.Query)
+	state.Run = app.Run{Status: app.Failed, Problem: "no such column"}
+	got := colored(state, theme.Error)
+	if len(got) != 1 || strings.TrimSpace(got[0]) != "no such column" || len(got[0]) < 60 {
+		t.Errorf("tinted: %q", got)
+	}
+}
+
+func TestStatusLine(t *testing.T) {
+	base := func(change func(*app.State)) app.State {
+		state := working(app.Results)
+		change(&state)
+		return state
+	}
+	tests := []struct {
+		name        string
+		state       app.State
+		left, right string
+	}{
+		{"results", working(app.Results), " work   row 2 of 3", "ctrl+w ? keys"},
+		{"query", working(app.Query), " work   enter run", "ctrl+w ? keys"},
+		{"sidebar", working(app.Sidebar), " work   enter connect   ctrl+l refresh names", "ctrl+w ? keys"},
+		{"typing", base(func(s *app.State) { s.Focus, s.Editor.Screen.Mode = app.Query, "insert" }), " work", ""},
+		{"after ctrl+w", base(func(s *app.State) { s.PendingKeys = "ctrl+w" }), " work   h j k l move   p back   o zoom   q hide   ? all keys", "ctrl+w"},
+		{"zoomed", base(func(s *app.State) { s.Zoomed = true }), " work   row 2 of 3", "zoomed   ctrl+w ? keys"},
+		{"notice", base(func(s *app.State) { s.Notice = "Nothing to run" }), " work    Nothing to run", "ctrl+w ? keys"},
+		{"cancelling", base(func(s *app.State) { s.Run.Status = app.Running }), " work   ctrl+c cancel", "ctrl+w ? keys"},
+		{"not connected", base(func(s *app.State) { s.Connection = app.Connection{} }), " no connection   row 2 of 3", "ctrl+w ? keys"},
+		{"connecting", base(func(s *app.State) { s.Connection.Status = app.Connecting }), " work …   row 2 of 3", "ctrl+w ? keys"},
+		{"failed", base(func(s *app.State) { s.Connection.Status = app.ConnectionFailed }), " ✗ work   row 2 of 3", "ctrl+w ? keys"},
+		{"all keys", base(func(s *app.State) { s.Keys = true }), " work   any key closes this", ""},
+	}
+	for _, tt := range tests {
+		bar := ansi.Strip(statusBar(tt.state))
+		if lipgloss.Width(bar) != tt.state.Width || !strings.HasPrefix(bar, tt.left+"  ") || !strings.HasSuffix(strings.TrimRight(bar, " "), strings.TrimRight(tt.left, " ")) && tt.right == "" || !strings.HasSuffix(strings.TrimRight(bar, " "), tt.right) {
+			t.Errorf("%s:\n%q, want\n%q … %q", tt.name, bar, tt.left, tt.right)
 		}
-		if want := strings.Join(hints[:min(count, len(hints))], " • "); shown != want {
-			t.Fatalf("width %d shows %q, want %q", width, shown, want)
+	}
+}
+
+// Half a hint is worse than none, and the connection matters most.
+func TestStatusLineOnNarrowTerminals(t *testing.T) {
+	state := working(app.Results)
+	state.PendingKeys = "ctrl+w"
+	hints := []string{"h j k l move", "p back", "o zoom", "q hide", "? all keys"}
+	for width := 1; width < 100; width++ {
+		state.Width = width
+		bar := ansi.Strip(statusBar(state))
+		if lipgloss.Width(bar) != width {
+			t.Fatalf("width %d: %q", width, bar)
 		}
-		if width >= lipgloss.Width(full)+1 && count != len(hints) {
-			t.Errorf("width %d has room for all hints but shows %q", width, shown)
+		rest, connected := strings.CutPrefix(bar, " work ")
+		if width >= 6 && !connected {
+			t.Fatalf("width %d lost the connection: %q", width, bar)
+		}
+		shown := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rest), "ctrl+w"))
+		if want := strings.Join(hints[:strings.Count(shown, "   ")+1], "   "); width >= 6 && shown != "" && shown != want {
+			t.Fatalf("width %d shows %q", width, shown)
+		}
+	}
+}
+
+func TestAllKeysPage(t *testing.T) {
+	for width := 1; width <= 140; width += 3 {
+		for height := 1; height <= 50; height += 2 {
+			got := strings.Split(Render(app.State{Width: width, Height: height, Focus: app.Query, Keys: true}), "\n")
+			if len(got) != height {
+				t.Fatalf("%dx%d: %d lines", width, height, len(got))
+			}
+			for _, line := range got {
+				if lipgloss.Width(line) > width {
+					t.Fatalf("%dx%d: too wide: %q", width, height, line)
+				}
+			}
+		}
+	}
+	// A common size has to show all of them.
+	text := ansi.Strip(Render(app.State{Width: 80, Height: 24, Focus: app.Query, Keys: true}))
+	for _, section := range keymap.Guide(keymap.Default) {
+		for _, entry := range section.Entries {
+			if !strings.Contains(text, entry.Keys) || !strings.Contains(text, entry.Help) || !strings.Contains(text, section.Title) {
+				t.Errorf("%s: %+v is missing:\n%s", section.Title, entry, text)
+			}
+		}
+	}
+	if _, _, shown := Cursor(app.State{Width: 80, Height: 24, Focus: app.Query, Keys: true, Editor: running().Editor}); shown {
+		t.Error("the cursor shines through")
+	}
+}
+
+// Lines separate, boxes only add noise.
+func TestNoBoxes(t *testing.T) {
+	for _, focus := range []app.Pane{app.Sidebar, app.Query, app.Results} {
+		if got := ansi.Strip(Render(working(focus))); strings.ContainsAny(got, "┌┐└┘┏┓┗┛━┃") {
+			t.Errorf("focus %s:\n%s", focus, got)
 		}
 	}
 }

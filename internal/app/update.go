@@ -49,6 +49,7 @@ func handle(state State, event Event) (State, []Effect) {
 		return pressKey(state, event)
 	case Pasted:
 		switch {
+		case state.Keys:
 		case editorHasFocus(state):
 			return state, []Effect{PasteText(event)}
 		case KeyContext(state) == keymap.Prompt:
@@ -89,7 +90,7 @@ func handle(state State, event Event) (State, []Effect) {
 	return state, nil
 }
 
-// fitEditor keeps Neovim's size in step with the space inside its frame, and
+// fitEditor keeps Neovim's size in step with the space of its pane, and
 // starts Neovim once there is any. While its pane is out of sight Neovim keeps
 // the size it had.
 func fitEditor(state State) (State, []Effect) {
@@ -117,6 +118,10 @@ func editorSize(state State) (Size, bool) {
 func pressKey(state State, event KeyPressed) (State, []Effect) {
 	key := event.Key
 	state.Notice = ""
+	if state.Keys { // the page covers everything, so the key is only for closing it
+		state.Keys = false
+		return state, nil
+	}
 	typed := []string{key}
 	if state.PendingKeys != "" {
 		typed = append(strings.Split(state.PendingKeys, " "), key)
@@ -208,6 +213,8 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.CancelQuery:
 		return cancelQuery(state)
 	case keymap.RunStatement: // Neovim answers with QueryRequested
+	case keymap.ShowKeys:
+		state.Keys = true
 	case keymap.Refresh:
 		return state, loadSchema(state)
 	case keymap.Choose:

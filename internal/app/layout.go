@@ -1,15 +1,27 @@
 package app
 
-// Region is the part of the screen a pane covers, in cells, borders included.
+// Region is the part of the screen a pane covers, in cells, with the space and
+// the lines around its content.
 type Region struct {
 	Pane                Pane
 	X, Y, Width, Height int
 }
 
-// Inside returns the part of the region within its border.
+// margins is the space a pane keeps around its content. The sidebar's right
+// side has the line next to it, the top of the results the line above them.
+// The cells of the results have a space on either side, so that they line up
+// with the text above.
+var margins = map[Pane]struct{ top, left, right int }{
+	Sidebar: {top: 1, left: 1, right: 2},
+	Query:   {top: 1, left: 2, right: 1},
+	Results: {top: 1, left: 1},
+}
+
+// Inside returns the part of the region for the content.
 func (r Region) Inside() Region {
-	r.X, r.Y = r.X+1, r.Y+1
-	r.Width, r.Height = max(r.Width-2, 0), max(r.Height-2, 0)
+	m := margins[r.Pane]
+	r.X, r.Y = r.X+m.left, r.Y+m.top
+	r.Width, r.Height = max(r.Width-m.left-m.right, 0), max(r.Height-m.top, 0)
 	return r
 }
 
@@ -28,7 +40,7 @@ const (
 // HeaderHeight is the number of rows the column names take in the results.
 const HeaderHeight = 1
 
-// insideOf returns the space within a pane's frame, if the pane is in sight.
+// insideOf returns the space for a pane's content, if the pane is in sight.
 func insideOf(state State, pane Pane) (Region, bool) {
 	for _, region := range Layout(state) {
 		if region.Pane == pane {

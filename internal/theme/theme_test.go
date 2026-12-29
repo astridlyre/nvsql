@@ -25,7 +25,7 @@ func TestParse(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Theme{Foreground: rgb(0xcdd6f4), Background: rgb(0x1e1e2e), Looks: map[Role]Look{
-		Accent:    {Foreground: rgb(0xffaa00)},
+		Accent:    {Foreground: rgb(0xffaa00), Background: palette(3), Bold: true},
 		Selection: {Foreground: palette(4), Reverse: true}, // a colour alone keeps the rest
 		Number:    {Foreground: palette(208)},
 		String:    {Foreground: palette(10)},
@@ -83,8 +83,8 @@ func TestDefaultsFollowTheTerminal(t *testing.T) {
 			groups[group] = info.Role
 		}
 	}
-	if len(seen) != 15 {
-		t.Errorf("%d roles, want 15", len(seen))
+	if len(seen) != 17 {
+		t.Errorf("%d roles, want 17", len(seen))
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 func TestDrawSidebar(t *testing.T) {
@@ -26,17 +27,17 @@ func TestDrawSidebar(t *testing.T) {
 		want       string
 	}{
 		{name: "nothing open", want: "" +
-			"   work\n▸  a very long co…\n   local"},
+			"Connections\n  work\n  a very long con…\n  local"},
 		{name: "connected", connection: app.Connection{Status: app.Connected}, want: "" +
-			" ● work\n▸  a very long co…\n   local"},
+			"Connections\n● work\n  a very long con…\n  local"},
 		{name: "connecting", connection: app.Connection{Status: app.Connecting, Profile: 1}, want: "" +
-			"   work\n▸… a very long co…\n   local\n\nConnecting"},
+			"Connections\n  work\n… a very long con…\n  local\n\nConnecting"},
 		{name: "failed, with a long reason", connection: app.Connection{Status: app.ConnectionFailed, Profile: 2, Problem: "connection refused by the server"}, want: "" +
-			"   work\n▸  a very long co…\n ✗ local\n\nconnection refused\nby the server"},
+			"Connections\n  work\n  a very long con…\n✗ local\n\nconnection refused\nby the server"},
 		{name: "asking", connection: app.Connection{Status: app.AskingPassword, Typed: db.NewSecret("日本x")}, want: "" +
-			" ? work\n▸  a very long co…\n   local\n\nPassword:\n•••"},
+			"Connections\n? work\n  a very long con…\n  local\n\nPassword:\n•••"},
 		{name: "asking again", connection: app.Connection{Status: app.AskingPassword, Problem: "access denied"}, want: "" +
-			" ? work\n▸  a very long co…\n   local\n\naccess denied\nPassword:"},
+			"Connections\n? work\n  a very long con…\n  local\n\naccess denied\nPassword:"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -91,5 +92,27 @@ func TestSidebarKeepsTheImportantPartsVisible(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// The current connection stands out even while another one is selected.
+func TestCurrentConnectionStandsOut(t *testing.T) {
+	state := working(app.Query)
+	header, muted := style(state.Theme, theme.Header), style(state.Theme, theme.Muted)
+	got := strings.Split(drawSidebar(state, 20, 10), "\n")
+	if want := lipgloss.NewStyle().Bold(true).Render("● work"); got[1] != want {
+		t.Errorf("current: %q, want %q", got[1], want)
+	}
+	if want := muted.Render("  staging"); got[2] != want {
+		t.Errorf("other: %q, want %q", got[2], want)
+	}
+	state.Focus = app.Sidebar
+	if got := drawSidebar(state, 20, 10); !strings.HasPrefix(got, header.Render("Connections")) {
+		t.Errorf("focus doesn't show in the heading: %q", got)
+	}
+	state.Connection = app.Connection{}
+	state.Selected = 1
+	if got := strings.Split(drawSidebar(state, 20, 10), "\n")[1]; got != muted.Render("  work") {
+		t.Errorf("without a connection: %q", got)
 	}
 }

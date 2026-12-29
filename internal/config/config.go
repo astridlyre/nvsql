@@ -25,7 +25,7 @@ var Example string
 
 // Config is the whole config file.
 type Config struct {
-	Theme    string // a theme file, as written; empty means none
+	Theme    string // a built-in theme or a file, as written; empty means nvsql chooses
 	Editor   Editor
 	Profiles []Profile // in the order of the file
 }

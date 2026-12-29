@@ -17,12 +17,12 @@ func TestThemeReachesThePanes(t *testing.T) {
 	looks := map[theme.Role]theme.Look{}
 	codes := map[theme.Role]string{}
 	for role, number := range map[theme.Role]uint32{
-		theme.Accent: 101, theme.Muted: 102, theme.Header: 103, theme.Selection: 104, theme.Notice: 105, theme.Error: 106,
+		theme.Accent: 101, theme.Muted: 102, theme.Header: 103, theme.Selection: 104, theme.Notice: 105, theme.Error: 106, theme.Line: 107, theme.Surface: 108,
 	} {
 		looks[role] = theme.Look{Foreground: theme.Color{Kind: theme.Palette, Value: number}}
 		codes[role] = fmt.Sprintf("38;5;%d", number)
 	}
-	base := app.State{Width: 100, Height: 30, Focus: app.Results, Theme: theme.Theme{Looks: looks}, Profiles: []config.Profile{{Name: "work"}}}
+	base := app.State{Width: 100, Height: 30, Focus: app.Results, Theme: theme.Theme{Looks: looks}, Profiles: []config.Profile{{Name: "work"}}, Connection: app.Connection{Status: app.Connected}}
 	rows, failed := base, base
 	rows.Run = app.Run{Status: app.Succeeded, Result: people, Widths: []int{2, 4, 4}}
 	failed.Run, failed.Notice = app.Run{Status: app.Failed, Problem: "oops"}, "note"

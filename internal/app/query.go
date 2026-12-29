@@ -124,7 +124,7 @@ func fitResults(state State) State {
 	}
 	run := &state.Run // our own copy
 	run.Top = grid.ScrollRows(run.Top, run.Row, inside.Height-HeaderHeight, len(run.Result.Rows))
-	run.Left = grid.ScrollColumns(run.Left, run.Column, run.Widths, inside.Width)
+	run.Left = grid.ScrollColumns(run.Left, run.Column, run.Widths, inside.Width-2*grid.Pad)
 	return state
 }
 

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/app"
@@ -25,14 +26,21 @@ var connectionNews = map[app.ConnectionStatus]string{
 	app.Connecting:      "Connecting",
 }
 
+// minHeightForHeading leaves room for the list and a question below it.
+const minHeightForHeading = 6
+
 // drawSidebar lists the connections, with news about the current one below.
 func drawSidebar(state app.State, width, height int) string {
 	if len(state.Profiles) == 0 {
 		return ansi.Wrap("No connections yet. Add one to "+state.ConfigPath+", see nvsql --help.", width, "")
 	}
-	news := newsLines(state.Connection, width, height/2)
-	list := listLines(state, width, height-len(news))
-	return strings.Join(append(list, news...), "\n")
+	var lines []string
+	if height >= minHeightForHeading {
+		lines = []string{heading(state, app.Sidebar, "Connections")}
+	}
+	news := newsLines(state.Connection, width, (height-len(lines))/2)
+	lines = append(lines, listLines(state, width, height-len(lines)-len(news))...)
+	return strings.Join(append(lines, news...), "\n")
 }
 
 // listLines draws as many connections as fit, the selected one among them.
@@ -44,16 +52,18 @@ func listLines(state app.State, width, height int) []string {
 	}
 	var lines []string
 	for i := first; i < min(first+height, len(state.Profiles)); i++ {
-		pointer, mark := " ", connectionMarks[state.Connection.Status]
-		if i == state.Selected {
-			pointer = "▸"
-		}
+		mark := connectionMarks[state.Connection.Status]
 		if mark == "" || i != state.Connection.Profile {
 			mark = " "
 		}
-		line := ansi.Truncate(pointer+mark+" "+state.Profiles[i].Name, width, "…")
-		if i == state.Selected && state.Focus == app.Sidebar {
+		line := ansi.Truncate(mark+" "+state.Profiles[i].Name, width, "…")
+		switch {
+		case i == state.Selected && state.Focus == app.Sidebar:
 			line = style(state.Theme, theme.Selection).Render(fit(line, width))
+		case mark != " ":
+			line = lipgloss.NewStyle().Bold(true).Render(line)
+		default:
+			line = style(state.Theme, theme.Muted).Render(line)
 		}
 		lines = append(lines, line)
 	}

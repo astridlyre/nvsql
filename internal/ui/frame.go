@@ -6,29 +6,59 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/theme"
 )
 
-// frame draws content in a titled border, cropped or padded to exactly width
-// by height cells. A focused frame has a heavier border.
-func frame(t theme.Theme, title, content string, width, height int, focused bool) string {
-	if width < 2 || height < 2 { // no room for a border
-		return strings.Join(fitLines("", width, height), "\n")
+// drawPane draws a pane with the space and the lines around it, exactly as
+// large as its region. A line starts at row joint of the pane's right edge, or
+// nowhere if that is negative.
+func drawPane(state app.State, region app.Region, joint int) string {
+	inside := region.Inside()
+	content := fitLines(paneContent(state, inside), inside.Width, inside.Height)
+	left := strings.Repeat(" ", min(inside.X-region.X, region.Width))
+	line := style(state.Theme, theme.Line)
+	edge, corner := "", ""
+	if region.Pane == app.Sidebar && region.Width < state.Width {
+		edge, corner = line.Render("│"), line.Render("├")
 	}
-	look := frameLooks[focused]
-	border, line := look.border, style(t, look.role)
-	inner := width - 2
 
-	heading := ansi.Truncate(" "+title+" ", inner, "")
-	rule := strings.Repeat(border.Top, inner-lipgloss.Width(heading))
-	side := line.Render(border.Left)
-
-	rows := []string{line.Render(border.TopLeft + heading + rule + border.TopRight)}
-	for _, text := range fitLines(content, inner, height-2) {
-		rows = append(rows, side+text+side)
+	rows := make([]string, region.Height)
+	for y := range rows {
+		text := ""
+		if i := y - (inside.Y - region.Y); i >= 0 && i < len(content) {
+			text = left + content[i]
+		} else if y == 0 && region.Pane == app.Results {
+			text = resultsHeading(state, region.Width)
+		}
+		end := edge
+		if y == joint {
+			end = corner
+		}
+		rows[y] = fit(text, region.Width-lipgloss.Width(end)) + end
 	}
-	rows = append(rows, line.Render(border.BottomLeft+strings.Repeat(border.Bottom, inner)+border.BottomRight))
 	return strings.Join(rows, "\n")
+}
+
+// heading is the title of a pane. It is bold in the pane that has the focus.
+func heading(state app.State, pane app.Pane, text string) string {
+	role := theme.Muted
+	if state.Focus == pane {
+		role = theme.Header
+	}
+	return style(state.Theme, role).Render(text)
+}
+
+// resultsHeading is a line that says how the last query went.
+func resultsHeading(state app.State, width int) string {
+	summary := resultsSummary(state)
+	if summary == "" {
+		summary = "results"
+	}
+	title := ansi.Truncate(" "+summary+" ", max(width-1, 0), "")
+	line := style(state.Theme, theme.Line)
+	return line.Render("─") + heading(state, app.Results, title) +
+		line.Render(strings.Repeat("─", max(width-1-lipgloss.Width(title), 0)))
 }
 
 // fitLines crops or pads text to exactly height lines of width cells.
@@ -48,6 +78,10 @@ func fitLines(text string, width, height int) []string {
 // fit crops or pads one line to exactly width cells. It measures cells rather
 // than bytes, and leaves colour codes intact.
 func fit(line string, width int) string {
-	cropped := ansi.Truncate(line, width, "")
-	return cropped + strings.Repeat(" ", max(width-lipgloss.Width(cropped), 0))
+	have := lipgloss.Width(line)
+	if have > width {
+		line = ansi.Truncate(line, max(width, 0), "")
+		have = lipgloss.Width(line)
+	}
+	return line + strings.Repeat(" ", max(width-have, 0))
 }

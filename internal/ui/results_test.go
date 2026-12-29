@@ -44,24 +44,24 @@ func TestDrawResults(t *testing.T) {
 		run           app.Run
 		want, summary string
 	}{
-		{"nothing yet", app.Run{}, "No results yet", ""},
-		{"rows", run(app.Succeeded, people), "id │ name │ note\n 1 │ 日本 │ NULL\n20 │ bob  │ a␊b\n 3 │ eve  │", "3 rows · 12 ms · work"},
-		{"scrolled", scrolled, "name │ note\nbob  │ a␊b\neve  │", "3 rows · 12 ms · work"},
-		{"more than the limit", run(app.Succeeded, many), "id │ name │ note\n 1 │ 日本 │ NULL\n20 │ bob  │ a␊b\n 3 │ eve  │", "first 3 rows · 12 ms · work"},
-		{"no rows", run(app.Succeeded, db.Result{Columns: people.Columns}), "id │ name │ note", "0 rows · 12 ms · work"},
-		{"a change", run(app.Succeeded, db.Result{Affected: 1}), "1 row affected", "12 ms · work"},
-		{"unknown effect", run(app.Succeeded, db.Result{Affected: db.Unknown}), "Done", "12 ms · work"},
-		{"running", run(app.Running, db.Result{}), "Running, ctrl+c cancels", "work"},
-		{"cancelling", run(app.Cancelling, db.Result{}), "Cancelling", "work"},
-		{"cancelled", run(app.Cancelled, db.Result{}), "Cancelled", "work"},
-		{"failed", failed, "syntax error near ␛[2J'selec'", "12 ms · work"},
+		{"nothing yet", app.Run{}, " No results yet", ""},
+		{"rows", run(app.Succeeded, people), " id   name   note\n  1   日本   NULL\n 20   bob    a␊b\n  3   eve", "3 rows  12 ms  on work"},
+		{"scrolled", scrolled, " name   note\n bob    a␊b\n eve", "3 rows  12 ms  on work"},
+		{"more than the limit", run(app.Succeeded, many), " id   name   note\n  1   日本   NULL\n 20   bob    a␊b\n  3   eve", "first 3 rows  12 ms  on work"},
+		{"no rows", run(app.Succeeded, db.Result{Columns: people.Columns}), " id   name   note", "0 rows  12 ms  on work"},
+		{"a change", run(app.Succeeded, db.Result{Affected: 1}), " 1 row affected", "12 ms  on work"},
+		{"unknown effect", run(app.Succeeded, db.Result{Affected: db.Unknown}), " Done", "12 ms  on work"},
+		{"running", run(app.Running, db.Result{}), " Running, ctrl+c cancels", "on work"},
+		{"cancelling", run(app.Cancelling, db.Result{}), " Cancelling", "on work"},
+		{"cancelled", run(app.Cancelled, db.Result{}), " Cancelled", "on work"},
+		{"failed", failed, " syntax error near ␛[2J'selec'", "failed  12 ms  on work"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := plain(drawResults(app.State{Run: tt.run}, 40, 5)); got != tt.want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
 			}
-			if got := resultsSummary(tt.run); got != tt.summary {
+			if got := resultsSummary(app.State{Run: tt.run}); got != tt.summary {
 				t.Errorf("summary %q, want %q", got, tt.summary)
 			}
 		})
@@ -78,10 +78,30 @@ func TestDurations(t *testing.T) {
 	}
 }
 
+// The rows may come from the connection before this one.
+func TestSummaryNamesOnlyAnotherConnection(t *testing.T) {
+	state := working(app.Query)
+	if got := resultsSummary(state); got != "3 rows  12 ms" {
+		t.Errorf("same connection: %q", got)
+	}
+	state.Connection.Profile = 1
+	if got := resultsSummary(state); got != "3 rows  12 ms  on work" {
+		t.Errorf("another one: %q", got)
+	}
+}
+
+func TestHeadersSitAboveTheirNumbers(t *testing.T) {
+	result := db.Result{Columns: []string{"n", "t", "nothing"}, Rows: [][]db.Value{{{}, str("text"), {}}, {number("12345"), str("x"), {}}}}
+	run := app.Run{Status: app.Succeeded, Result: result, Widths: []int{5, 4, 7}}
+	if got, want := strings.Split(plain(drawResults(app.State{Run: run}, 40, 5)), "\n")[0], "     n   t      nothing"; got != want {
+		t.Errorf("header %q, want %q", got, want)
+	}
+}
+
 // The cursor shows only where keys would move it.
 func TestResultCursor(t *testing.T) {
 	state := app.State{Focus: app.Results, Run: app.Run{Status: app.Succeeded, Result: people, Widths: []int{2, 4, 4}, Row: 1, Column: 1}}
-	marked := style(theme.Theme{}, theme.Selection).Render("bob ")
+	marked := style(theme.Theme{}, theme.Selection).Render(" bob  ")
 	if got := drawResults(state, 40, 5); strings.Count(got, marked) != 1 {
 		t.Errorf("cursor missing:\n%q", got)
 	}
@@ -112,7 +132,7 @@ func TestResultsNeverOverflow(t *testing.T) {
 
 func TestNoticeReplacesTheHints(t *testing.T) {
 	bar := ansi.Strip(statusBar(app.State{Width: 80, Focus: app.Sidebar, Notice: "No statement here"}))
-	if !strings.Contains(bar, "No statement here") || strings.Contains(bar, "ctrl+w") {
+	if !strings.Contains(bar, "No statement here") || strings.Contains(bar, "enter connect") {
 		t.Errorf("bar = %q", bar)
 	}
 }

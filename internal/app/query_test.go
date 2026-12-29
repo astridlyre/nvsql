@@ -8,6 +8,7 @@ import (
 
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/grid"
 	"flat9.dev/nvsql/internal/screen"
 )
 
@@ -142,7 +143,7 @@ func TestMovingThroughResults(t *testing.T) {
 	start, _ := play(connected(), append([]Event{request, QueryFinished{ID: 1, Result: table(100, 12)}}, keys("ctrl+w j")...))
 	tests := map[string][2]int{ // row, column
 		"": {0, 0}, "j j l": {2, 1}, "k h": {0, 0}, "G": {99, 0}, "G j": {99, 0}, "$": {0, 11}, "$ l": {0, 11},
-		"$ 0": {0, 0}, "l l ^": {0, 0}, "G g g": {0, 0}, "ctrl+d": {4, 0}, "ctrl+d ctrl+u": {0, 0}, "down right": {1, 1},
+		"$ 0": {0, 0}, "l l ^": {0, 0}, "G g g": {0, 0}, "ctrl+d": {5, 0}, "ctrl+d ctrl+u": {0, 0}, "down right": {1, 1},
 	}
 	for typed, want := range tests {
 		state, _ := play(start, keys(typed))
@@ -154,20 +155,20 @@ func TestMovingThroughResults(t *testing.T) {
 		t.Errorf("without a result: %+v", state.Run)
 	}
 
-	// The drawer is 9 rows high inside its frame, one of them the header.
+	// The drawer is 10 rows high below its line, one of them the header.
 	state, _ := play(start, keys("G"))
-	if state.Run.Top != 92 {
-		t.Errorf("top = %d, want 92", state.Run.Top)
+	if state.Run.Top != 91 {
+		t.Errorf("top = %d, want 91", state.Run.Top)
 	}
 	state, _ = play(state, keys("k k"))
-	if state.Run.Top != 92 {
+	if state.Run.Top != 91 {
 		t.Errorf("moving within the visible rows scrolled to %d", state.Run.Top)
 	}
 	if state, _ = play(state, keys("$")); state.Run.Left == 0 {
 		t.Error("the last column is out of sight")
 	}
-	if state, _ = play(state, keys("0 ctrl+w o")); state.Run.Left != 0 || state.Run.Top != 74 {
-		t.Errorf("zoomed: left %d, top %d, want 0 and 74", state.Run.Left, state.Run.Top)
+	if state, _ = play(state, keys("0 ctrl+w o")); state.Run.Left != 0 || state.Run.Top != 73 {
+		t.Errorf("zoomed: left %d, top %d, want 0 and 73", state.Run.Left, state.Run.Top)
 	}
 }
 
@@ -183,5 +184,23 @@ func TestQueriesFileFollowsTheConnection(t *testing.T) {
 	want := []Effect{StartEditor{Size: state.Editor.Size}, OpenQueries{Path: "/data/a%2Fb.sql"}}
 	if !reflect.DeepEqual(effects, want) {
 		t.Errorf("effects = %#v\nwant %#v", effects, want)
+	}
+}
+
+// The selected cell is in sight as a whole, with the space around it.
+func TestTheSelectedCellIsInSight(t *testing.T) {
+	for width := 60; width <= 160; width++ {
+		state, _ := play(connected(), append([]Event{Resized{Width: width, Height: 30}, request, QueryFinished{ID: 1, Result: table(3, 12)}}, keys("ctrl+w j $")...))
+		inside, ok := insideOf(state, Results)
+		if !ok || state.Run.Column != 11 {
+			t.Fatalf("width %d: %+v", width, state.Run)
+		}
+		used := 0
+		for _, column := range state.Run.Widths[state.Run.Left:] {
+			used += column + grid.Gap
+		}
+		if used -= grid.Gap - 2*grid.Pad; used > inside.Width {
+			t.Fatalf("width %d: %d cells from column %d on, but room for %d", width, used, state.Run.Left, inside.Width)
+		}
 	}
 }

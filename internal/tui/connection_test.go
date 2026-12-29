@@ -107,7 +107,7 @@ func openWith(t *testing.T, fake *fakeDB, passwords fakePasswords) *terminal {
 		Config{Editor: neovim, Adapters: []db.Adapter{fake}, Passwords: passwords})
 	term.waitFor("[No Name]")
 	term.typeKeys(ctrlW + "h")
-	term.waitFor(" SIDEBAR ")
+	term.waitFor("enter connect")
 	return term
 }
 
@@ -161,7 +161,7 @@ func TestBrokenKeyringIsExplained(t *testing.T) {
 func TestConnectionProblemIsShown(t *testing.T) {
 	term := openWith(t, &fakeDB{}, fakePasswords{"down": "letmein"})
 	term.typeKeys("G\r")
-	term.waitFor("server is down")
+	term.waitFor("the server is")
 }
 
 // Leaving a slow connection must stop it, and must not hold up quitting.

@@ -1,0 +1,28 @@
+# Deepwhite: dark text on a warm light background.
+#
+# Greys carry the layout; colour is saved for state. Orange is the one most
+# important thing: the connection your statements run on. Blue is the selection.
+
+foreground = "#1A1918"
+background = "#FAF2EB"
+
+accent = { fg = "#1A1918", bg = "#F27900", bold = true }
+selection = { fg = "#1A1918", bg = "#D4D4FA" }
+search = { fg = "#1A1918", bg = "#FAEBC8" }
+notice = { fg = "#1A1918", bg = "#FAEBC8" }
+error = { fg = "#1A1918", bg = "#FAD4D4" }
+
+header = { fg = "#595855", bold = true }
+muted = { fg = "#595855" }
+line = { fg = "#D1D0CD" }
+surface = { fg = "#1A1918", bg = "#E6E4DF" }
+popup = { fg = "#1A1918", bg = "#E6E4DF" }
+
+# SQL stays calm: weight and a grey tint tell it apart.
+keyword = { fg = "#1A1918", bold = true }
+function = { fg = "#1A1918" }
+type = { fg = "#1A1918" }
+operator = { fg = "#1A1918" }
+string = { fg = "#1A1918", bg = "#EFEDE6" }
+number = { fg = "#1A1918" }
+comment = { fg = "#807E79", italic = true }

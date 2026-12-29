@@ -18,6 +18,9 @@ const MaxWidth = 40
 // Gap is the space between two columns, in cells.
 const Gap = 3
 
+// Pad is the part of the gap that belongs to the cell on either side.
+const Pad = 1
+
 // Text shows a value on one line of at most MaxWidth cells.
 func Text(value db.Value) string {
 	switch value.Kind {

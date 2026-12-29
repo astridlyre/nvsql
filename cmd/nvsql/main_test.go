@@ -60,6 +60,7 @@ func runWith(args []string, configFile *string, typed string) (*fakeWorld, error
 		out:         &f.out,
 		passwords:   f,
 		askPassword: func(string) (db.Secret, error) { return db.NewSecret(typed), nil },
+		isDark:      func() bool { return true },
 		startTUI: func(state app.State, editor []string) error {
 			f.started, f.editor = &state, editor
 			return nil
@@ -141,6 +142,30 @@ func TestTheme(t *testing.T) {
 	}
 	if _, err := run(`theme = "x.toml"`, "/home/me/.config/nvsql/x.toml", "acent = 1"); err == nil || !strings.Contains(err.Error(), "x.toml") || !strings.Contains(err.Error(), "acent") {
 		t.Errorf("broken file: %v", err)
+	}
+}
+
+// Without a choice the theme follows the background of the terminal.
+func TestBuiltInThemes(t *testing.T) {
+	for _, tt := range []struct {
+		line       string
+		dark       bool
+		background uint32
+		asks       bool
+	}{
+		{``, true, 0x1a1918, true}, {``, false, 0xfaf2eb, true}, {`theme = "auto"`, false, 0xfaf2eb, true},
+		{`theme = "dark"`, false, 0x1a1918, false}, {`theme = "light"`, true, 0xfaf2eb, false}, {`theme = "terminal"`, true, 0, false},
+	} {
+		f, asked := &fakeWorld{}, false
+		err := run(nil, world{
+			getenv:   func(key string) string { return map[string]string{"HOME": "/home/me"}[key] },
+			readFile: func(string) ([]byte, error) { return []byte(tt.line), nil },
+			isDark:   func() bool { asked = true; return tt.dark },
+			startTUI: func(state app.State, _ []string) error { f.started = &state; return nil },
+		})
+		if err != nil || f.started.Theme.Background.Value != tt.background || asked != tt.asks {
+			t.Errorf("%s, dark %v: %v, background %06x, asked %v", tt.line, tt.dark, err, f.started.Theme.Background.Value, asked)
+		}
 	}
 }
 

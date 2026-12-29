@@ -3,6 +3,7 @@
 package theme
 
 import (
+	_ "embed" // for the built-in themes
 	"errors"
 	"fmt"
 	"maps"
@@ -13,8 +14,8 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// Theme is the zero value unless the user has one: every role then has its
-// default look, which follows the terminal's palette.
+// Theme gives looks to roles. In the zero value every role has its default look,
+// which follows the terminal's palette.
 type Theme struct {
 	// Foreground and Background replace the terminal's own, if set.
 	Foreground, Background Color
@@ -49,6 +50,8 @@ type Role string
 const (
 	Accent    Role = "accent"
 	Muted     Role = "muted"
+	Line      Role = "line"
+	Surface   Role = "surface"
 	Header    Role = "header"
 	Selection Role = "selection"
 	Search    Role = "search"
@@ -77,11 +80,13 @@ func fg(number uint32) Look { return Look{Foreground: Color{Kind: Palette, Value
 // Roles lists every role. Treat it as read-only. The defaults use the sixteen
 // colours of the terminal's palette only, so that they always fit in.
 var Roles = []RoleInfo{
-	{Accent, fg(6), "the focused pane, headings", []string{"Title", "Directory", "MoreMsg", "Question", "ModeMsg", "StatusLine", "MatchParen", "CursorLineNr"}},
-	{Muted, Look{Faint: true}, "other borders, key hints, NULL, line numbers", []string{"LineNr", "NonText", "SpecialKey", "Whitespace", "EndOfBuffer", "WinSeparator", "StatusLineNC", "Folded", "FoldColumn", "SignColumn"}},
-	{Header, Look{Bold: true}, "column names in the results", nil},
-	{Selection, Look{Reverse: true}, "the selected row, cell or text", []string{"Visual", "PmenuSel", "WildMenu", "QuickFixLine"}},
-	{Search, Look{Foreground: Color{Palette, 0}, Background: Color{Palette, 3}}, "search matches", []string{"Search", "IncSearch", "CurSearch", "Substitute"}},
+	{Accent, Look{Foreground: Color{Palette, 0}, Background: Color{Palette, 3}, Bold: true}, "the connection you are on, and nothing else", nil},
+	{Selection, Look{Reverse: true}, "the selected row, cell or text", []string{"Visual", "PmenuSel", "WildMenu", "QuickFixLine", "MatchParen"}},
+	{Surface, Look{}, "the bottom line, and the row the cursor is in", []string{"CursorLine", "ColorColumn"}},
+	{Line, Look{Faint: true}, "the lines between panes", []string{"WinSeparator"}},
+	{Header, Look{Bold: true}, "headings, column names", []string{"Title", "Directory", "MoreMsg", "Question", "ModeMsg", "StatusLine", "CursorLineNr"}},
+	{Muted, Look{Faint: true}, "quiet text: key hints, NULL, line numbers", []string{"LineNr", "NonText", "SpecialKey", "Whitespace", "EndOfBuffer", "StatusLineNC", "Folded", "FoldColumn", "SignColumn"}},
+	{Search, Look{Foreground: Color{Palette, 0}, Background: Color{Palette, 6}}, "search matches", []string{"Search", "IncSearch", "CurSearch", "Substitute"}},
 	{Popup, Look{Foreground: Color{Palette, 7}, Background: Color{Palette, 0}}, "completion menus", []string{"Pmenu", "PmenuSbar", "PmenuThumb", "NormalFloat"}},
 	{Notice, fg(3), "messages that need attention", []string{"WarningMsg", "DiagnosticWarn"}},
 	{Error, fg(1), "errors", []string{"ErrorMsg", "Error", "DiagnosticError"}},
@@ -93,6 +98,29 @@ var Roles = []RoleInfo{
 	{Function, fg(4), "SQL functions", []string{"Function"}},
 	{Operator, Look{}, "operators and names", []string{"Operator", "Delimiter", "Identifier"}},
 }
+
+// BuiltIn returns a theme that comes with nvsql, by its name.
+func BuiltIn(name string) (Theme, bool) {
+	text, ok := builtIn[name]
+	if !ok {
+		return Theme{}, false
+	}
+	theme, err := Parse(text)
+	if err != nil { // a test makes sure there is none
+		panic(fmt.Sprintf("built-in theme %s: %v", name, err))
+	}
+	return theme, true
+}
+
+var (
+	//go:embed dark.toml
+	dark []byte
+	//go:embed light.toml
+	light []byte
+
+	// builtIn has an empty one that leaves every colour to the terminal.
+	builtIn = map[string][]byte{"dark": dark, "light": light, "terminal": nil}
+)
 
 // Look returns the look of a role.
 func (t Theme) Look(role Role) Look {

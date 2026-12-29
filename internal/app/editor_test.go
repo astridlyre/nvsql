@@ -114,15 +114,15 @@ func TestEditorSizeFollowsTheLayout(t *testing.T) {
 			}
 		}
 		for _, r := range Layout(state) {
-			if inside := (Size{Width: r.Width - 2, Height: r.Height - 2}); r.Pane == Query && inside != told {
-				t.Fatalf("after %#v: Neovim thinks it is %v, its frame holds %v", event, told, inside)
+			if in := r.Inside(); r.Pane == Query && (Size{Width: in.Width, Height: in.Height}) != told {
+				t.Fatalf("after %#v: Neovim thinks it is %v, its pane holds %+v", event, told, in)
 			}
 		}
 	}
 }
 
 func TestEditorIsNotStartedWithoutRoom(t *testing.T) {
-	for _, size := range []Resized{{0, 0}, {80, 1}, {2, 24}, {80, 3}} {
+	for _, size := range []Resized{{0, 0}, {80, 1}, {2, 24}, {80, 2}} {
 		if state, effects := play(New(), []Event{size}); len(effects) > 0 || state.Editor.Status != EditorIdle {
 			t.Errorf("%+v: effects %#v, status %q", size, effects, state.Editor.Status)
 		}
@@ -165,7 +165,7 @@ func TestEditorExit(t *testing.T) {
 	}{
 		{name: "keys go nowhere", keys: "d d"},
 		{name: "ctrl+w still moves, whatever the old splits were", keys: "ctrl+w h ctrl+w l"},
-		{name: "enter starts it again at the right size", keys: "enter", want: []Effect{StartEditor{Size: Size{Width: 58, Height: 21}}}},
+		{name: "enter starts it again at the right size", keys: "enter", want: []Effect{StartEditor{Size: Size{Width: 57, Height: 22}}}},
 		{name: "ctrl+q quits", keys: "ctrl+q", want: []Effect{Exit{}}},
 		{name: "ctrl+q quits from the sidebar", keys: "ctrl+w h ctrl+q", want: []Effect{Exit{}}},
 		{name: "colon in the sidebar has nowhere to go", keys: "ctrl+w h :"},
@@ -180,7 +180,7 @@ func TestEditorExit(t *testing.T) {
 
 	t.Run("restarting forgets the old screen", func(t *testing.T) {
 		restarted, _ := play(crashed, keys("enter"))
-		want := Editor{Status: EditorRunning, Size: Size{Width: 58, Height: 21}}
+		want := Editor{Status: EditorRunning, Size: Size{Width: 57, Height: 22}}
 		if !reflect.DeepEqual(restarted.Editor, want) {
 			t.Errorf("editor = %+v, want %+v", restarted.Editor, want)
 		}

@@ -136,21 +136,22 @@ func (term *terminal) waitForExit() {
 // The raw bytes that terminals send, in both the old encoding and the newer
 // Kitty one, must end up as the keys the keymap knows.
 func TestTerminalKeysMoveBetweenPanes(t *testing.T) {
+	const resultsZoomed = "\n─ results ─" // at the left edge
 	tests := []struct{ name, typed, want string }{
-		{name: "letter", typed: ctrlW + "h", want: " SIDEBAR "},
-		{name: "arrow", typed: ctrlW + "\x1b[D", want: " SIDEBAR "},
-		{name: "ctrl held down", typed: ctrlW + "\x08", want: " SIDEBAR "},
-		{name: "ctrl held down, down", typed: ctrlW + "\x0a", want: " RESULTS "},
-		{name: "kitty", typed: "\x1b[119;5u" + "h", want: " SIDEBAR "},
-		{name: "kitty, ctrl held down", typed: "\x1b[119;5u\x1b[106;5u", want: " RESULTS "},
-		{name: "previous, ctrl held down", typed: ctrlW + "j" + ctrlW + "h" + ctrlW + "\x10" + ctrlW + "o", want: "results (zoomed)"},
+		{name: "letter", typed: ctrlW + "h", want: "enter connect"},
+		{name: "arrow", typed: ctrlW + "\x1b[D", want: "enter connect"},
+		{name: "ctrl held down", typed: ctrlW + "\x08", want: "enter connect"},
+		{name: "ctrl held down, down", typed: ctrlW + "\x0a" + ctrlW + "o", want: resultsZoomed},
+		{name: "kitty", typed: "\x1b[119;5u" + "h", want: "enter connect"},
+		{name: "kitty, ctrl held down", typed: "\x1b[119;5u\x1b[106;5u" + ctrlW + "o", want: resultsZoomed},
+		{name: "previous, ctrl held down", typed: ctrlW + "j" + ctrlW + "h" + ctrlW + "\x10" + ctrlW + "o", want: resultsZoomed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			term := openNeovim(t)
 			term.typeKeys(tt.typed)
-			term.waitFor(tt.want)
+			term.wait(tt.want, func(screen string) bool { return strings.Contains("\n"+screen, tt.want) })
 		})
 	}
 }
@@ -161,9 +162,9 @@ func TestEditingInTheQueryPane(t *testing.T) {
 	term.typeKeys("iSELECT 1; -- 日本")
 	term.waitFor("SELECT 1; -- 日本")
 	term.waitFor("-- INSERT --")
-	// Sidebar, border, the narrow characters, then two wide ones.
+	// Sidebar, space, the narrow characters, then two wide ones.
 	term.wait("the cursor after the text", func(string) bool {
-		want := cursor{x: 20 + 1 + len("SELECT 1; -- ") + 4, y: 1, style: vt.CursorBar}
+		want := cursor{x: 20 + 2 + len("SELECT 1; -- ") + 4, y: 1, style: vt.CursorBar}
 		return term.screen.cursor() == want
 	})
 
@@ -177,10 +178,10 @@ func TestEditingInTheQueryPane(t *testing.T) {
 
 	term.typeKeys(esc)
 	term.wait("normal mode", func(s string) bool {
-		return !strings.Contains(s, "-- INSERT --") && strings.Contains(s, " QUERY  enter run")
+		return !strings.Contains(s, "-- INSERT --") && strings.Contains(s, "enter run")
 	})
 	term.typeKeys(ctrlW + "h")
-	term.waitFor(" SIDEBAR ")
+	term.waitFor("enter connect")
 	term.wait("a hidden cursor", func(string) bool { return term.screen.cursor().hidden })
 
 	// Unsaved text: Neovim must get the chance to object.
@@ -240,11 +241,11 @@ func TestSplitsComeBeforePanes(t *testing.T) {
 		term.typeKeys(keys)
 		pause()
 	}
-	if screen := term.screen.String(); !strings.Contains(screen, "left.sql") || !strings.Contains(screen, " QUERY ") {
+	if screen := term.screen.String(); !strings.Contains(screen, "left.sql") || !strings.Contains(screen, "enter run") {
 		t.Fatalf("left the query pane too early:\n%s", screen)
 	}
 	term.typeKeys(ctrlW + "h")
-	term.waitFor(" SIDEBAR ")
+	term.waitFor("enter connect")
 }
 
 func TestWithoutNeovim(t *testing.T) {
@@ -260,13 +261,13 @@ func TestThemeEverywhere(t *testing.T) {
 	state := app.New()
 	color := func(rgb uint32) theme.Color { return theme.Color{Kind: theme.RGB, Value: rgb} }
 	state.Theme = theme.Theme{Background: color(0x102030), Looks: map[theme.Role]theme.Look{
-		theme.Accent: {Foreground: color(0x112233)}, theme.Error: {Foreground: color(0x445566)},
+		theme.Line: {Foreground: color(0x112233)}, theme.Error: {Foreground: color(0x445566)},
 	}}
 	term := open(t, state, Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')")})
 	term.waitFor("enter run")
 	term.typeKeys(":nonsense\r")
 	term.waitFor("E492")
-	for x, want := range map[cursor]string{{x: 20, y: 0}: "#112233", {x: 21, y: 22 - 1}: "#445566"} {
+	for x, want := range map[cursor]string{{x: 19, y: 0}: "#112233", {x: 22, y: 22}: "#445566"} {
 		term.wait("the colour "+want, func(string) bool { return term.screen.foreground(x.x, x.y) == want })
 	}
 	term.wait("the background", func(string) bool { return term.screen.background() == "#102030" })
@@ -296,7 +297,20 @@ func hex(c color.Color) string {
 	return fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
 }
 
-// Without a theme, Neovim must use the terminal's palette like the panes do.
+// The page must cover Neovim and give it back unharmed.
+func TestAllKeys(t *testing.T) {
+	term := openNeovim(t)
+	term.typeKeys("ihello" + esc)
+	term.wait("normal mode", func(s string) bool { return strings.Contains(s, "hello") && strings.Contains(s, "enter run") })
+	term.typeKeys(ctrlW + "?")
+	term.wait("the page", func(s string) bool { return strings.Contains(s, "half a page") && !strings.Contains(s, "hello") })
+	term.typeKeys("x")
+	term.wait("the text, without the key that closed the page", func(s string) bool {
+		return strings.Contains(s, "hello") && !strings.Contains(s, "half a page")
+	})
+}
+
+// With the palette, Neovim must use the terminal's palette like the panes do.
 func TestPaletteColoursByDefault(t *testing.T) {
 	term := open(t, app.New(), Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')")})
 	term.waitFor("enter run")
@@ -305,7 +319,7 @@ func TestPaletteColoursByDefault(t *testing.T) {
 	term.wait("the terminal's red", func(string) bool {
 		term.screen.mu.Lock()
 		defer term.screen.mu.Unlock()
-		cell := term.screen.emulator.CellAt(21, 21)
+		cell := term.screen.emulator.CellAt(22, 22)
 		return cell != nil && cell.Style.Fg == ansi.Red
 	})
 }

@@ -1,0 +1,24 @@
+
+  Everywhere                    While a query runs
+  ctrl+w h/j/k/l  move          ctrl+c  cancel
+  ctrl+w p        back
+  ctrl+w ?        all keys      Connections
+                                enter   connect
+  Outside the query             ctrl+l  refresh names
+  ctrl+w o  zoom
+  ctrl+w q  hide                Query
+  :         command line        enter   run
+  ctrl+q    quit                ctrl+c  cancel
+
+  Lists and results
+  j/k            down, up
+  g g            first
+  G              last
+  ctrl+d/ctrl+u  half a page
+
+  Results
+  h/l  left, right
+  0/$  first, last column
+
+
+ no connection   any key closes this

@@ -33,8 +33,8 @@ Everything here is optional.
 
 ### Colours
 
-Your own colour scheme works. To match the other panes instead, and follow your
-terminal or your [theme](theme.md), put this after anything that sets a colour
+Your own colour scheme works. To match the other panes and follow your
+[theme](theme.md) instead, put this after anything that sets a colour
 scheme:
 
 ```lua

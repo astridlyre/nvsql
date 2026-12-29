@@ -17,7 +17,7 @@ func ready(t *testing.T, fake *fakeDB) *terminal {
 	term.typeKeys("\r")
 	term.waitFor("● work")
 	term.typeKeys(ctrlW + "l")
-	term.waitFor(" QUERY ")
+	term.waitFor("enter run")
 	return term
 }
 
@@ -93,7 +93,7 @@ func TestRestartingAMissingEditorWhileConnected(t *testing.T) {
 	term.waitFor("Neovim stopped")
 	term.typeKeys(ctrlW + "h\r" + ctrlW + "l\r")
 	term.typeKeys(ctrlW + "h")
-	term.waitFor(" SIDEBAR ")
+	term.waitFor("enter connect")
 	term.typeKeys(ctrlQ)
 	term.waitForExit()
 }
@@ -107,7 +107,7 @@ func TestCompletionEndToEnd(t *testing.T) {
 	term.typeKeys(ctrlW + "h\r")
 	term.waitFor("● work")
 	term.typeKeys(ctrlW + "l")
-	term.waitFor(" QUERY ")
+	term.waitFor("enter run")
 	term.typeKeys("iselect * from cu")
 	term.waitFor("customers table")
 	term.typeKeys("\x19 c where c.")

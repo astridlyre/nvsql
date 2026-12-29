@@ -44,28 +44,62 @@ func TestResolve(t *testing.T) {
 	}
 }
 
-func TestHints(t *testing.T) {
+func TestDescriptions(t *testing.T) {
 	bindings := []Binding{
 		{In: both, Keys: []string{"ctrl+w h", "ctrl+w left"}, Help: "move"},
-		{In: both, Keys: []string{"ctrl+q"}, Help: "quit"},
+		{In: both, Keys: []string{"ctrl+q"}, Help: "quit", Hint: true},
 		{In: both, Keys: []string{"ctrl+w l"}, Help: "move"},
-		{In: both, Keys: []string{"g m"}, Help: "move"},
-		{In: []Context{Grid}, Keys: []string{"ctrl+w o"}, Help: "zoom"},
-		{In: both, Keys: []string{"x"}},
+		{In: both, Keys: []string{"g m"}, Help: "move", Hint: true},
+		{In: []Context{Grid}, Keys: []string{"home", "ctrl+w o"}, Help: "zoom"},
+		{In: []Context{Prompt}, Keys: []string{"x"}, Help: "secret"},
+		{In: []Context{List}, Keys: []string{"j"}, Help: "down, up"},
+		{In: []Context{List}, Keys: []string{"k"}, Help: "down, up"},
 	}
-	tests := []struct {
-		in   Context
-		want []string
+	for _, tt := range []struct {
+		name      string
+		got, want []Entry
 	}{
-		{in: Grid, want: []string{"ctrl+w h/l move", "ctrl+q quit", "g m move", "ctrl+w o zoom"}},
-		{in: Query, want: []string{"ctrl+w h/l move", "ctrl+q quit", "g m move"}},
+		{"only what is worth it", Hints(bindings, Grid), []Entry{{"ctrl+q", "quit"}, {"g m", "move"}}},
+		{"nothing here", Hints(bindings, Typing), nil},
+		{"what can follow", Next(bindings, Grid, "ctrl+w"), []Entry{{"h l", "move"}, {"o", "zoom"}}},
+		{"elsewhere less can", Next(bindings, Query, "ctrl+w"), []Entry{{"h l", "move"}}},
+		{"part of a key", Next(bindings, Grid, "ctrl"), nil},
+	} {
+		if !slices.Equal(tt.got, tt.want) {
+			t.Errorf("%s: %q, want %q", tt.name, tt.got, tt.want)
+		}
 	}
-	for _, tt := range tests {
-		t.Run(string(tt.in), func(t *testing.T) {
-			if got := Hints(bindings, tt.in); !slices.Equal(got, tt.want) {
-				t.Errorf("Hints() = %q, want %q", got, tt.want)
-			}
-		})
+	var all []Entry
+	for _, section := range Guide(bindings) {
+		if section.Title == "" || len(section.Entries) == 0 {
+			t.Errorf("empty section %+v", section)
+		}
+		all = append(all, section.Entries...)
+	}
+	slices.SortFunc(all, func(a, b Entry) int { return strings.Compare(a.Keys, b.Keys) })
+	if want := []Entry{{"ctrl+q", "quit"}, {"ctrl+w h/l", "move"}, {"g m", "move"}, {"home", "zoom"}, {"j/k", "down, up"}}; !slices.Equal(all, want) {
+		t.Errorf("guide: %q, want %q", all, want)
+	}
+}
+
+// Whatever is bound has to be findable.
+func TestGuideIsComplete(t *testing.T) {
+	var text strings.Builder
+	for _, section := range Guide(Default) {
+		for _, entry := range section.Entries {
+			text.WriteString(section.Title + ": " + entry.Keys + " " + entry.Help + "\n")
+		}
+	}
+	for _, binding := range Default {
+		if binding.Help == "" {
+			t.Errorf("%s has no description", binding.Action)
+		}
+		own := slices.ContainsFunc(binding.In, func(in Context) bool { return in != Prompt && in != Stopped })
+		last := binding.Keys[0][strings.LastIndex(binding.Keys[0], " ")+1:]
+		listed := strings.Contains(text.String(), last) && strings.Contains(text.String(), " "+binding.Help+"\n")
+		if own && !listed {
+			t.Errorf("%s is missing from:\n%s", binding.Action, text.String())
+		}
 	}
 }
 

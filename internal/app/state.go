@@ -30,6 +30,7 @@ type State struct {
 	Zoomed        bool // the focused pane fills the screen
 	SidebarHidden bool
 	ResultsHidden bool
+	Keys          bool   // the page with all keys is open
 	PendingKeys   string // an unfinished key sequence, such as "ctrl+w"
 
 	Editor Editor

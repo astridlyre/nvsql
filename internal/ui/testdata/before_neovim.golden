@@ -1,8 +1,8 @@
-┌ sidebar ─────────┐┏ query ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│No connections    │┃                                                          ┃
-│yet. Add one to   │┃                                                          ┃
-│~/.config/nvsql/co│┃                                                          ┃
-│nfig.toml, see    │┃                                                          ┃
-│nvsql --help.     │┃                                                          ┃
-└──────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- QUERY  ctrl+w h/j/k/l/p move • enter restart • ctrl+q quit
+                   │
+ No connections    │
+ yet. Add one to   │
+ ~/.config/nvsql/c │
+ onfig.toml, see   │
+ nvsql --help.     │
+                   │
+ no connection   enter restart   ctrl+q quit                      ctrl+w ? keys

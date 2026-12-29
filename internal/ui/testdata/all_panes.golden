@@ -1,24 +1,24 @@
-┌ sidebar ─────────┐┌ query ───────────────────────────────────────────────────┐
-│No connections    ││                                                          │
-│yet. Add one to   ││                                                          │
-│~/.config/nvsql/co││                                                          │
-│nfig.toml, see    ││                                                          │
-│nvsql --help.     ││                                                          │
-│                  ││                                                          │
-│                  ││                                                          │
-│                  ││                                                          │
-│                  ││                                                          │
-│                  ││                                                          │
-│                  ││                                                          │
-│                  ││                                                          │
-│                  │└──────────────────────────────────────────────────────────┘
-│                  │┏ results ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│                  │┃No results yet                                            ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-└──────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- RESULTS  ctrl+w h/j/k/l/p move • ctrl+w o zoom • ctrl+w q hide • ctrl+q quit
+                   │
+ No connections    │
+ yet. Add one to   │
+ ~/.config/nvsql/c │
+ onfig.toml, see   │
+ nvsql --help.     │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   ├─ results ──────────────────────────────────────────────────
+                   │  No results yet
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+ no connection                                                    ctrl+w ? keys

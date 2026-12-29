@@ -1,24 +1,24 @@
-┌ sidebar ─────────┐┏ query ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│No connections    │┃@                                                         ┃
-│yet. Add one to   │┃ab#                                                       ┃
-│~/.config/nvsql/co│┃                                                          ┃
-│nfig.toml, see    │┃                                                          ┃
-│nvsql --help.     │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-└──────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- QUERY  enter run • ctrl+w h/j/k/l/p move
+                   │
+ No connections    │  @
+ yet. Add one to   │  ab#
+ ~/.config/nvsql/c │
+ onfig.toml, see   │
+ nvsql --help.     │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+ no connection   enter run                                        ctrl+w ? keys

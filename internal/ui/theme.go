@@ -10,8 +10,22 @@ import (
 )
 
 // style turns the look of a role into something Lip Gloss can draw.
-func style(t theme.Theme, role theme.Role) lipgloss.Style {
-	look := t.Look(role)
+func style(t theme.Theme, role theme.Role) lipgloss.Style { return lookStyle(t.Look(role)) }
+
+// over is the style of a role on top of another one, whose colours show where
+// the first has none.
+func over(t theme.Theme, role, below theme.Role) lipgloss.Style {
+	look, base := t.Look(role), t.Look(below)
+	if look.Foreground.Kind == theme.Unset {
+		look.Foreground = base.Foreground
+	}
+	if look.Background.Kind == theme.Unset {
+		look.Background = base.Background
+	}
+	return lookStyle(look)
+}
+
+func lookStyle(look theme.Look) lipgloss.Style {
 	s := lipgloss.NewStyle().Bold(look.Bold).Italic(look.Italic).Underline(look.Underline).Reverse(look.Reverse).Faint(look.Faint)
 	if c := Color(look.Foreground); c != nil {
 		s = s.Foreground(c)
@@ -38,15 +52,4 @@ func paletteColor(number uint32) color.Color { return lipgloss.Color(strconv.Ito
 
 func exact(rgb uint32) color.Color {
 	return color.RGBA{R: uint8(rgb >> 16), G: uint8(rgb >> 8), B: uint8(rgb), A: 0xff}
-}
-
-// frameLook is how a pane's border looks.
-type frameLook struct {
-	border lipgloss.Border
-	role   theme.Role
-}
-
-var frameLooks = map[bool]frameLook{
-	false: {border: lipgloss.NormalBorder(), role: theme.Muted},
-	true:  {border: lipgloss.ThickBorder(), role: theme.Accent},
 }
