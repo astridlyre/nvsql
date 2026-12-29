@@ -103,8 +103,8 @@ func TestCompletionEndToEnd(t *testing.T) {
 	state.Passwords = map[string]db.Secret{"work": db.NewSecret("letmein")}
 	state.QueryDir = t.TempDir()
 	term := open(t, state, Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')"), Adapters: []db.Adapter{&fakeDB{}}})
-	term.waitFor("enter run")
-	term.typeKeys(ctrlW + "h\r")
+	term.waitFor("enter connect")
+	term.typeKeys("\r")
 	term.waitFor("● work")
 	term.typeKeys(ctrlW + "l")
 	term.waitFor("enter run")

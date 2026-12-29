@@ -2,10 +2,21 @@ package app
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"flat9.dev/nvsql/internal/config"
+	"flat9.dev/nvsql/internal/keymap"
 )
+
+// atQuery is a new state, with the focus on the query pane.
+func atQuery(profiles ...config.Profile) State {
+	state := New(profiles...)
+	state.Focus, state.Previous = Query, ""
+	return state
+}
 
 func TestKeys(t *testing.T) {
 	// Each case starts from New and names only what it expects to differ.
@@ -80,10 +91,10 @@ func TestKeys(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			want := New()
+			want := atQuery()
 			tt.want(&want)
 
-			state, effects := play(New(), keys(tt.keys))
+			state, effects := play(atQuery(), keys(tt.keys))
 			if !reflect.DeepEqual(state, want) {
 				t.Errorf("state:\n got %+v\nwant %+v", state, want)
 			}
@@ -96,7 +107,7 @@ func TestKeys(t *testing.T) {
 
 // Terminals can resize at any moment, including halfway through a sequence.
 func TestResizeKeepsEverythingElse(t *testing.T) {
-	start, _ := play(New(), keys("ctrl+w j ctrl+w o ctrl+w"))
+	start, _ := play(atQuery(), keys("ctrl+w j ctrl+w o ctrl+w"))
 	want := start
 	want.Width, want.Height = 120, 40
 
@@ -135,4 +146,15 @@ func play(state State, events []Event) (State, []Effect) {
 		all = append(all, slicesWithout[Later](slicesWithout[Tick](effects))...)
 	}
 	return state, all
+}
+
+// There is nothing to type in the query pane before a connection is chosen.
+func TestStartsInTheSidebar(t *testing.T) {
+	state, effects := play(New(local), []Event{Resized{Width: 100, Height: 30}})
+	if state.Focus != Sidebar || KeyContext(state) != keymap.List || !slices.ContainsFunc(effects, func(e Effect) bool { _, ok := e.(StartEditor); return ok }) {
+		t.Errorf("focus %s, %v", state.Focus, effects)
+	}
+	if state, _ = play(state, keys("ctrl+w p")); state.Focus != Query {
+		t.Errorf("ctrl+w p goes to %s", state.Focus)
+	}
 }

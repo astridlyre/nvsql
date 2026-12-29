@@ -18,7 +18,7 @@ var (
 
 // inSidebar has three connections, with the sidebar focused.
 func inSidebar(events ...Event) State {
-	state, _ := play(New(work, staging, local), append(keys("ctrl+w h"), events...))
+	state, _ := play(atQuery(work, staging, local), append(keys("ctrl+w h"), events...))
 	return state
 }
 
@@ -36,7 +36,7 @@ func TestSelecting(t *testing.T) {
 		}
 	}
 	for typed := range tests {
-		if state, effects := play(New(), keys("ctrl+w h "+typed+" enter")); state.Selected.Profile != 0 || effects != nil {
+		if state, effects := play(atQuery(), keys("ctrl+w h "+typed+" enter")); state.Selected.Profile != 0 || effects != nil {
 			t.Errorf("%q in an empty list: selected %d, effects %#v", typed, state.Selected.Profile, effects)
 		}
 	}
@@ -44,7 +44,7 @@ func TestSelecting(t *testing.T) {
 
 // Half pages depend on the height of the pane.
 func TestSelectingPages(t *testing.T) {
-	many := New(make([]config.Profile, 100)...)
+	many := atQuery(make([]config.Profile, 100)...)
 	state, _ := play(many, append([]Event{Resized{Width: 80, Height: 24}}, keys("ctrl+w h ctrl+d")...))
 	if state.Selected.Profile != 11 { // half of 22 rows
 		t.Errorf("selected %d, want 11", state.Selected.Profile)

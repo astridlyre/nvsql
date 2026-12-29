@@ -203,7 +203,7 @@ func TestSchemaProblemsAreShown(t *testing.T) {
 // every line hangs under one a level up.
 func TestTreeHoldsTogether(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 2))
-	pool := []string{"j", "j", "j", "k", "l", "l", "h", "enter", "G", "g g", "ctrl+d", "ctrl+u", "i", "s", "esc", "ctrl+w j", "ctrl+w h"}
+	pool := []string{"j", "j", "j", "k", "l", "l", "h", "enter", "G", "g g", "ctrl+d", "ctrl+u", "i", "s", "esc", "ctrl+w j", "ctrl+w h", "/", "/ c", "/ e enter", "n", "N", "enter", "backspace"}
 	for range 300 {
 		state := browsing()
 		var typed []string

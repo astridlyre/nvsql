@@ -26,10 +26,11 @@ type Record struct {
 
 // RecordLine is a line of one value.
 type RecordLine struct {
-	Column int
-	First  bool // of the value
-	More   bool // not from the value: there is more of it than we show
-	Text   string
+	Column  int
+	First   bool // of the value
+	Wrapped bool // it goes on from the line before
+	More    bool // not from the value: there is more of it than we show
+	Text    string
 }
 
 const (
@@ -132,8 +133,10 @@ func recordLines(run Run, width int) []RecordLine {
 			text = ""
 		}
 		room -= len(text)
-		for i, line := range grid.Lines(strings.TrimSuffix(text, "\n"), width) {
-			lines = append(lines, RecordLine{Column: column, First: i == 0, Text: line})
+		for i, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+			for j, piece := range grid.Lines(line, width) {
+				lines = append(lines, RecordLine{Column: column, First: i+j == 0, Wrapped: j > 0, Text: piece})
+			}
 		}
 		if cut {
 			lines = append(lines, RecordLine{Column: column, More: true, Text: moreOfIt})

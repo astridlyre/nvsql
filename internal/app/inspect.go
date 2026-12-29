@@ -83,7 +83,7 @@ func expectsDefinition(state State, id int) bool {
 	at := state.Selected
 	at.Column = ""
 	return state.Asked.ID == id && !state.Asked.Answered && state.Asked.Aspect == Definition && state.Asked.Node == at &&
-		state.Focus == Sidebar && !state.Keys && state.Editor.Status == EditorRunning
+		state.Focus == Sidebar && !state.Keys && !state.Search.Open && state.Editor.Status == EditorRunning
 }
 
 func answered(state State, id int) State {

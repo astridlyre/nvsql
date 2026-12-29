@@ -15,9 +15,9 @@
   j/k            down, up    h/l  other rows         g enter  run and explain
   g g            first
   G              last        While a query runs      Definition
-  ctrl+d/ctrl+u  half page   ctrl+c  cancel          q  close
-
-                             Connections
+  /              search      ctrl+c  cancel          q  close
+  n/N            matches
+  ctrl+d/ctrl+u  half page   Connections
                              enter   connect
                              ctrl+c  stop
                              ctrl+l  refresh names

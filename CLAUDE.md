@@ -135,6 +135,12 @@ Create a package only when a test needs it.
 - `internal/clipboard` has the table of programs, such as `wl-copy`. Without one, for example over SSH, the terminal is asked (OSC 52). It never answers, so the message must not claim success.
 - Never log what is copied. Copies run one after the other, so that the last one wins.
 
+### Search
+- `app.Search` is the prompt and the last pattern, one for all panes. Each pane says what there is to search as `places`; the rest is the same everywhere.
+- The selection moves while the user types, always from where the search began (`Origin`), and `esc` restores that, also what the search opened in the tree.
+- In the sidebar it finds names in closed groups, but no columns of closed tables. In the results it looks at whole values, up to `longestValue`.
+- `Marked` says what to mark with `theme.Search`. Any key but `n` and `N` takes the marks away.
+
 ### Whole rows
 - `app.Record` shows one row on as many lines as it takes. It is a view, not a copy: its row and column are those of `Shown(state)`, so everything that acts on a value works there too, and `esc` leads back to that value. It is known by the ID of its result; when that goes, it closes.
 - It is the table turned on its side, and so are the keys: `j` and `k` go through the values, `h` and `l` through the rows.

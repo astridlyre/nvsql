@@ -50,6 +50,7 @@ type State struct {
 	Run      Run
 	Detail   Detail
 	Record   Record // of either
+	Search   Search
 	Asked    Question
 	Notice   string // shown until the next key press
 
@@ -90,5 +91,5 @@ type Size struct{ Width, Height int }
 
 // New returns the state the app starts in.
 func New(profiles ...config.Profile) State {
-	return State{Focus: Query, ResultsHidden: true, Profiles: profiles}
+	return State{Focus: Sidebar, Previous: Query, ResultsHidden: true, Profiles: profiles}
 }

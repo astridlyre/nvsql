@@ -57,7 +57,7 @@ func TestExplaining(t *testing.T) {
 		{name: "nothing there", events: []Event{QueryRequested{Text: "\n\nselect 1", For: ToExplain}}, wantNotice: "No statement here to explain"},
 		{name: "a statement without a plan", events: []Event{QueryRequested{Text: "show tables", For: ToExplain}}, wantNotice: "SHOW has no plan"},
 		{name: "a database without plans", start: silent, events: waiting, wantNotice: "can't explain"},
-		{name: "not connected", start: New(local), events: waiting, wantNotice: "Not connected"},
+		{name: "not connected", start: atQuery(local), events: waiting, wantNotice: "Not connected"},
 
 		{name: "the answer", events: then(Explained{ID: 1, Steps: steps}), want: []Effect{plan(1)}, wantStatus: Succeeded},
 		{name: "a mistake", events: then(ExplainFailed{ID: 1, Problem: "no such table"}), want: []Effect{plan(1)}, wantStatus: Failed},

@@ -11,7 +11,7 @@ import (
 // editing is an app on an 80x24 terminal with Neovim running in normal mode.
 func editing(t *testing.T) State {
 	t.Helper()
-	state, effects := play(New(), []Event{Resized{Width: 80, Height: 24}, mode("normal")})
+	state, effects := play(atQuery(), []Event{Resized{Width: 80, Height: 24}, mode("normal")})
 	if len(effects) != 1 {
 		t.Fatalf("effects at the start = %#v, want only StartEditor", effects)
 	}
@@ -97,7 +97,7 @@ func TestEditorSizeFollowsTheLayout(t *testing.T) {
 		events = append(events, Resized{Width: 50, Height: 9}, Resized{Width: 200, Height: 60}, Resized{Width: 200, Height: 60})
 	}
 
-	state := New()
+	state := atQuery()
 	var told Size
 	for _, event := range events {
 		var effects []Effect
@@ -125,7 +125,7 @@ func TestEditorSizeFollowsTheLayout(t *testing.T) {
 
 func TestEditorIsNotStartedWithoutRoom(t *testing.T) {
 	for _, size := range []Resized{{0, 0}, {80, 1}, {2, 24}, {80, 2}} {
-		if state, effects := play(New(), []Event{size}); len(effects) > 0 || state.Editor.Status != EditorIdle {
+		if state, effects := play(atQuery(), []Event{size}); len(effects) > 0 || state.Editor.Status != EditorIdle {
 			t.Errorf("%+v: effects %#v, status %q", size, effects, state.Editor.Status)
 		}
 	}
@@ -133,7 +133,7 @@ func TestEditorIsNotStartedWithoutRoom(t *testing.T) {
 
 // A slow config must not trap the user in the query pane.
 func TestLeavingWhileNeovimStarts(t *testing.T) {
-	state, effects := play(New(), append([]Event{Resized{Width: 80, Height: 24}}, keys("ctrl+w h")...))
+	state, effects := play(atQuery(), append([]Event{Resized{Width: 80, Height: 24}}, keys("ctrl+w h")...))
 	if state.Focus != Sidebar || len(effects) != 1 {
 		t.Errorf("focus %s, effects %#v", state.Focus, effects)
 	}

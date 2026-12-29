@@ -36,6 +36,11 @@ func (l Line) next() int     { _, size := utf8.DecodeRuneInString(l.after()); re
 // wordStart finds where the last part of a path starts.
 func wordStart(path string) int { return strings.LastIndex(strings.TrimSuffix(path, "/"), "/") + 1 }
 
+// eraseWord erases a word and the spaces after it, as Vim does.
+func (l Line) eraseWord() Line {
+	return l.keep(strings.LastIndex(strings.TrimRight(l.before(), " "), " ")+1, l.Cursor)
+}
+
 func (l Line) before() string { return l.Text[:l.Cursor] }
 func (l Line) after() string  { return l.Text[l.Cursor:] }
 

@@ -44,6 +44,8 @@ func statusBar(state app.State) string {
 		left = question(state, left, room)
 	case state.Saving.Open:
 		left, _ = namePrompt(state, room)
+	case state.Search.Open:
+		left, _ = searchPrompt(state, room)
 	case state.Notice != "" && state.PendingKeys == "":
 		left = over(t, theme.Notice, theme.Surface).Render(ansi.Truncate(" "+grid.Clean(state.Notice)+" ", room, "…"))
 	}
@@ -182,11 +184,9 @@ func namePrompt(state app.State, room int) (text string, cursor int) {
 	// What is around the cursor stays in sight, and it has a cell of its own at
 	// the end. Of what comes after it, the file's ending matters most.
 	space := max(room-lipgloss.Width(text)-reserved-1, 0)
-	before, after := grid.Clean(saving.Name.Text[:saving.Name.Cursor]), grid.Clean(saving.Name.Text[saving.Name.Cursor:])
-	before = lastCells(before, space-min(lipgloss.Width(after), space/2))
-	after = ansi.Truncate(after, space+1-lipgloss.Width(before), "")
-	cursor = lipgloss.Width(text + before)
-	text += surface.Render(before + after)
+	name, at := editedLine(saving.Name, space)
+	cursor = lipgloss.Width(text) + at
+	text += surface.Render(name)
 	if news != "" {
 		return text + surface.Render(between+news), cursor
 	}

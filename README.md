@@ -129,7 +129,7 @@ that may change something doesn't reconnect and run in one go either: press
 
 ### Start
 
-Then run `nvsql`, press `ctrl+w h` to go to the connections, and `enter` to
+Then run `nvsql`. It starts at your connections, so press `enter` to
 connect.
 
 ## Keys
@@ -150,6 +150,7 @@ These get you started:
 |                   | `s`                          | show how something was created; `q` closes it        |
 |                   | `ctrl+l`                     | load the names again                                 |
 |                   | `ctrl+c`                     | stop connecting                                      |
+| Sidebar, results  | `/`                          | search; `n` and `N` go to the next and previous match |
 | Results           | `enter`                      | show the whole row; `h` and `l` go to the next ones  |
 |                   | `esc` or `q`                 | go back to the table                                 |
 |                   | `y c`                        | copy the value                                       |

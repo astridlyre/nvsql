@@ -37,10 +37,10 @@ func TestLoaders(t *testing.T) {
 		state, _ := play(browsing(), events)
 		return state
 	}
-	fresh, _ := play(New(local, local), append([]Event{Resized{Width: 100, Height: 30}}, keys("ctrl+w h enter")...))
+	fresh, _ := play(atQuery(local, local), append([]Event{Resized{Width: 100, Height: 30}}, keys("ctrl+w h enter")...))
 	secret := local
 	secret.Password = true
-	asking, _ := play(New(secret), append([]Event{Resized{Width: 100, Height: 30}}, keys("ctrl+w h enter")...))
+	asking, _ := play(atQuery(secret), append([]Event{Resized{Width: 100, Height: 30}}, keys("ctrl+w h enter")...))
 	for _, tt := range []struct {
 		name  string
 		state State

@@ -174,7 +174,7 @@ func TestWholeRowOfAnotherResult(t *testing.T) {
 // column that would be copied.
 func TestWholeRowHoldsTogether(t *testing.T) {
 	random := rand.New(rand.NewPCG(11, 12)) //nolint:gosec // only picks what to do
-	typed := strings.Fields("enter enter enter j j k h l l g G ctrl+d ctrl+u esc ctrl+w o p y c 0 $ down right")
+	typed := strings.Fields("enter enter enter j j k h l l g G ctrl+d ctrl+u esc ctrl+w o p y c 0 $ down right / / n N n x backspace")
 	state := inResults(letters())
 	state.Profiles[0].Syntax = planner().Profiles[0].Syntax
 	opened := 0

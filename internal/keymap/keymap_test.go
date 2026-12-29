@@ -95,7 +95,7 @@ func TestGuideIsComplete(t *testing.T) {
 			t.Errorf("%s has no description", binding.Action)
 		}
 		own := slices.ContainsFunc(binding.In, func(in Context) bool {
-			return !slices.Contains([]Context{Prompt, Stopped, Confirming, Naming, Replacing}, in)
+			return !slices.Contains([]Context{Prompt, Stopped, Confirming, Naming, Replacing, Searching}, in)
 		})
 		last := binding.Keys[0][strings.LastIndex(binding.Keys[0], " ")+1:]
 		listed := strings.Contains(text.String(), last) && strings.Contains(text.String(), " "+binding.Help+"\n")

@@ -44,9 +44,9 @@ func drawResults(state app.State, width, height int) string {
 	case run.Status == app.Failed:
 		return padLines(style(state.Theme, theme.Error), cleanLines(run.Problem), width)
 	case app.InRecord(state):
-		return drawRecord(state.Record, run, tableStyles(state.Theme), width, height, state.Focus == app.Results)
+		return drawRecord(state.Record, run, tableStyles(state.Theme), app.Marked(state, app.Results), width, height, state.Focus == app.Results)
 	case run.Status == app.Succeeded && len(run.Result.Columns) > 0:
-		return drawTable(run, tableStyles(state.Theme), width, height, state.Focus == app.Results)
+		return drawTable(run, tableStyles(state.Theme), app.Marked(state, app.Results), width, height, state.Focus == app.Results)
 	case run.Status == app.Succeeded && run.Result.Affected == db.Unknown:
 		message = "Done"
 	case run.Status == app.Succeeded:
@@ -85,17 +85,18 @@ func padLines(s lipgloss.Style, text string, width int) string {
 // tableLook holds the styles of a table, so that they are made only once.
 type tableLook struct {
 	header, text, null, note, cursor lipgloss.Style
+	hit                              lipgloss.Style // what was searched for
 	row, rowNull                     lipgloss.Style // in the row of the cursor
 }
 
 func tableStyles(t theme.Theme) tableLook {
 	return tableLook{
-		header: style(t, theme.Header), text: lipgloss.NewStyle(), null: style(t, theme.Muted), cursor: style(t, theme.Selection), note: style(t, theme.Notice),
+		header: style(t, theme.Header), text: lipgloss.NewStyle(), null: style(t, theme.Muted), cursor: style(t, theme.Selection), note: style(t, theme.Notice), hit: style(t, theme.Search),
 		row: style(t, theme.Surface), rowNull: over(t, theme.Muted, theme.Surface),
 	}
 }
 
-func drawTable(run app.Run, look tableLook, width, height int, focused bool) string {
+func drawTable(run app.Run, look tableLook, pattern string, width, height int, focused bool) string {
 	last := lastColumn(run, width)
 	header := make([]string, 0, last-run.Left)
 	for i := run.Left; i < last; i++ {
@@ -110,10 +111,10 @@ func drawTable(run app.Run, look tableLook, width, height int, focused bool) str
 		}
 		cells := make([]string, 0, last-run.Left)
 		for x := run.Left; x < last; x++ {
-			value, s := run.Result.Rows[y][x], text
+			value, s, find := run.Result.Rows[y][x], text, pattern
 			switch {
 			case focused && y == run.Row && x == run.Column:
-				s = look.cursor
+				s, find = look.cursor, "" // selected as a whole
 			case value.Kind == db.Null:
 				s = null
 			case run.Result.Columns[x] == run.Notes:
@@ -123,7 +124,7 @@ func drawTable(run app.Run, look tableLook, width, height int, focused bool) str
 			if value.Kind == db.Null && run.HideNull {
 				shown = ""
 			}
-			cells = append(cells, s.Render(cell(shown, run.Widths[x], value.Kind == db.Number)))
+			cells = append(cells, marked(cell(shown, run.Widths[x], value.Kind == db.Number), find, s, look.hit))
 		}
 		lines = append(lines, joinCells(cells, text, width))
 	}

@@ -112,11 +112,16 @@ func firstSet(colors ...screen.Color) (color.Color, bool) {
 // Cursor says where the terminal cursor belongs and how it looks. It returns
 // false when the cursor should be hidden.
 func Cursor(state app.State) (screen.Position, screen.Caret, bool) {
-	if state.Saving.Open {
-		return nameCursor(state)
+	switch {
+	case app.Asking(state):
+		return screen.Position{}, screen.Caret{}, false
+	case state.Saving.Open:
+		return promptCursor(state, namePrompt)
+	case state.Search.Open:
+		return promptCursor(state, searchPrompt)
 	}
 	grid := state.Editor.Screen
-	if state.Focus != app.Query || state.Editor.Status != app.EditorRunning || grid.Busy || state.Keys || app.Asking(state) {
+	if state.Focus != app.Query || state.Editor.Status != app.EditorRunning || grid.Busy || state.Keys {
 		return screen.Position{}, screen.Caret{}, false
 	}
 	for _, region := range app.Layout(state) {
@@ -129,10 +134,10 @@ func Cursor(state app.State) (screen.Position, screen.Caret, bool) {
 	return screen.Position{}, screen.Caret{}, false
 }
 
-// nameCursor is the cursor in the prompt for a file name.
-func nameCursor(state app.State) (screen.Position, screen.Caret, bool) {
+// promptCursor is the cursor in a prompt on the status line.
+func promptCursor(state app.State, prompt func(app.State, int) (string, int)) (screen.Position, screen.Caret, bool) {
 	label, _, room := statusFrame(state)
-	_, cursor := namePrompt(state, room)
+	_, cursor := prompt(state, room)
 	at := screen.Position{X: lipgloss.Width(label) + 2 + cursor, Y: state.Height - app.StatusHeight}
 	return at, screen.Caret{Shape: screen.Vertical}, cursor >= 0 && at.X < state.Width
 }

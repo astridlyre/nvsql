@@ -132,12 +132,17 @@ func isOpen(state State, node Node) bool {
 // Tree returns the lines of the sidebar: the connections and, below the current
 // one, whatever is open of its database.
 func Tree(state State) []TreeRow {
+	return tree(state, func(node Node) bool { return isOpen(state, node) })
+}
+
+// tree is Tree with another idea of what is open.
+func tree(state State, open func(Node) bool) []TreeRow {
 	var rows []TreeRow
 	for i, profile := range state.Profiles {
 		node := Node{Profile: i}
 		rows = append(rows, TreeRow{Node: node, Label: profile.Name})
-		if isBrowsable(state, i) && isOpen(state, node) {
-			rows = append(rows, databaseRows(state, node)...)
+		if isBrowsable(state, i) && open(node) {
+			rows = append(rows, databaseRows(state, node, open)...)
 		}
 	}
 	return rows
@@ -150,13 +155,13 @@ func isBrowsable(state State, profile int) bool {
 
 // databaseRows lists the current namespace right below the connection, and the
 // others in a group of their own.
-func databaseRows(state State, connection Node) []TreeRow {
+func databaseRows(state State, connection Node, open func(Node) bool) []TreeRow {
 	schema := state.Schema
 	var rows []TreeRow
 	if schema.Current != "" {
 		node := connection
 		node.Namespace = schema.Current
-		rows = groupRows(state, node, 1)
+		rows = groupRows(state, node, 1, open)
 	}
 
 	others := otherNamespaces(schema)
@@ -166,15 +171,15 @@ func databaseRows(state State, connection Node) []TreeRow {
 	heading := connection
 	heading.Group = schema.Others
 	rows = append(rows, TreeRow{Node: heading, Depth: 1, Label: schema.Others, Detail: strconv.Itoa(len(others))})
-	if !isOpen(state, heading) {
+	if !open(heading) {
 		return rows
 	}
 	for _, name := range others {
 		node := connection
 		node.Namespace = name
 		rows = append(rows, TreeRow{Node: node, Depth: 2, Label: name})
-		if isOpen(state, node) {
-			rows = append(rows, groupRows(state, node, 3)...)
+		if open(node) {
+			rows = append(rows, groupRows(state, node, 3, open)...)
 		}
 	}
 	return rows
@@ -182,7 +187,7 @@ func databaseRows(state State, connection Node) []TreeRow {
 
 // groupRows lists what a namespace contains. Groups without anything are left
 // out.
-func groupRows(state State, namespace Node, depth int) []TreeRow {
+func groupRows(state State, namespace Node, depth int, open func(Node) bool) []TreeRow {
 	var rows []TreeRow
 	for _, group := range groups {
 		things := contents(state.Schema, namespace.Namespace, group.kind)
@@ -193,20 +198,20 @@ func groupRows(state State, namespace Node, depth int) []TreeRow {
 		node := namespace
 		node.Group = group.title
 		rows = append(rows, TreeRow{Node: node, Depth: depth, Label: group.title, Detail: strconv.Itoa(len(things))})
-		if isOpen(state, node) {
-			rows = append(rows, thingRows(state, node, things, depth+1)...)
+		if open(node) {
+			rows = append(rows, thingRows(node, things, depth+1, open)...)
 		}
 	}
 	return rows
 }
 
-func thingRows(state State, group Node, things []db.Table, depth int) []TreeRow {
+func thingRows(group Node, things []db.Table, depth int, open func(Node) bool) []TreeRow {
 	rows := make([]TreeRow, 0, len(things))
 	for _, thing := range things {
 		node := group
 		node.Name = thing.Name
 		rows = append(rows, TreeRow{Node: node, Depth: depth, Label: thing.Name})
-		if !isOpen(state, node) {
+		if !open(node) {
 			continue
 		}
 		for _, column := range thing.Columns {

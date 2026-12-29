@@ -38,6 +38,9 @@ const (
 	// Replacing is any pane while we ask whether to replace a file. Every key
 	// that isn't bound here means no.
 	Replacing Context = "replacing"
+	// Searching is any pane while we ask what to look for. It takes every key that
+	// types something.
+	Searching Context = "searching"
 	// Query is the query pane while Neovim is ready for commands.
 	Query Context = "query"
 	// Reading is the query pane in a tab that only shows something.
@@ -80,6 +83,11 @@ const (
 	CloseRecord      Action = "close record"
 	NextRow          Action = "next row"
 	PreviousRow      Action = "previous row"
+	OpenSearch       Action = "open search"
+	AcceptSearch     Action = "accept search"
+	CancelSearch     Action = "cancel search"
+	FindNext         Action = "find next"
+	FindPrevious     Action = "find previous"
 	CloseTab         Action = "close tab" // carried out by Neovim
 	Choose           Action = "choose"
 	Submit           Action = "submit"
@@ -238,6 +246,8 @@ var (
 	tree = []Context{Branch, Table, Routine}
 	// nodes is the part of it that opens and closes.
 	nodes = []Context{Branch, Table}
+	// typing are the prompts with a cursor.
+	typing = []Context{Naming, Searching}
 	// moving is where ctrl+w moves between panes.
 	moving = []Context{Grid, Detail, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
 )
@@ -272,14 +282,16 @@ var Default = []Binding{
 	{In: []Context{Naming}, Keys: []string{"enter"}, Action: SaveFile, Help: "export", Hint: true},
 	{In: []Context{Naming}, Keys: []string{"tab"}, Action: CompleteFolder, Help: "folders", Hint: true},
 	{In: []Context{Naming}, Keys: []string{"esc", "ctrl+c"}, Action: CancelSaving, Help: "cancel", Hint: true},
-	{In: []Context{Naming}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
-	{In: []Context{Naming}, Keys: []string{"delete"}, Action: EraseNext, Help: "erase"},
-	{In: []Context{Naming}, Keys: []string{"ctrl+w"}, Action: EraseWord, Help: "erase word"},
-	{In: []Context{Naming}, Keys: []string{"ctrl+u"}, Action: EraseBefore, Help: "erase all"},
-	{In: []Context{Naming}, Keys: []string{"left"}, Action: CursorLeft, Help: "move"},
-	{In: []Context{Naming}, Keys: []string{"right"}, Action: CursorRight, Help: "move"},
-	{In: []Context{Naming}, Keys: []string{"home", "ctrl+b"}, Action: CursorStart, Help: "move"},
-	{In: []Context{Naming}, Keys: []string{"end", "ctrl+e"}, Action: CursorEnd, Help: "move"},
+	{In: []Context{Searching}, Keys: []string{"enter"}, Action: AcceptSearch, Help: "go there", Hint: true},
+	{In: []Context{Searching}, Keys: []string{"esc", "ctrl+c"}, Action: CancelSearch, Help: "cancel", Hint: true},
+	{In: typing, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
+	{In: typing, Keys: []string{"delete"}, Action: EraseNext, Help: "erase"},
+	{In: typing, Keys: []string{"ctrl+w"}, Action: EraseWord, Help: "erase word"},
+	{In: typing, Keys: []string{"ctrl+u"}, Action: EraseBefore, Help: "erase all"},
+	{In: typing, Keys: []string{"left"}, Action: CursorLeft, Help: "move"},
+	{In: typing, Keys: []string{"right"}, Action: CursorRight, Help: "move"},
+	{In: typing, Keys: []string{"home", "ctrl+b"}, Action: CursorStart, Help: "move"},
+	{In: typing, Keys: []string{"end", "ctrl+e"}, Action: CursorEnd, Help: "move"},
 	{In: []Context{Replacing}, Keys: []string{"y"}, Action: ReplaceFile, Help: "replace", Hint: true},
 	{In: []Context{Replacing}, Keys: []string{"n", "esc", "ctrl+c"}, Action: KeepFile, Help: "another name", Hint: true},
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart", Hint: true},
@@ -303,6 +315,9 @@ var Default = []Binding{
 	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
 	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},
 	{In: lists, Keys: []string{"G", "end"}, Action: SelectLast, Help: "last"},
+	{In: lists, Keys: []string{"/"}, Action: OpenSearch, Help: "search"},
+	{In: lists, Keys: []string{"n"}, Action: FindNext, Help: "matches"},
+	{In: lists, Keys: []string{"N"}, Action: FindPrevious, Help: "matches"},
 	{In: lists, Keys: []string{"ctrl+d"}, Action: SelectPageDown, Help: "half page"},
 	{In: lists, Keys: []string{"ctrl+u"}, Action: SelectPageUp, Help: "half page"},
 

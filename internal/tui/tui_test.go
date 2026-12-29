@@ -105,6 +105,8 @@ func openNeovim(t *testing.T) *terminal {
 	t.Helper()
 	term := open(t, app.New(), Config{Editor: neovim})
 	term.waitFor("[No Name]")
+	term.typeKeys(ctrlW + "l")
+	term.waitFor("enter run")
 	return term
 }
 
@@ -257,6 +259,7 @@ func TestSplitsComeBeforePanes(t *testing.T) {
 func TestWithoutNeovim(t *testing.T) {
 	term := open(t, app.New(), Config{Editor: []string{"no-such-editor"}})
 	term.waitFor("no-such-editor")
+	term.typeKeys(ctrlW + "l")
 	term.waitFor("enter restart")
 	term.typeKeys(ctrlQ)
 	term.waitForExit()
@@ -270,6 +273,8 @@ func TestThemeEverywhere(t *testing.T) {
 		theme.Line: {Foreground: color(0x112233)}, theme.Error: {Foreground: color(0x445566)},
 	}}
 	term := open(t, state, Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')")})
+	term.waitFor("enter connect")
+	term.typeKeys(ctrlW + "l")
 	term.waitFor("enter run")
 	term.typeKeys(":nonsense\r")
 	term.waitFor("E492")
@@ -319,6 +324,8 @@ func TestAllKeys(t *testing.T) {
 // With the palette, Neovim must use the terminal's palette like the panes do.
 func TestPaletteColoursByDefault(t *testing.T) {
 	term := open(t, app.New(), Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')")})
+	term.waitFor("enter connect")
+	term.typeKeys(ctrlW + "l")
 	term.waitFor("enter run")
 	term.typeKeys(":nonsense\r")
 	term.waitFor("E492")

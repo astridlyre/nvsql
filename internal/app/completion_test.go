@@ -42,11 +42,11 @@ func TestSchemaIsLoaded(t *testing.T) {
 	}
 
 	// As soon as there is a connection.
-	opening, _ := play(New(local), keys("ctrl+w h enter"))
+	opening, _ := play(atQuery(local), keys("ctrl+w h enter"))
 	if _, effects := play(opening, []Event{ConnectionOpened{ID: 1}}); !reflect.DeepEqual(effects, []Effect{load}) {
 		t.Errorf("on connecting: %#v", effects)
 	}
-	if _, effects := play(New(local), keys("ctrl+w h ctrl+l")); effects != nil {
+	if _, effects := play(atQuery(local), keys("ctrl+w h ctrl+l")); effects != nil {
 		t.Errorf("without a connection: %#v", effects)
 	}
 }
@@ -75,7 +75,7 @@ func TestCompletion(t *testing.T) {
 		t.Errorf("effects = %#v", effects)
 	}
 	// Neovim waits for an answer, so there always is one.
-	_, effects = play(New(config.Profile{Name: "x"}), []Event{ask})
+	_, effects = play(atQuery(config.Profile{Name: "x"}), []Event{ask})
 	if len(effects) != 1 || effects[0].(OfferCompletions).ID != 7 {
 		t.Errorf("not connected: %#v", effects)
 	}
@@ -90,7 +90,7 @@ func TestDescriptions(t *testing.T) {
 		state State
 		want  string
 	}{
-		"connected": {with, "users · table · 0 columns"}, "dropped": {dropped, "users · table · 0 columns"}, "no connection": {New(local), ""},
+		"connected": {with, "users · table · 0 columns"}, "dropped": {dropped, "users · table · 0 columns"}, "no connection": {atQuery(local), ""},
 	} {
 		if _, effects := Update(tt.state, ask); !reflect.DeepEqual(effects, []Effect{OfferDescription{ID: 7, Text: tt.want}}) {
 			t.Errorf("%s: %#v", name, effects)

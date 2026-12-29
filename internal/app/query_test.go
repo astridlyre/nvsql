@@ -15,7 +15,7 @@ import (
 // connected is ready to run queries: connection 1 is open, and Neovim, in
 // normal mode, has the focus.
 func connected() State {
-	state, _ := play(New(local, config.Profile{Name: "a/b", Adapter: "file"}), []Event{
+	state, _ := play(atQuery(local, config.Profile{Name: "a/b", Adapter: "file"}), []Event{
 		Resized{Width: 100, Height: 30}, EditorRedrew{Changes: []screen.Change{screen.ChangeMode{Name: "normal"}}}})
 	state, _ = play(state, append(keys("ctrl+w h enter"), ConnectionOpened{ID: 1}))
 	state, _ = play(state, keys("ctrl+w l"))
@@ -53,7 +53,7 @@ func TestRunning(t *testing.T) {
 			want: []Effect{RunQuery{ID: 1, Connection: 1, Statement: "a; b;", Limit: queryLimit}}, wantStatus: Running},
 		{name: "nothing there", events: []Event{QueryRequested{Text: "\n\nselect 1", For: ToRun}}, wantNotice: "No statement"},
 		{name: "blank selection", events: []Event{QueryRequested{Text: " \n", Selected: true, For: ToRun}}, wantNotice: "No statement"},
-		{name: "not connected", start: New(local), events: []Event{request}, wantNotice: "Not connected"},
+		{name: "not connected", start: atQuery(local), events: []Event{request}, wantNotice: "Not connected"},
 		{name: "one at a time", events: []Event{request, request}, want: []Effect{run(1)}, wantStatus: Running, wantNotice: "still running"},
 		{name: "one after another", events: []Event{request, QueryFinished{ID: 1}, request}, want: []Effect{run(1), run(2)}, wantStatus: Running},
 

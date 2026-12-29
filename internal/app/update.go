@@ -37,6 +37,9 @@ const openCommandLine = `<C-\><C-n>:`
 // passed by value, so the caller's copy never changes.
 func Update(state State, event Event) (State, []Effect) {
 	state, effects := handle(state, event)
+	if state.Search.Open && state.Focus != state.Search.Pane {
+		state.Search.Open = false // it has nothing to move any more
+	}
 	state, sizing := fitEditor(state)
 	_, ticked := event.(Ticked)
 	state, ticking := fitWaits(fitSidebar(fitRecord(fitResults(state))), ticked)
@@ -54,6 +57,8 @@ func handle(state State, event Event) (State, []Effect) {
 		case state.Keys, Asking(state), state.Saving.Exists:
 		case state.Saving.Open:
 			return typeName(state, event.Text), nil
+		case state.Search.Open:
+			return typeSearch(state, event.Text), nil
 		case editorHasFocus(state):
 			return state, []Effect{PasteText(event)}
 		case KeyContext(state) == keymap.Prompt:
@@ -164,7 +169,7 @@ func editorSize(state State) (Size, bool) {
 
 func pressKey(state State, event KeyPressed) (State, []Effect) {
 	key := event.Key
-	state.Notice = ""
+	state.Notice, state.Search.Lit = "", false
 	if Asking(state) {
 		action := keymap.Resolve(keymap.Default, keymap.Confirming, "", key).Action
 		if action == "" { // when in doubt, no
@@ -174,6 +179,9 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 	}
 	if state.Saving.Open {
 		return pressNaming(state, event)
+	}
+	if state.Search.Open {
+		return pressSearch(state, event)
 	}
 	if state.Keys { // the page covers everything, so the key is only for closing it
 		state.Keys = false
@@ -230,6 +238,8 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Replacing
 	case state.Saving.Open:
 		return keymap.Naming
+	case state.Search.Open:
+		return keymap.Searching
 	case state.Focus == Sidebar && state.Connection.Status == AskingPassword:
 		return keymap.Prompt
 	case state.Focus == Sidebar && state.Selected.Name != "":
@@ -335,6 +345,16 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return inspect(state, Indexes)
 	case keymap.ShowDefinition:
 		return inspect(state, Definition)
+	case keymap.OpenSearch:
+		return openSearch(state), nil
+	case keymap.AcceptSearch:
+		return acceptSearch(state), nil
+	case keymap.CancelSearch:
+		return cancelSearch(state), nil
+	case keymap.FindNext:
+		return searchAgain(state, 1), nil
+	case keymap.FindPrevious:
+		return searchAgain(state, -1), nil
 	case keymap.OpenRecord:
 		return openRecord(state), nil
 	case keymap.CloseRecord:

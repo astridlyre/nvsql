@@ -96,10 +96,11 @@ func drawTreeRow(state app.State, row app.TreeRow, selected bool, width int) str
 	}
 	text = ansi.Truncate(text, width, "…")
 	detail = ansi.Truncate(detail, width-lipgloss.Width(text), "…")
+	name := marked(text, app.Marked(state, app.Sidebar), main, style(state.Theme, theme.Search))
 	if detail == "" {
-		return main.Render(text)
+		return name
 	}
-	return main.Render(text) + muted.Render(detail)
+	return name + muted.Render(detail)
 }
 
 // sidebarNews says more about what is going on.

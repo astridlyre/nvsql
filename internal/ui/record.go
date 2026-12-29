@@ -11,7 +11,7 @@ import (
 )
 
 // drawRecord shows a whole row: names on the left, values on the right.
-func drawRecord(record app.Record, run app.Run, look tableLook, width, height int, focused bool) string {
+func drawRecord(record app.Record, run app.Run, look tableLook, pattern string, width, height int, focused bool) string {
 	var lines []string
 	for y := record.Top; y < min(record.Top+height, len(record.Lines)); y++ {
 		line := record.Lines[y]
@@ -19,12 +19,12 @@ func drawRecord(record app.Record, run app.Run, look tableLook, width, height in
 		if focused && y == record.Line {
 			text, null = look.row, look.rowNull
 		}
-		name, s := "", text
+		name, s, find := "", text, pattern
 		if line.First || y == record.Top { // also if the value began above
 			name = grid.TextUpTo(db.Value{Kind: db.Text, Text: run.Result.Columns[line.Column]}, record.Names)
 			s = look.header
 			if focused && line.Column == run.Column {
-				s = look.cursor
+				s, find = look.cursor, ""
 			}
 		}
 		value := text
@@ -35,7 +35,7 @@ func drawRecord(record app.Record, run app.Run, look tableLook, width, height in
 			value = look.note
 		}
 		room := width - record.Names - grid.Gap - 2*grid.Pad
-		cells := []string{s.Render(cell(name, record.Names, false)), value.Render(cell(line.Text, min(lipgloss.Width(line.Text), room), false))}
+		cells := []string{marked(cell(name, record.Names, false), find, s, look.hit), marked(cell(line.Text, min(lipgloss.Width(line.Text), room), false), pattern, value, look.hit)}
 		lines = append(lines, joinCells(cells, text, width))
 	}
 	return strings.Join(lines, "\n")
