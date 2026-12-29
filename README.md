@@ -34,6 +34,7 @@ PostgreSQL is planned.
 - **Complete names** of tables and columns as you type.
 - **Look around:** tables, views, procedures and events, with their columns,
   indexes and definitions.
+- **Read a whole row**, with long texts in full and JSON laid out.
 - **Copy** a value, or a row as JSON or CSV.
 - **Export** a whole result as JSON or CSV.
 - **Ask first** before a statement that may change something. You can turn that
@@ -149,7 +150,9 @@ These get you started:
 |                   | `s`                          | show how something was created; `q` closes it        |
 |                   | `ctrl+l`                     | load the names again                                 |
 |                   | `ctrl+c`                     | stop connecting                                      |
-| Results           | `y c`                        | copy the value                                       |
+| Results           | `enter`                      | show the whole row; `h` and `l` go to the next ones  |
+|                   | `esc`                        | go back to the table                                 |
+|                   | `y c`                        | copy the value                                       |
 |                   | `y j`                        | copy the row as JSON                                 |
 |                   | `y v`                        | copy the row as CSV; `y V` adds the column names     |
 | | `e j` | export all rows as JSON |

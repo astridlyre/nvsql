@@ -74,6 +74,9 @@ func moveSelection(state State, action keymap.Action) State {
 		}
 		return clamp(selections[action](at, count-1, page), count-1)
 	}
+	if state.Focus == Results && InRecord(state) {
+		return moveInRecord(state, move)
+	}
 	if state.Focus == Results {
 		run := shown(&state) // our own copy
 		run.Row = move(run.Row, len(run.Result.Rows))

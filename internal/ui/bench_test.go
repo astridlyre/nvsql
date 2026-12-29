@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	"flat9.dev/nvsql/internal/app"
@@ -51,6 +52,32 @@ func BenchmarkRenderResults(b *testing.B) {
 	state.Run = app.Run{Status: app.Succeeded, Result: result, Widths: grid.Widths(result), Row: 500, Top: 480}
 
 	for b.Loop() {
+		Render(state)
+	}
+}
+
+// Going from one row with huge values to the next.
+func BenchmarkWholeRow(b *testing.B) {
+	body := `{"text":"` + strings.Repeat("some wörds and more ", 40_000) + `"}`
+	result := db.Result{Columns: []string{"id", "body", "more"}, Rows: [][]db.Value{{number("1"), str(body), str(body)}, {number("2"), str(body), str(body)}}}
+	state := app.State{Width: 200, Height: 60, Focus: app.Results, Zoomed: true}
+	state.Run = app.Run{ID: 1, Status: app.Succeeded, Result: result, Widths: grid.Widths(result)}
+	state = pressed(state, "enter")
+	for b.Loop() {
+		state = pressed(state, "l", "h")
+		Render(state)
+	}
+}
+
+// Moving within one.
+func BenchmarkInsideARow(b *testing.B) {
+	body := strings.Repeat("some words and more ", 40_000)
+	result := db.Result{Columns: []string{"body"}, Rows: [][]db.Value{{str(body)}}}
+	state := app.State{Width: 200, Height: 60, Focus: app.Results, Zoomed: true}
+	state.Run = app.Run{ID: 1, Status: app.Succeeded, Result: result, Widths: grid.Widths(result)}
+	state = pressed(state, "enter")
+	for b.Loop() {
+		state = pressed(state, "j")
 		Render(state)
 	}
 }

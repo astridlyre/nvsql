@@ -49,6 +49,7 @@ type State struct {
 	QueryDir string // where each connection's queries are kept
 	Run      Run
 	Detail   Detail
+	Record   Record // of either
 	Asked    Question
 	Notice   string // shown until the next key press
 

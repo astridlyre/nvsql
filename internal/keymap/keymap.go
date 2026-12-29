@@ -24,6 +24,8 @@ const (
 	Table Context = "table"
 	// Routine is the sidebar, at a procedure or an event: code without columns.
 	Routine Context = "routine"
+	// Record is the same pane while it shows one whole row.
+	Record Context = "record"
 	// Prompt is a pane that asks for text. Like Neovim's command line, it
 	// takes every key that types something.
 	Prompt Context = "prompt"
@@ -74,6 +76,10 @@ const (
 	ShowIndexes      Action = "show indexes"
 	ShowDefinition   Action = "show definition"
 	CloseDetail      Action = "close detail"
+	OpenRecord       Action = "open record"
+	CloseRecord      Action = "close record"
+	NextRow          Action = "next row"
+	PreviousRow      Action = "previous row"
 	CloseTab         Action = "close tab" // carried out by Neovim
 	Choose           Action = "choose"
 	Submit           Action = "submit"
@@ -180,6 +186,7 @@ var sections = []struct {
 	{"Outside the query", []Context{Grid, Waiting, List}},
 	{"Lists and results", []Context{Grid, List}},
 	{"Results", []Context{Grid}},
+	{"Whole row", []Context{Record}},
 	{"While a query runs", []Context{Waiting}},
 	{"Connections", []Context{List}},
 	{"Tables", []Context{Table}},
@@ -220,17 +227,19 @@ func entries(groups []group, separator string) []Entry {
 
 var (
 	// panels are the panes outside the editor.
-	panels = []Context{Grid, Detail, Waiting, List, Branch, Table, Routine}
+	panels = []Context{Grid, Detail, Record, Waiting, List, Branch, Table, Routine}
 	// lists are the panes with something to move through.
-	lists = []Context{List, Branch, Table, Routine, Grid, Detail}
+	lists = []Context{List, Branch, Table, Routine, Grid, Detail, Record}
 	// tables are the panes with columns.
 	tables = []Context{Grid, Detail}
+	// rows are the panes with rows of a table.
+	rows = []Context{Grid, Detail, Record}
 	// tree is the sidebar, below a connection.
 	tree = []Context{Branch, Table, Routine}
 	// nodes is the part of it that opens and closes.
 	nodes = []Context{Branch, Table}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Detail, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
+	moving = []Context{Grid, Detail, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
@@ -253,7 +262,7 @@ var Default = []Binding{
 	{In: []Context{Query}, Keys: []string{"g enter"}, Action: MeasureStatement, Help: "run and explain", Inside: true},
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: true},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
-	{In: []Context{Query, Reading, Grid, Detail}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query, Reading, Grid, Detail, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
@@ -276,16 +285,20 @@ var Default = []Binding{
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart", Hint: true},
 	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
 
+	{In: tables, Keys: []string{"enter"}, Action: OpenRecord, Help: "whole row", Hint: true},
+	{In: []Context{Record}, Keys: []string{"esc"}, Action: CloseRecord, Help: "back", Hint: true},
+	{In: []Context{Record}, Keys: []string{"h", "left"}, Action: PreviousRow, Help: "other rows", Hint: true},
+	{In: []Context{Record}, Keys: []string{"l", "right"}, Action: NextRow, Help: "other rows", Hint: true},
 	{In: tables, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},
 	{In: tables, Keys: []string{"l", "right"}, Action: NextColumn, Help: "left, right"},
 	{In: tables, Keys: []string{"0", "^"}, Action: FirstColumn, Help: "first, last"},
 	{In: tables, Keys: []string{"$"}, Action: LastColumn, Help: "first, last"},
-	{In: tables, Keys: []string{"y c"}, Action: CopyValue, Help: "copy value", Hint: true},
-	{In: tables, Keys: []string{"y j"}, Action: CopyJSON, Help: "copy row as JSON"},
-	{In: tables, Keys: []string{"y v"}, Action: CopyCSV, Help: "copy row as CSV"},
-	{In: tables, Keys: []string{"y V"}, Action: CopyNamedCSV, Help: "copy CSV + names"},
-	{In: tables, Keys: []string{"e j"}, Action: ExportJSON, Help: "export JSON", Hint: true},
-	{In: tables, Keys: []string{"e v"}, Action: ExportCSV, Help: "export CSV"},
+	{In: rows, Keys: []string{"y c"}, Action: CopyValue, Help: "copy value", Hint: true},
+	{In: rows, Keys: []string{"y j"}, Action: CopyJSON, Help: "copy as JSON"},
+	{In: rows, Keys: []string{"y v"}, Action: CopyCSV, Help: "copy as CSV"},
+	{In: rows, Keys: []string{"y V"}, Action: CopyNamedCSV, Help: "CSV with names"},
+	{In: rows, Keys: []string{"e j"}, Action: ExportJSON, Help: "export JSON", Hint: true},
+	{In: rows, Keys: []string{"e v"}, Action: ExportCSV, Help: "export CSV"},
 	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext, Help: "down, up"},
 	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
 	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},

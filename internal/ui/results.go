@@ -43,6 +43,8 @@ func drawResults(state app.State, width, height int) string {
 		message = "None"
 	case run.Status == app.Failed:
 		return padLines(style(state.Theme, theme.Error), cleanLines(run.Problem), width)
+	case app.InRecord(state):
+		return drawRecord(state.Record, run, tableStyles(state.Theme), width, height, state.Focus == app.Results)
 	case run.Status == app.Succeeded && len(run.Result.Columns) > 0:
 		return drawTable(run, tableStyles(state.Theme), width, height, state.Focus == app.Results)
 	case run.Status == app.Succeeded && run.Result.Affected == db.Unknown:

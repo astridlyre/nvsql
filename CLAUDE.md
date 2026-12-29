@@ -135,6 +135,11 @@ Create a package only when a test needs it.
 - `internal/clipboard` has the table of programs, such as `wl-copy`. Without one, for example over SSH, the terminal is asked (OSC 52). It never answers, so the message must not claim success.
 - Never log what is copied. Copies run one after the other, so that the last one wins.
 
+### Whole rows
+- `app.Record` shows one row on as many lines as it takes. It is a view, not a copy: its row and column are those of `Shown(state)`, so everything that acts on a value works there too, and `esc` leads back to that value. It is known by the ID of its result; when that goes, it closes.
+- It is the table turned on its side, and so are the keys: `j` and `k` go through the values, `h` and `l` through the rows.
+- `grid.Lines` leaves nothing out, not even a space. `grid.Laid` changes only the blanks in JSON. `longestRow` keeps it fast; `y c` still copies everything.
+
 ### Exporting
 - `e` in the results starts an export. A format is a binding, a row in `exports` in `app/export.go` and one in `export.Layouts`, which writes a file row by row. Never hold all rows of a big result in memory.
 - A result that was cut off runs again to get all its rows, but only on the same connection and only if `sqltext.Repeatable` says so. Otherwise the rows we have are written, and the prompt says that these are only the first.

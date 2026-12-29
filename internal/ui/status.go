@@ -81,7 +81,7 @@ func statusItems(state app.State) []keymap.Entry {
 	}
 	run := app.Shown(state)
 	rows := len(run.Result.Rows)
-	if context != keymap.Grid && context != keymap.Detail {
+	if !slices.Contains([]keymap.Context{keymap.Grid, keymap.Detail, keymap.Record}, context) {
 		return keymap.Hints(keymap.Default, context)
 	}
 	if rows == 0 {

@@ -39,7 +39,7 @@ func Update(state State, event Event) (State, []Effect) {
 	state, effects := handle(state, event)
 	state, sizing := fitEditor(state)
 	_, ticked := event.(Ticked)
-	state, ticking := fitWaits(fitSidebar(fitResults(state)), ticked)
+	state, ticking := fitWaits(fitSidebar(fitRecord(fitResults(state))), ticked)
 	return state, slices.Concat(effects, sizing, ticking)
 }
 
@@ -238,6 +238,8 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Branch
 	case state.Focus == Sidebar:
 		return keymap.List
+	case state.Focus == Results && InRecord(state):
+		return keymap.Record
 	case state.Focus == Results && state.Detail.Open:
 		return keymap.Detail
 	case state.Focus == Results:
@@ -333,6 +335,12 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return inspect(state, Indexes)
 	case keymap.ShowDefinition:
 		return inspect(state, Definition)
+	case keymap.OpenRecord:
+		return openRecord(state), nil
+	case keymap.CloseRecord:
+		state.Record = Record{}
+	case keymap.NextRow, keymap.PreviousRow:
+		return moveRow(state, action), nil
 	case keymap.CloseDetail:
 		return closeDetail(state)
 	case keymap.Submit:

@@ -37,6 +37,7 @@ func TestRenderGolden(t *testing.T) {
 		{golden: "results", state: app.State{Width: 80, Height: 20, Focus: app.Results,
 			Profiles: []config.Profile{{Name: "work"}}, Connection: app.Connection{Status: app.Connected},
 			Run: app.Run{Status: app.Succeeded, Profile: "work", Took: 1234567890, Result: people, Widths: []int{2, 4, 4}, Row: 1}}},
+		{golden: "record", state: wholeRow(80, 16)},
 		{golden: "working", state: working(app.Results)},
 		{golden: "tree", state: treeState()},
 		{golden: "keys", state: app.State{Width: 80, Height: 24, Focus: app.Query, Keys: true}},
@@ -195,9 +196,9 @@ func TestStatusLine(t *testing.T) {
 		state       app.State
 		left, right string
 	}{
-		{"results", working(app.Results), " work   row 2 of 3   y copy   e export", "ctrl+w ? keys"},
+		{"results", working(app.Results), " work   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
 		{"no rows", base(func(s *app.State) { s.Run = app.Run{} }), " work", "ctrl+w ? keys"},
-		{"after y", base(func(s *app.State) { s.PendingKeys = "y" }), " work   c value   j row as JSON   v row as CSV   V CSV + names", "y"},
+		{"after y", base(func(s *app.State) { s.PendingKeys = "y" }), " work   c value   j as JSON   v as CSV   V CSV with names", "y"},
 		{"after e", base(func(s *app.State) { s.PendingKeys = "e" }), " work   j JSON   v CSV", "e"},
 		{"evil notice", base(func(s *app.State) { s.Notice = "a\x1b[2J" }), " work    a␛[2J", "ctrl+w ? keys"},
 		{"query", working(app.Query), " work   enter run", "ctrl+w ? keys"},
@@ -207,13 +208,13 @@ func TestStatusLine(t *testing.T) {
 		{"reading", base(func(s *app.State) { s.Focus, s.Editor.Reading = app.Query, true }), " work   q close", "ctrl+w ? keys"},
 		{"typing", base(func(s *app.State) { s.Focus, s.Editor.Screen.Mode = app.Query, "insert" }), " work", ""},
 		{"after ctrl+w", base(func(s *app.State) { s.PendingKeys = "ctrl+w" }), " work   h j k l move   p back   o zoom   q hide   ? all keys", "ctrl+w"},
-		{"zoomed", base(func(s *app.State) { s.Zoomed = true }), " work   row 2 of 3   y copy   e export", "zoomed   ctrl+w ? keys"},
+		{"zoomed", base(func(s *app.State) { s.Zoomed = true }), " work   row 2 of 3   enter whole row   y copy   e export", "zoomed   ctrl+w ? keys"},
 		{"notice", base(func(s *app.State) { s.Notice = "Nothing to run" }), " work    Nothing to run", "ctrl+w ? keys"},
 		{"cancelling", base(func(s *app.State) { s.Run.Status = app.Running }), " work   ctrl+c cancel", "ctrl+w ? keys"},
-		{"not connected", base(func(s *app.State) { s.Connection = app.Connection{} }), " no connection   row 2 of 3   y copy   e export", "ctrl+w ? keys"},
-		{"connecting", base(func(s *app.State) { s.Connection.Status = app.Connecting }), " work …   row 2 of 3   y copy   e export", "ctrl+w ? keys"},
-		{"failed", base(func(s *app.State) { s.Connection.Status = app.ConnectionFailed }), " ✗ work   row 2 of 3   y copy   e export", "ctrl+w ? keys"},
-		{"dropped", base(func(s *app.State) { s.Connection.Status = app.Dropped }), " ✗ work   row 2 of 3   y copy   e export", "ctrl+w ? keys"},
+		{"not connected", base(func(s *app.State) { s.Connection = app.Connection{} }), " no connection   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
+		{"connecting", base(func(s *app.State) { s.Connection.Status = app.Connecting }), " work …   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
+		{"failed", base(func(s *app.State) { s.Connection.Status = app.ConnectionFailed }), " ✗ work   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
+		{"dropped", base(func(s *app.State) { s.Connection.Status = app.Dropped }), " ✗ work   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
 		{"a question", base(func(s *app.State) {
 			s.Confirmation = app.Confirmation{Statement: "x", Summary: "delete from users where name = 'a\x1b[2J' and " + strings.Repeat("x", 200)}
 		}), " work    Run delete from users where name = 'a␛[2J' and xxxxxxxxxxxxxxxxxxxx…?    y run   n cancel", ""},

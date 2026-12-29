@@ -1,0 +1,16 @@
+─ 2 rows  1.2 ms ───────────────────────────────────────────────────────────────
+  id                           20
+  a_rather_long_name_for_a_…   日本
+  body                         {
+                                 "a": [
+                                   1,
+                                   2
+                                 ],
+                                 "b": "some longer text that goes on"
+                               }
+  gone                         NULL 
+
+
+
+
+ no connection   row 2 of 2   esc back   h/l other rows  zoomed   ctrl+w ? keys

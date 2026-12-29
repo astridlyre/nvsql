@@ -1,24 +1,24 @@
 
   Everywhere                 Results                 Tables
-  ctrl+c          cancel     h/l  left, right        enter/l/h  open, close
-  ctrl+w h/j/k/l  move       0/$  first, last        i          indexes
-  ctrl+w p        back       y c  copy value         s          create table
-  ctrl+w ?        all keys   y j  copy row as JSON   esc        back to results
-                             y v  copy row as CSV    ctrl+l     refresh names
-  Outside the query          y V  copy CSV + names
-  ctrl+w o  zoom             e j  export JSON        Procedures, events
-  ctrl+w q  hide             e v  export CSV         s  definition
-  :         command line
-  ctrl+q    quit             While a query runs      Query
-                             ctrl+c  cancel          enter    run
-  Lists and results                                  gK       explain
-  j/k            down, up    Connections             g enter  run and explain
-  g g            first       enter   connect
-  G              last        ctrl+c  stop            Definition
-  ctrl+d/ctrl+u  half page   ctrl+l  refresh names   q  close
+  ctrl+c          cancel     enter  whole row        enter/l/h  open, close
+  ctrl+w h/j/k/l  move       h/l    left, right      i          indexes
+  ctrl+w p        back       0/$    first, last      s          create table
+  ctrl+w ?        all keys   y c    copy value       esc        back to results
+                             y j    copy as JSON     ctrl+l     refresh names
+  Outside the query          y v    copy as CSV
+  ctrl+w o  zoom             y V    CSV with names   Procedures, events
+  ctrl+w q  hide             e j    export JSON      s  definition
+  :         command line     e v    export CSV
+  ctrl+q    quit                                     Query
+                             Whole row               enter    run
+  Lists and results          esc  back               gK       explain
+  j/k            down, up    h/l  other rows         g enter  run and explain
+  g g            first
+  G              last        While a query runs      Definition
+  ctrl+d/ctrl+u  half page   ctrl+c  cancel          q  close
 
-
-
-
-
+                             Connections
+                             enter   connect
+                             ctrl+c  stop
+                             ctrl+l  refresh names
  no connection   any key closes this
