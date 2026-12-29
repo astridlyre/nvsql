@@ -94,6 +94,7 @@ const (
 	Close            Action = "close"
 	ShowRows         Action = "show rows"
 	ShowAbout        Action = "show about"
+	EnterAbout       Action = "enter about"
 	Follow           Action = "follow"
 	ShowDefinition   Action = "show definition"
 	CloseDetail      Action = "close detail"
@@ -295,10 +296,11 @@ var Default = []Binding{
 	{In: tree, Keys: []string{"h", "left"}, Action: Close, Help: "open, close"},
 	{In: []Context{Table}, Keys: []string{"p"}, Action: ShowRows, Help: "first rows", Hint: true},
 	{In: []Context{Table}, Keys: []string{"i"}, Action: ShowAbout, Help: "about", Hint: true},
+	{In: []Context{Table}, Keys: []string{"I"}, Action: EnterAbout, Help: "about"},
 	{In: []Context{Table}, Keys: []string{"s"}, Action: ShowDefinition, Help: "create table", Hint: true},
 	{In: []Context{Routine}, Keys: []string{"s", "enter"}, Action: ShowDefinition, Help: "definition", Hint: true},
-	{In: []Context{Looking, History, Saved, Detail, Linked}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back to results", Hint: true},
-	{In: []Context{List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results"},
+	{In: []Context{Looking, History, Saved, Detail, Linked}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back", Hint: true},
+	{In: []Context{List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back"},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: editor},
@@ -345,7 +347,7 @@ var Default = []Binding{
 	{In: []Context{History, Saved}, Keys: []string{"s"}, Action: SaveEntry, Help: "save as", Hint: true},
 	{In: []Context{Saved}, Keys: []string{"D"}, Action: DeleteQuery, Help: "delete", Hint: true},
 	{In: []Context{Overview}, Keys: []string{"enter"}, Action: OpenStatement, Help: "its result", Hint: true},
-	{In: []Context{Record}, Keys: []string{"esc", "q"}, Action: CloseRecord, Help: "back", Hint: true},
+	{In: []Context{Record}, Keys: []string{"esc", "q"}, Action: CloseRecord, Help: "back to table", Hint: true},
 	{In: []Context{Record}, Keys: []string{"h", "left"}, Action: PreviousRow, Help: "other rows", Hint: true},
 	{In: []Context{Record}, Keys: []string{"l", "right"}, Action: NextRow, Help: "other rows", Hint: true},
 	{In: tables, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},

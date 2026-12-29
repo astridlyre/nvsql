@@ -215,7 +215,7 @@ func TestDetailTakesThePlaceOfTheResult(t *testing.T) {
 	if blue := colored(state, theme.Selection); !slices.Equal(blue, []string{" by_email "}) {
 		t.Errorf("selected: %q", blue)
 	}
-	if bar := ansi.Strip(statusBar(state)); !strings.Contains(bar, "row 1 of 1   esc back to results") {
+	if bar := ansi.Strip(statusBar(state)); !strings.Contains(bar, "row 1 of 1   esc back") {
 		t.Errorf("bar %q", bar)
 	}
 
@@ -278,7 +278,7 @@ func TestNotesStandOut(t *testing.T) {
 func TestLookSaysWhatItIs(t *testing.T) {
 	state := app.State{Width: 100, Height: 20, Focus: app.Results, Run: app.Run{ID: 2, Title: "evil\x1b[2J", Status: app.Succeeded, Result: people, Widths: grid.Widths(people)}}
 	got := plain(Render(state))
-	if !strings.Contains(got, grid.Clean(state.Run.Title)+"  ") || !strings.Contains(got, "esc back to results") || !strings.Contains(got, "y copy") {
+	if !strings.Contains(got, grid.Clean(state.Run.Title)+"  ") || !strings.Contains(got, "esc back") || !strings.Contains(got, "y copy") {
 		t.Errorf("got\n%s", got)
 	}
 	state.Run.Status = app.Running // what is loading?
@@ -307,7 +307,7 @@ func TestOverviewOfStatements(t *testing.T) {
 	state.Batch.At, state.Run = 0, ok // they looked at the first one
 	check("after a look at another", "─ stopped at 2 of 3  3.0 ms ─")
 	state.Batch.Shown = false
-	check("inside", "─ 1 of 3  1.0 ms ─", "esc back to results")
+	check("inside", "─ 1 of 3  1.0 ms ─", "esc back")
 	state.Batch.Runs = []app.Run{ok, ok}
 	state.Batch.Shown = true
 	check("all done", "─ 2 statements  2.0 ms ─")

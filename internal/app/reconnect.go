@@ -16,6 +16,7 @@ type Next struct {
 	Place     Place  // of either
 	Aspect    Aspect // to show of Node
 	Node      Node
+	Enter     bool // and to go to what it shows
 }
 
 // heartbeat is the time between two checks of an idle connection.
@@ -127,7 +128,7 @@ func reopened(state State, next Next) (State, []Effect) {
 	case next.Plan != "":
 		return explain(state, next.Plan, next.Place, next.Measure)
 	case next.Aspect != "" && state.Focus == Sidebar && state.Selected == next.Node:
-		return inspect(state, next.Aspect)
+		return inspect(state, next.Aspect, next.Enter)
 	}
 	return state, nil
 }

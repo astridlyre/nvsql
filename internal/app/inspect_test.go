@@ -81,20 +81,20 @@ func TestDetailKeepsTheResult(t *testing.T) {
 	state, _ := play(browsing(), []Event{request, QueryFinished{ID: 1, Result: table(50, 3)}})
 	state, _ = play(state, keys("ctrl+w l ctrl+w j G l ctrl+w h"))
 	before := state.Run
-	state, _ = play(state, append(keys("j j i"), Inspected{ID: 1, About: indexed(9)}))
-	state, _ = play(state, keys("ctrl+w l ctrl+w j j j l"))
+	state, _ = play(state, append(keys("j j I"), Inspected{ID: 1, About: indexed(9)}))
+	state, _ = play(state, keys("j j l"))
 	if got := Shown(state); got.Row != 2 || got.Column != 2 || len(got.Result.Rows) != 9 {
 		t.Errorf("in the detail: %d, %d of %d", got.Row, got.Column, len(got.Result.Rows))
 	}
 	state, _ = play(state, keys("esc"))
-	if !reflect.DeepEqual(Shown(state), before) || state.Focus != Results || state.ResultsHidden {
+	if !reflect.DeepEqual(Shown(state), before) || state.Focus != Sidebar || state.ResultsHidden {
 		t.Errorf("came back as %+v, focus %s", Shown(state), state.Focus)
 	}
 }
 
 func TestDetailAndQueries(t *testing.T) {
 	// A query that is running goes on, can be cancelled, and shows afterwards.
-	running, _ := play(browsing(), append([]Event{request}, keys("j j i ctrl+w l ctrl+w j")...))
+	running, _ := play(browsing(), append([]Event{request}, keys("j j I")...))
 	if _, effects := play(running, keys("ctrl+c")); !reflect.DeepEqual(effects, []Effect{CancelQuery{ID: 1}}) {
 		t.Errorf("ctrl+c: %#v", effects)
 	}
@@ -113,8 +113,8 @@ func TestDetailAndQueries(t *testing.T) {
 }
 
 func TestClosingTheOnlyThingInTheDrawer(t *testing.T) {
-	state, _ := play(browsing(), append(keys("j j i"), Inspected{ID: 1, About: indexed(1)}))
-	state, _ = play(state, keys("ctrl+w l ctrl+w j esc"))
+	state, _ := play(browsing(), append(keys("j j I"), Inspected{ID: 1, About: indexed(1)}))
+	state, _ = play(state, keys("esc"))
 	if !state.ResultsHidden || state.Focus == Results {
 		t.Errorf("an empty drawer stays: focus %s", state.Focus)
 	}
@@ -180,10 +180,10 @@ func TestLateDefinitionsAreDropped(t *testing.T) {
 			t.Errorf("after %q, a problem nobody asked for: %q", typed, after.Notice)
 		}
 	}
-	// The indexes are another question. Its answer doesn't move the focus.
+	// What there is to know is another question. Its answer doesn't move the focus.
 	state, _ := play(browsing(), keys("j j s i"))
 	if state, _ = play(state, []Event{Inspected{ID: 2, About: indexed(2)}}); len(Shown(state).Result.Rows) != 2 || state.Focus != Sidebar {
-		t.Errorf("indexes: %+v, focus %s", Shown(state), state.Focus)
+		t.Errorf("about: %+v, focus %s", Shown(state), state.Focus)
 	}
 }
 
@@ -252,8 +252,7 @@ func related() db.About {
 
 // inOrders has asked about the orders, and is in the pane with the answer.
 func inOrders() State {
-	state, _ := play(browsing(), append(keys("j j j i"), Inspected{ID: 1, About: related()}))
-	state, _ = play(state, keys("ctrl+w l ctrl+w j"))
+	state, _ := play(browsing(), append(keys("j j j I"), Inspected{ID: 1, About: related()}))
 	return state
 }
 
@@ -346,5 +345,80 @@ func TestFollowingATrigger(t *testing.T) {
 	gone.Detail.Open, gone.ResultsHidden = false, true
 	if back, _ := play(gone, []Event{DefinitionClosed{}}); back.Focus != Sidebar {
 		t.Errorf("without that pane: %s", back.Focus)
+	}
+}
+
+// I goes to its answer, and esc back to the table, whatever was there before.
+func TestAboutTakesTheFocus(t *testing.T) {
+	ran, _ := play(browsing(), []Event{request})
+	ran, _ = play(ran, []Event{QueryFinished{ID: 1, Result: table(3, 1)}})
+	for name, before := range map[string]State{"no result": browsing(), "a result": ran} {
+		before.Focus = Sidebar
+		before, _ = play(before, keys("j j"))
+		asked, _ := play(before, keys("I"))
+		if asked.Focus != Results || asked.Selected != before.Selected {
+			t.Errorf("%s: I leads to %s", name, asked.Focus)
+		}
+		shown, _ := play(asked, []Event{Inspected{ID: 1, About: related()}})
+		for wait, state := range map[string]State{"answered": shown, "waiting": asked} {
+			back, _ := play(state, keys("esc"))
+			if back.Focus != Sidebar || back.Detail.Open || back.Selected != before.Selected || back.ResultsHidden != before.ResultsHidden {
+				t.Errorf("%s, %s: esc leads to %s, hidden %v", name, wait, back.Focus, back.ResultsHidden)
+			}
+		}
+		if other, _ := play(shown, keys("ctrl+w p")); other.Focus != Sidebar {
+			t.Errorf("%s: ctrl+w p leads to %s", name, other.Focus)
+		}
+		// Following a relation is a step within the pane.
+		followed, _ := play(shown, append(keys("g g j j enter"), Inspected{ID: 2, About: related()}))
+		if other, _ := play(followed, keys("ctrl+w p")); followed.Focus != Results || other.Focus != Sidebar {
+			t.Errorf("%s: after following, %s and then %s", name, followed.Focus, other.Focus)
+		}
+	}
+	// An answer must not call back someone who has left.
+	left, _ := play(browsing(), append(keys("j j I ctrl+w k"), Inspected{ID: 1, About: related()}))
+	if left.Focus == Results {
+		t.Error("the answer takes the focus")
+	}
+}
+
+// i stays, so that one table after the other is only j and i.
+func TestSkimmingTables(t *testing.T) {
+	state := browsing()
+	for i, name := range []string{"customers", "orders"} {
+		state, _ = play(state, append(keys([]string{"j j i", "j i"}[i]), Inspected{ID: i + 1, About: related()}))
+		if state.Focus != Sidebar || state.Selected.Name != name || state.Detail.Title != name+"  about" || Shown(state).Status != Succeeded {
+			t.Fatalf("focus %s, selected %+v, shown %s", state.Focus, state.Selected, state.Detail.Title)
+		}
+	}
+	// What is there already needs no second question.
+	inside, effects := play(state, keys("I"))
+	if len(only[Inspect](effects)) > 0 || inside.Focus != Results || !reflect.DeepEqual(inside.Detail, state.Detail) {
+		t.Errorf("I asks %v, focus %s", effects, inside.Focus)
+	}
+	if back, _ := play(inside, keys("esc")); back.Focus != Sidebar || back.Detail.Open {
+		t.Errorf("esc leads to %s", back.Focus)
+	}
+	// That doesn't hold for another table, or after a failure.
+	if _, effects = play(state, keys("k I")); len(only[Inspect](effects)) != 1 {
+		t.Errorf("another table: %v", effects)
+	}
+	// Nor if the last question was how that other table was created.
+	if _, effects = play(state, keys("k s I")); len(only[Inspect](effects)) != 2 {
+		t.Errorf("after s on another table: %v", effects)
+	}
+	failed, _ := play(state, append(keys("i"), InspectionFailed{ID: 3, Problem: "denied"}))
+	if again, effects := play(failed, keys("I")); len(only[Inspect](effects)) != 1 || again.Focus != Results {
+		t.Errorf("after a failure: %v, focus %s", effects, again.Focus)
+	}
+	// A list that has covered it is something else.
+	state.Profiles = slices.Clone(state.Profiles)
+	state.Profiles[0].History, state.HistoryDir = true, "/history"
+	covered, _ := play(state, keys("g l ctrl+w h"))
+	if covered.Detail.List == "" || covered.Focus != Sidebar {
+		t.Fatalf("no list: %+v, focus %s", covered.Detail, covered.Focus)
+	}
+	if again, effects := play(covered, keys("I")); len(only[Inspect](effects)) != 1 || again.Detail.List != "" {
+		t.Errorf("below a list: %v", effects)
 	}
 }

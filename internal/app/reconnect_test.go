@@ -398,6 +398,12 @@ func TestInspectingAfterReconnecting(t *testing.T) {
 	if _, effects := update(asked, ConnectionOpened{ID: 2}); !inspects(effects) {
 		t.Errorf("forgot what it was for: %#v", effects)
 	}
+	for typed, want := range map[string]Pane{"i": Sidebar, "I": Results} {
+		opening, _ := update(dropped, keys(typed)...)
+		if opened, effects := update(opening, ConnectionOpened{ID: 2}); opening.Focus != Sidebar || opened.Focus != want || !inspects(effects) {
+			t.Errorf("%s: focus %s and then %s", typed, opening.Focus, opened.Focus)
+		}
+	}
 	if _, effects := update(asked, append(keys("j"), ConnectionOpened{ID: 2})...); inspects(effects) {
 		t.Errorf("on another line: %#v", effects)
 	}

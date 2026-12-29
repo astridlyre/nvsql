@@ -377,13 +377,15 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.Close:
 		return closeNode(state), nil
 	case keymap.ShowRows:
-		return inspect(state, Rows)
+		return inspect(state, Rows, false)
 	case keymap.ShowAbout:
-		return inspect(state, About)
+		return inspect(state, About, false)
+	case keymap.EnterAbout:
+		return inspect(state, About, true)
 	case keymap.Follow:
 		return follow(state)
 	case keymap.ShowDefinition:
-		return inspect(state, Definition)
+		return inspect(state, Definition, false)
 	case keymap.OpenSearch:
 		return openSearch(state), nil
 	case keymap.AcceptSearch:

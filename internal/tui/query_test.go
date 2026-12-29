@@ -145,9 +145,9 @@ func TestBrowsingTables(t *testing.T) {
 	term.wait("the sidebar again", func(s string) bool { return strings.Contains(s, "wait") && strings.Contains(s, "i about") })
 
 	// From row to row: to a trigger and back, then to another table.
-	term.typeKeys("i")
+	term.typeKeys("I")
 	term.waitFor("keep_log")
-	term.typeKeys(ctrlW + "l" + ctrlW + "jG")
+	term.typeKeys("G")
 	term.waitFor("enter go there")
 	term.typeKeys("\r")
 	term.waitFor("create trigger keep_log")

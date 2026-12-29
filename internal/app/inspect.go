@@ -54,15 +54,31 @@ func shown(state *State) *Run {
 	return &state.Run
 }
 
-// inspect asks about the selected table, procedure and so on.
-func inspect(state State, aspect Aspect) (State, []Effect) {
+// inspect asks about the selected table, procedure and so on. With enter, the
+// focus goes to the pane with the answer.
+func inspect(state State, aspect Aspect, enter bool) (State, []Effect) {
 	node := state.Selected
 	node.Column = ""
 	if node.Name == "" {
 		return state, nil
 	}
 	object := db.Object{Namespace: node.Namespace, Kind: groupOf(node).kind, Name: node.Name}
-	return lookUp(state, Question{Node: node, Object: object, Aspect: aspect, From: Sidebar}, Next{Aspect: aspect, Node: state.Selected})
+	if enter && showsAbout(state, object) {
+		return focus(state, Results), nil
+	}
+	asked := state.Asked.ID
+	state, effects := lookUp(state, Question{Node: node, Object: object, Aspect: aspect, From: Sidebar}, Next{Aspect: aspect, Node: state.Selected, Enter: enter})
+	if enter && state.Asked.ID != asked && state.Focus != Results { // or it has to connect first
+		state = focus(state, Results)
+	}
+	return state, effects
+}
+
+// showsAbout says whether the results pane tells about a table, or is about to.
+func showsAbout(state State, table db.Object) bool {
+	// Whatever else opens there asks something else, or resets the question.
+	return state.Detail.Open && state.Detail.Run.Status != Failed &&
+		state.Asked.Aspect == About && state.Asked.Object == table
 }
 
 // lookUp asks a question, connecting again first if need be. next is what to do
@@ -160,6 +176,9 @@ func closeDetail(state State) (State, []Effect) {
 	state, effects := stopPlanning(state)
 	state.Detail.Open = false
 	if state.Run.Status != NotRun {
+		if state.Focus == Results && state.Detail.From == Sidebar { // it was opened from there
+			state = focus(state, Sidebar)
+		}
 		return state, effects
 	}
 	return hideResults(state, state.Detail.From), effects

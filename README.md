@@ -151,6 +151,7 @@ These get you started:
 | Sidebar           | `enter`                      | connect, or open and close                           |
 |                   | `p`                          | show a table's first rows; `esc` goes back           |
 |                   | `i`                          | show its indexes, relations and triggers; see below  |
+|                   | `I`                          | the same, and go there                               |
 |                   | `s`                          | show how something was created; `q` closes it        |
 |                   | `ctrl+l`                     | load the names again                                 |
 |                   | `ctrl+c`                     | stop connecting                                      |
@@ -216,9 +217,9 @@ refused, and SQLite can't do this.
 ### Relations between tables
 
 `i` on a table in the sidebar shows its indexes, the tables it refers to, those that
-refer to it, and its triggers. The focus stays in the sidebar; go to the list with
-`ctrl+w l` and `ctrl+w j`. There, `enter` on a relation goes on to that table, and on
-a trigger it opens its definition. `esc` leads back.
+refer to it, and its triggers. The focus stays, so `j` and `i` skim one table after the
+other. `I` does the same and takes you to that list, where `enter` on a relation goes on
+to that table, and on a trigger opens its definition. `esc` leads back to the sidebar.
 
 ### In the editor
 
