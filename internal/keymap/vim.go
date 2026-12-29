@@ -14,7 +14,7 @@ var (
 		ctrl+a ctrl+b ctrl+d ctrl+e ctrl+f ctrl+j ctrl+k ctrl+l ctrl+o ctrl+r ctrl+t ctrl+u ctrl+v ctrl+w ctrl+x ctrl+y ctrl+z
 		ctrl+] ctrl+^ ctrl+\`)
 	// afterG are those that follow a g. The others are free.
-	afterG = strings.Fields(`# $ % & ' * + , - 0 8 ; < ? @ D E F H I J M N O P R T U V ] ^ _ ` + "`" + `
+	afterG = strings.Fields(`# $ % & ' * + , - 0 8 ; < ? @ D E F H I J M N O P Q R T U V ] ^ _ ` + "`" + `
 		a c d e f g h i j k m n o p q r t u v w x ~
 		tab home end up down left right ctrl+a ctrl+g ctrl+h ctrl+]`)
 	// leaders begin the keys that people add to Vim themselves.

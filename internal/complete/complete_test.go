@@ -196,9 +196,14 @@ func TestHugeSchemas(t *testing.T) {
 			// Snippets cost more than names.
 			cursor = len(text)
 		}
-		begin := time.Now()
-		got := At(text, cursor, filling, huge)
-		if took := time.Since(begin); took > 50*time.Millisecond {
+		var got Completions
+		took := time.Hour
+		for range 5 { // the best of them, as other programs may interrupt one
+			begin := time.Now()
+			got = At(text, cursor, filling, huge)
+			took = min(took, time.Since(begin))
+		}
+		if took > 50*time.Millisecond {
 			t.Errorf("%q took %v", text, took)
 		}
 		if len(got.Items) == 0 || len(got.Items) > MaxItems {

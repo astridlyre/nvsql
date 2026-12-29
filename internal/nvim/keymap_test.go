@@ -104,6 +104,9 @@ func TestVimsKeysAreRefused(t *testing.T) {
 			continue
 		}
 		fields = slices.DeleteFunc(fields[1:], func(field string) bool { return field == "" })
+		if len(fields) == 0 { // a tag too long for its column, with spaces after it
+			continue
+		}
 		commands = append(commands, strings.TrimSpace(argument.ReplaceAllString(fields[0], "")))
 	}
 	var maps []string

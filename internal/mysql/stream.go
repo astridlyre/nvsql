@@ -16,7 +16,7 @@ var (
 
 // Stream implements db.Streamer.
 func (s *session) Stream(ctx context.Context, statement string, sink db.Sink) error {
-	err := s.stoppable(ctx, func(hard context.Context) error { return s.stream(hard, statement, sink) })
+	err := s.stoppable(ctx, func(hard context.Context) error { return s.stream(hard, ctx, statement, sink) })
 	if err == nil {
 		err = ctx.Err() // some statements end early without an error
 	}

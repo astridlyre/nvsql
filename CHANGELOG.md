@@ -27,6 +27,11 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 - `surface` is a little stronger in the light and the dark theme.
 - `y V` copies all rows, not only the one you are on, with the column names above.
 
+### Fixed
+
+- A cancelled query or export stops at once. It used to go on with the rows that MySQL
+  still sent, for up to several seconds.
+
 ## [0.1.0] - 2026-12-29
 
 The first release. MySQL 8 and later works well, SQLite has the basics.

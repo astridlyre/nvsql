@@ -56,6 +56,9 @@ func (s Subject) streams(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || errors.Is(err, db.ErrSessionLost) || time.Since(begin) > 3*time.Second {
 		t.Errorf("cancelled: %v after %v", err, time.Since(begin))
 	}
+	if rows != 5000 { // the database may take a moment to stop, but nobody wants them
+		t.Errorf("%d rows came after it was cancelled", rows-5000)
+	}
 	session.alive()
 
 	if err := streamer.Stream(timeout(t), "select * from no_such_table", collect(&db.Result{})); err == nil || errors.Is(err, db.ErrSessionLost) {

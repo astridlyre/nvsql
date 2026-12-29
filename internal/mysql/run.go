@@ -44,7 +44,7 @@ func (s *session) run(ctx context.Context, statement string, limit db.Limit) (db
 	var result db.Result
 	err := s.stoppable(ctx, func(hard context.Context) error {
 		var err error
-		result, err = s.read(hard, statement, limit)
+		result, err = s.read(hard, ctx, statement, limit)
 		return err
 	})
 	if err != nil {
@@ -111,20 +111,23 @@ func (s *session) kill() error {
 	return err
 }
 
-func (s *session) read(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
+func (s *session) read(hard, wanted context.Context, statement string, limit db.Limit) (db.Result, error) {
 	if slices.Contains(counted, sqltext.FirstWord(statement, syntax)) {
-		done, err := s.conn.ExecContext(ctx, statement)
+		done, err := s.conn.ExecContext(hard, statement)
 		if err != nil {
 			return db.Result{}, err
 		}
 		affected, err := done.RowsAffected()
 		return db.Result{Affected: affected}, err
 	}
-	return db.Collect(limit, func(sink db.Sink) error { return s.stream(ctx, statement, sink) })
+	return db.Collect(limit, func(sink db.Sink) error { return s.stream(hard, wanted, statement, sink) })
 }
 
-func (s *session) stream(ctx context.Context, statement string, sink db.Sink) error {
-	rows, err := s.conn.QueryContext(ctx, statement)
+// stream gives rows to the sink for as long as wanted lasts. What the server still
+// sends after that is skipped until it has stopped: the sooner it is out of the way,
+// the sooner the session is free.
+func (s *session) stream(hard, wanted context.Context, statement string, sink db.Sink) error {
+	rows, err := s.conn.QueryContext(hard, statement)
 	if err != nil {
 		return err
 	}
@@ -139,6 +142,9 @@ func (s *session) stream(ctx context.Context, statement string, sink db.Sink) er
 	}
 	err = sink.Columns(names)
 	for err == nil && rows.Next() {
+		if wanted.Err() != nil {
+			continue
+		}
 		var row []db.Value
 		if row, err = readRow(rows, types); err == nil {
 			err = sink.Row(row)
