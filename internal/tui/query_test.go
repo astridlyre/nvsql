@@ -145,6 +145,31 @@ func TestBrowsingTables(t *testing.T) {
 	}
 }
 
+// The loader has to move by itself, without a key being pressed.
+func TestTheLoaderMoves(t *testing.T) {
+	term := ready(t, &fakeDB{})
+	term.typeKeys("iwait" + esc + "\r")
+	seen := map[string]bool{}
+	term.wait("a moving loader", func(s string) bool {
+		if before, _, ok := strings.Cut(s, " Running"); ok {
+			seen[before[max(len(before)-3, 0):]] = true
+		}
+		return len(seen) > 3
+	})
+}
+
+// A database that can't list its names still has to answer.
+func TestNothingToList(t *testing.T) {
+	s := &shell{sessions: map[int]db.Session{1: struct{ db.Session }{}}}
+	command := s.loadSchema(app.LoadSchema{Connection: 1})
+	if command == nil {
+		t.Fatal("no answer")
+	}
+	if got, ok := command().(app.SchemaLoaded); !ok || got.Connection != 1 {
+		t.Errorf("answered %#v", got)
+	}
+}
+
 func TestInspectionProblems(t *testing.T) {
 	fake := &fakeDB{}
 	term := ready(t, fake)

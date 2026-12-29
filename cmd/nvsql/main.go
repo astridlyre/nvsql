@@ -95,7 +95,7 @@ func start(w world) error {
 		return err
 	}
 	state := app.New(settings.Profiles...)
-	state.ConfigPath = path
+	state.ConfigPath, state.PromptForMutations = path, settings.PromptForMutations
 	if state.QueryDir, err = config.QueryDir(w.getenv); err != nil {
 		return err
 	}

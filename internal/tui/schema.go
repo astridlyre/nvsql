@@ -16,8 +16,8 @@ const schemaTimeout = 30 * time.Second
 
 func (s *shell) loadSchema(effect app.LoadSchema) tea.Cmd {
 	lister, ok := s.sessions[effect.Connection].(db.Lister)
-	if !ok {
-		return nil
+	if !ok { // there is nothing to list, but someone is waiting
+		return func() tea.Msg { return app.SchemaLoaded{Connection: effect.Connection} }
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), schemaTimeout)
 	s.stopLoading() // a newer answer is on its way

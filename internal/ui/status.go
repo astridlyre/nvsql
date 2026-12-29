@@ -46,6 +46,9 @@ func statusBar(state app.State) string {
 	room = max(room-lipgloss.Width(right)-4, 0) // two spaces before, and one around the right
 
 	left := joinFitting(state, statusItems(state), room)
+	if app.Asking(state) {
+		left = question(state, left, room)
+	}
 	if state.Notice != "" && state.PendingKeys == "" {
 		left = over(t, theme.Notice, theme.Surface).Render(ansi.Truncate(" "+grid.Clean(state.Notice)+" ", room, "…"))
 	}
@@ -53,6 +56,14 @@ func statusBar(state app.State) string {
 	line := label + surface.Render("  ") + left + surface.Render(strings.Repeat(" ", gap+1)) +
 		over(t, theme.Muted, theme.Surface).Render(right) + surface.Render(" ")
 	return fit(line, state.Width)
+}
+
+// question asks whether to run a statement, as much of it as fits before the
+// keys for the answer.
+func question(state app.State, keys string, room int) string {
+	space := room - lipgloss.Width(keys) - len(between+" Run ? ")
+	text := " Run " + ansi.Truncate(grid.Clean(state.Confirmation.Summary), max(space, 0), "…") + "? "
+	return over(state.Theme, theme.Notice, theme.Surface).Render(text) + style(state.Theme, theme.Surface).Render(between) + keys
 }
 
 func connectionLabel(state app.State) string {

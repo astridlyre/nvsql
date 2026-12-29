@@ -65,6 +65,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/db` | pure | What we need from any database; `dbtest` is the contract suite |
 | `internal/sqltext` | pure | Splits SQL into tokens, finds the statement under the cursor |
 | `internal/grid` | pure | Measures, scrolls and cleans tables of values |
+| `internal/export` | pure | Writes rows as JSON and CSV |
 | `internal/theme` | pure | Parses the theme, holds the built-in ones; its table of roles colours the panes and Neovim |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
 | `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
@@ -99,13 +100,18 @@ Create a package only when a test needs it.
 - After changing `config.lua`, copy it to `docs/neovim.md`; a test checks that too.
 
 ### Queries
-- `DELETE` runs without a confirmation, so never run a statement the cursor isn't clearly on. When in doubt, `sqltext.At` returns nothing.
+- Not everyone wants to be asked before a `DELETE`, so never run a statement the cursor isn't clearly on. When in doubt, `sqltext.At` returns nothing.
+- `sqltext.Changes` decides what asks first. An adapter lists what only reads (`Syntax.Reading`); all else asks, also what we never heard of. While the question is there every key is an answer, and only `y` is a yes.
 - One query runs at a time. Cancelling must keep the session, with its transaction and temporary tables; that's why the MySQL adapter sends `KILL QUERY` instead of cancelling the driver's context.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
 - Each connection has a file of queries that saves itself. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
 
+### Loading
+- Whatever makes the user wait gets a row in `loads` in `app/loading.go`; `ui` asks `app.Loader` for the picture. Everything loading needs an answer, or the loader turns forever.
+- It shows after 200 ms, so that quick answers don't flicker. `Tick` runs only while something loads: an idle app draws nothing.
+
 ### Copying
-- `y` in the results starts a copy, and the key after it says of what. Each kind is a binding plus a row in `copies` in `app/copy.go`, which turns a `Run` into text. Copy whole values (`grid.Whole`), never what fits on the screen.
+- `y` in the results starts a copy, and the key after it says of what. Only `y copy` is a hint (`families` in the keymap); the choices show after `y`. Each kind is a binding plus a row in `copies` in `app/copy.go`, which turns a `Run` into text. Copy whole values (`grid.Whole`), never what fits on the screen.
 - `internal/clipboard` has the table of programs, such as `wl-copy`. Without one, for example over SSH, the terminal is asked (OSC 52). It never answers, so the message must not claim success.
 - Never log what is copied. Copies run one after the other, so that the last one wins.
 
@@ -148,7 +154,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - Keys follow Neovim idioms. Don't invent bindings where Vim already has one.
 - Passwords live only in the OS keyring, never in config, logs or error messages. Don't log key presses or SQL text.
 - Never re-run a query automatically after a reconnect; it may have changed data.
-- v1 has no cell editing. `UPDATE` and `DELETE` run without a confirmation.
+- v1 has no cell editing. What may change something asks first, unless `prompt_for_mutations = false`.
 - Neovim runs the built-in `config.lua` unless `editor.config` is set, which replaces it entirely.
 - The theme is light or dark, like the terminal's background; `theme = "terminal"` takes every colour from its palette. Exact colours belong in `light.toml` and `dark.toml`, never in the code.
 

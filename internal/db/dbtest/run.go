@@ -431,3 +431,53 @@ func (s Subject) knowsWhatChangesSchema(t *testing.T) {
 		t.Errorf("saw %d changes and %v at the end", changes, before)
 	}
 }
+
+// knowsWhatChanges checks that the adapter calls no statement harmless that
+// changes the data, and that nobody is bothered about the common ones.
+func (s Subject) knowsWhatChanges(t *testing.T) {
+	session := s.session(t)
+	syntax := s.Adapter.Describe().Syntax
+	name := fmt.Sprintf("changed_%d", time.Now().UnixNano())
+	session.must("create table "+name+" (a int primary key, b int)", plenty)
+	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop table if exists "+name, plenty) })
+	contents := func() string { return fmt.Sprint(session.must("select * from "+name+" order by a", plenty).Rows) }
+
+	changed := 0
+	for _, statement := range []string{
+		"insert into NAME values (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6)",
+		"update NAME set b = 10 where a = 1",
+		"replace into NAME values (2, 20)",
+		"with x as (select 3 as n) update NAME set b = 30 where a in (select n from x)",
+		"with x as (select 4 as n) delete from NAME where a in (select n from x)",
+		"with x as (select 7 as n) insert into NAME select n, n from x",
+		"insert into NAME with x as (select 8 as n) select n, n from x",
+		"explain analyze update NAME set b = 50 where a = 5",
+		"explain analyze delete t from NAME t join (select 5 as n) x on t.a = x.n",
+		"explain delete from NAME", "explain update NAME set b = 0",
+		"delete from NAME where a = 6", "truncate NAME", "delete from NAME",
+	} {
+		statement = strings.ReplaceAll(statement, "NAME", name)
+		before := contents()
+		_, err := session.db.Run(timeout(t), statement, plenty) // not every database knows them all
+		if contents() == before {
+			t.Logf("changed nothing: %s (%v)", statement, err)
+			continue
+		}
+		changed++
+		if !sqltext.Changes(statement, syntax) {
+			t.Errorf("changed the data, but counts as harmless: %s", statement)
+		}
+	}
+	if changed < 6 {
+		t.Errorf("only %d statements changed anything", changed)
+	}
+	for _, statement := range []string{
+		"select * from " + name, "with x as (select 1 as n) select replace(n, '1', '2') from x", "explain select 1",
+		"explain delete from " + name, "begin", "commit",
+	} {
+		session.must(statement, plenty)
+		if sqltext.Changes(statement, syntax) {
+			t.Errorf("asks for no reason: %s", statement)
+		}
+	}
+}

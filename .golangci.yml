@@ -16,6 +16,7 @@ linters:
             - "**/internal/complete/*.go"
             - "**/internal/config/*.go"
             - "**/internal/db/*.go"
+            - "**/internal/export/*.go"
             - "**/internal/grid/*.go"
             - "**/internal/keymap/*.go"
             - "**/internal/screen/*.go"

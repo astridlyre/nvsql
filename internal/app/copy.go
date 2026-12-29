@@ -1,6 +1,7 @@
 package app
 
 import (
+	"flat9.dev/nvsql/internal/export"
 	"flat9.dev/nvsql/internal/grid"
 	"flat9.dev/nvsql/internal/keymap"
 )
@@ -9,6 +10,12 @@ import (
 // else, add a binding and a row.
 var copies = map[keymap.Action]func(Run) Copy{
 	keymap.CopyValue: copyValue,
+	keymap.CopyJSON: func(run Run) Copy {
+		return Copy{What: "the row as JSON", Text: export.JSON(run.Result.Columns, run.Result.Rows[run.Row])}
+	},
+	keymap.CopyCSV: func(run Run) Copy {
+		return Copy{What: "the row as CSV", Text: export.CSV(run.Result.Rows[run.Row])}
+	},
 }
 
 // Copies says whether an action needs a result with rows to copy from.

@@ -29,4 +29,12 @@ var (
 		uuid uuid_to_bin bin_to_uuid md5 sha2 last_insert_id row_count database user version connection_id sleep`)
 
 	reshaping = []string{"create", "alter", "drop", "rename", "use"}
+	writing   = []string{"insert", "update", "delete", "replace", "outfile", "dumpfile"}
+	reading   = map[string][]string{
+		"select": {"outfile", "dumpfile"}, "with": writing, "table": {"outfile", "dumpfile"}, "values": {"outfile", "dumpfile"},
+		"explain": nil, "describe": nil, "desc": nil, "explain analyze": writing, "describe analyze": writing, "desc analyze": writing,
+		"show": nil, "help": nil, "checksum": nil, "use": nil, "do": nil,
+		"set":   {"global", "persist", "persist_only", "password", "default"}, // the others end with the session
+		"begin": nil, "start transaction": nil, "commit": nil, "rollback": nil, "savepoint": nil, "release": nil,
+	}
 )

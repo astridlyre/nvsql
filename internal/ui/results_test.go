@@ -52,7 +52,7 @@ func TestDrawResults(t *testing.T) {
 		{"no rows", run(app.Succeeded, db.Result{Columns: people.Columns}), " id   name   note", "0 rows  12 ms  on work"},
 		{"a change", run(app.Succeeded, db.Result{Affected: 1}), " 1 row affected", "12 ms  on work"},
 		{"unknown effect", run(app.Succeeded, db.Result{Affected: db.Unknown}), " Done", "12 ms  on work"},
-		{"running", run(app.Running, db.Result{}), " Running, ctrl+c cancels", "on work"},
+		{"just started", run(app.Running, db.Result{}), "", "on work"},
 		{"cancelling", run(app.Cancelling, db.Result{}), " Cancelling", "on work"},
 		{"cancelled", run(app.Cancelled, db.Result{}), " Cancelled", "on work"},
 		{"failed", failed, " syntax error near ␛[2J'selec'", "failed  12 ms  on work"},
@@ -66,6 +66,61 @@ func TestDrawResults(t *testing.T) {
 				t.Errorf("summary %q, want %q", got, tt.summary)
 			}
 		})
+	}
+}
+
+// What takes long shows a picture that changes, and says what goes on.
+func TestLoadersAreDrawn(t *testing.T) {
+	waiting := func(load app.Load, ticks int, change func(*app.State)) app.State {
+		state := treeState()
+		state.Waits = map[app.Load]app.Wait{load: {Ticks: ticks}}
+		change(&state)
+		return state
+	}
+	results := func(s app.State) string { return drawResults(s, 40, 5) }
+	sidebar := func(s app.State) string { return drawSidebar(s, 22, 15) }
+	for _, tt := range []struct {
+		name   string
+		load   app.Load
+		change func(*app.State)
+		draw   func(app.State) string
+		after  string // follows the picture
+	}{
+		{"rows", app.LoadingRows, func(s *app.State) { s.Run = app.Run{Status: app.Running} }, results, " Running, ctrl+c cancels"},
+		{"cancelling", app.LoadingRows, func(s *app.State) { s.Run = app.Run{Status: app.Cancelling} }, results, " Cancelling"},
+		{"indexes", app.LoadingIndexes, func(s *app.State) { s.Detail = app.Detail{Open: true, Run: app.Run{Status: app.Running}} }, results, " Loading"},
+		{"connecting", app.LoadingConnection, func(s *app.State) { s.Connection.Status = app.Connecting }, sidebar, " work"},
+		{"names", app.LoadingNames, func(*app.State) {}, sidebar, " work"},
+		{"a definition", app.LoadingDefinition, func(s *app.State) { s.Asked.Node = s.Selected }, sidebar, " customers"},
+	} {
+		seen := map[string]bool{}
+		for ticks := 5; ticks < 15; ticks++ {
+			state := waiting(tt.load, ticks, tt.change)
+			before, _, found := strings.Cut(ansi.Strip(tt.draw(state)), tt.after)
+			picture := []rune(before)
+			if !found || len(picture) == 0 || picture[len(picture)-1] < '⠀' || picture[len(picture)-1] > '⣿' {
+				t.Fatalf("%s:\n%s", tt.name, ansi.Strip(tt.draw(state)))
+			}
+			seen[string(picture[len(picture)-1])] = true
+			if all := ansi.Strip(tt.draw(state)); strings.Count(all, string(picture[len(picture)-1])) != 1 {
+				t.Fatalf("%s: more than one:\n%s", tt.name, all)
+			}
+			for i, line := range strings.Split(ansi.Strip(Render(state)), "\n") {
+				if lipgloss.Width(line) > state.Width {
+					t.Fatalf("%s: line %d is %d wide", tt.name, i, lipgloss.Width(line))
+				}
+			}
+		}
+		if len(seen) < 5 {
+			t.Errorf("%s: hardly moves: %v", tt.name, seen)
+		}
+		if got := ansi.Strip(tt.draw(waiting(tt.load, 0, tt.change))); strings.ContainsAny(got, "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏") {
+			t.Errorf("%s: too early:\n%s", tt.name, got)
+		}
+	}
+	first := waiting(app.LoadingNames, 9, func(s *app.State) { s.Schema = db.Schema{} })
+	if got := ansi.Strip(sidebar(first)); !strings.Contains(got, "Loading the tables") {
+		t.Errorf("nothing says why the sidebar is empty:\n%s", got)
 	}
 }
 
@@ -160,7 +215,7 @@ func TestDetailTakesThePlaceOfTheResult(t *testing.T) {
 		t.Errorf("without indexes: %q", got)
 	}
 	state.Detail.Run = app.Run{Status: app.Running}
-	if got := plain(drawResults(state, 60, 5)); got != " Loading" {
+	if got := plain(drawResults(state, 60, 5)); got != "" {
 		t.Errorf("while loading: %q", got)
 	}
 	state.Detail.Run = app.Run{Status: app.Failed, Problem: "denied"}

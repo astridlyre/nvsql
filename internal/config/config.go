@@ -25,9 +25,12 @@ var Example string
 
 // Config is the whole config file.
 type Config struct {
-	Theme    string // a built-in theme or a file, as written; empty means nvsql chooses
-	Editor   Editor
-	Profiles []Profile // in the order of the file
+	Theme  string // a built-in theme or a file, as written; empty means nvsql chooses
+	Editor Editor
+	// PromptForMutations asks before running what may change something. It is
+	// true unless the file says otherwise.
+	PromptForMutations bool
+	Profiles           []Profile // in the order of the file
 }
 
 // Editor configures the embedded Neovim.
@@ -96,6 +99,7 @@ func (e Editor) Command(home string) []string {
 func Parse(text []byte, adapters []db.Description) (Config, error) {
 	var file struct {
 		Theme       any              `toml:"theme"`
+		Prompt      any              `toml:"prompt_for_mutations"`
 		Editor      map[string]any   `toml:"editor"`
 		Connections []map[string]any `toml:"connections"`
 	}
@@ -105,7 +109,7 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 	var top map[string]any
 	_ = toml.Unmarshal(text, &top) // it was fine a moment ago
 
-	errs := unknownKeys("", top, "theme", "editor", "connections")
+	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "editor", "connections")
 	errs = append(errs, unknownKeys("editor: ", file.Editor, "config")...)
 	editor, err := toText(file.Editor["config"])
 	if err != nil {
@@ -117,7 +121,12 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 		errs = append(errs, fmt.Errorf("theme %w", err))
 	}
 
-	config := Config{Theme: theme, Editor: Editor{Config: editor}}
+	prompt, isBool := file.Prompt.(bool)
+	if file.Prompt != nil && !isBool {
+		errs = append(errs, errors.New("prompt_for_mutations must be true or false"))
+	}
+
+	config := Config{Theme: theme, PromptForMutations: prompt || file.Prompt == nil, Editor: Editor{Config: editor}}
 	seen := map[string]bool{}
 	for i, settings := range file.Connections {
 		profile, problems := parseProfile(settings, adapters)

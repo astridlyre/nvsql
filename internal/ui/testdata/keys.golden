@@ -1,24 +1,24 @@
 
-  Everywhere                    While a query runs            Definition
-  ctrl+w h/j/k/l  move          ctrl+c  cancel                q  close
-  ctrl+w p        back
-  ctrl+w ?        all keys      Connections
-                                enter   connect
-  Outside the query             ctrl+l  refresh names
+  Everywhere                    Results                       Procedures, events
+  ctrl+w h/j/k/l  move          h/l  left, right              s  definition
+  ctrl+w p        back          0/$  first, last column
+  ctrl+w ?        all keys      y c  copy value               Query
+                                y j  copy row as JSON         enter   run
+  Outside the query             y v  copy row as CSV          ctrl+c  cancel
   ctrl+w o  zoom
-  ctrl+w q  hide                Tables
-  :         command line        enter/l/h  open, close
-  ctrl+q    quit                i          indexes
-                                s          create table
-  Lists and results             esc        back to results
-  j/k            down, up       ctrl+l     refresh names
+  ctrl+w q  hide                While a query runs            Definition
+  :         command line        ctrl+c  cancel                q  close
+  ctrl+q    quit
+                                Connections
+  Lists and results             enter   connect
+  j/k            down, up       ctrl+l  refresh names
   g g            first
-  G              last           Procedures and events
-  ctrl+d/ctrl+u  half a page    s  definition
+  G              last           Tables
+  ctrl+d/ctrl+u  half a page    enter/l/h  open, close
+                                i          indexes
+                                s          create table
+                                esc        back to results
+                                ctrl+l     refresh names
 
-  Results                       Query
-  h/l  left, right              enter   run
-  0/$  first, last column       ctrl+c  cancel
-  y c  copy value
 
  no connection   any key closes this

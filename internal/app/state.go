@@ -43,13 +43,20 @@ type State struct {
 	Connection Connection
 	Passwords  map[string]db.Secret // typed in this session, by profile name
 
-	Schema db.Schema // of the current connection; empty until it is loaded
+	Schema  db.Schema // of the current connection; empty until it is loaded
+	Listing bool      // it is being loaded
 
 	QueryDir string // where each connection's queries are kept
 	Run      Run
 	Detail   Detail
 	Asked    Question
 	Notice   string // shown until the next key press
+
+	PromptForMutations bool // ask before running what may change something
+	Confirmation       Confirmation
+
+	Waits   map[Load]Wait // for what is loading
+	Ticking bool          // a Tick is on its way
 }
 
 // EditorStatus says whether Neovim is there to talk to.

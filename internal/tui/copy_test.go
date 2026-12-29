@@ -40,7 +40,7 @@ func withResult(t *testing.T, clipboard Clipboard) *terminal {
 	term.typeKeys("\r")
 	term.waitFor("hello")
 	term.typeKeys(ctrlW + "j")
-	term.waitFor("y c copy value")
+	term.waitFor("y copy")
 	return term
 }
 

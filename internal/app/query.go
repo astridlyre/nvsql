@@ -46,6 +46,9 @@ func (r Run) active() bool { return r.Status == Running || r.Status == Cancellin
 
 // requestQuery runs what the user pointed at in the editor.
 func requestQuery(state State, event QueryRequested) (State, []Effect) {
+	if Asking(state) { // the answer must not be to something else than was read
+		return state, nil
+	}
 	statement := strings.TrimSpace(event.Text)
 	if !event.Selected && state.Connection.Status == Connected {
 		statement = sqltext.At(event.Text, event.Cursor, currentProfile(state).Syntax)
@@ -60,7 +63,13 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	case statement == "":
 		state.Notice = "No statement here to run."
 		return state, nil
+	case state.PromptForMutations && sqltext.Changes(statement, currentProfile(state).Syntax):
+		return ask(state, statement), nil
 	}
+	return run(state, statement)
+}
+
+func run(state State, statement string) (State, []Effect) {
 	state.ResultsHidden, state.Detail.Open = false, false
 	state.Run = Run{ID: state.Run.ID + 1, Profile: currentProfile(state).Name, Statement: statement, Status: Running}
 	return state, []Effect{RunQuery{ID: state.Run.ID, Connection: state.Connection.ID, Statement: statement, Limit: queryLimit}}
@@ -80,7 +89,7 @@ func queryFinished(state State, event QueryFinished) (State, []Effect) {
 	}
 	state.Run.Status, state.Run.Took = Succeeded, event.Took
 	state.Run.Result, state.Run.Widths = event.Result, grid.Widths(event.Result)
-	return state, reloadSchema(state)
+	return reloadSchema(state)
 }
 
 func queryFailed(state State, event QueryFailed) (State, []Effect) {

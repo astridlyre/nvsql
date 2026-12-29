@@ -224,3 +224,17 @@ func TestExampleConfigIsValid(t *testing.T) {
 		t.Errorf("error %v", err)
 	}
 }
+
+func TestPromptForMutations(t *testing.T) {
+	bold := "prompt_for_mutations = false\n" + goodConfig
+	good := goodConfig
+	for name, tt := range map[string]struct {
+		file *string
+		want bool
+	}{"no file": {nil, true}, "nothing said": {&good, true}, "turned off": {&bold, false}} {
+		f, err := runWith(nil, tt.file, "")
+		if err != nil || f.started.PromptForMutations != tt.want {
+			t.Errorf("%s: %v, %v", name, f.started, err)
+		}
+	}
+}

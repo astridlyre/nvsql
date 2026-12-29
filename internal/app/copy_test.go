@@ -42,6 +42,18 @@ func TestCopyValue(t *testing.T) {
 	}
 }
 
+func TestCopyRow(t *testing.T) {
+	state := showing(db.Value{Kind: db.Number, Text: "1"}, db.Value{Kind: db.Text, Text: "x, y"}, db.Value{})
+	for typed, want := range map[string]Copy{
+		"l y j": {What: "the row as JSON", Text: `{"a":1,"b":"x, y","c":null}`},
+		"l y v": {What: "the row as CSV", Text: `1,"x, y",`},
+	} {
+		if _, effects := play(state, keys(typed)); !reflect.DeepEqual(effects, []Effect{want}) {
+			t.Errorf("%s: %q", typed, effects)
+		}
+	}
+}
+
 func TestCopyTakesTheSelectedOne(t *testing.T) {
 	state, _ := play(browsing(), []Event{request, QueryFinished{ID: 1, Result: table(50, 3)}})
 	state, _ = play(state, keys("ctrl+w l ctrl+w j j j j l"))
@@ -82,7 +94,7 @@ func TestNothingToCopy(t *testing.T) {
 // After y, any other key ends the copying and does nothing else.
 func TestCopyCanBeCalledOff(t *testing.T) {
 	before := showing(db.Value{Kind: db.Text, Text: "x"})
-	for _, key := range []string{"esc", "x", "j", "ctrl+w", "ctrl+q", "y"} {
+	for _, key := range []string{"esc", "x", "k", "ctrl+w", "ctrl+q", "y"} {
 		after, effects := play(before, append(keys("y"), keys(key)...))
 		if effects != nil || !reflect.DeepEqual(after, before) {
 			t.Errorf("y %s: %v, pending %q", key, effects, after.PendingKeys)
@@ -122,6 +134,9 @@ func TestCopiesAreBound(t *testing.T) {
 			t.Errorf("no key for %s", action)
 		}
 		delete(bound, action)
+	}
+	if hints := keymap.Hints(keymap.Default, keymap.Grid); len(hints) != 1 || hints[0] != (keymap.Entry{Keys: "y", Help: "copy"}) {
+		t.Errorf("hints %q", hints) // the choices show after y
 	}
 	if len(bound) > 0 {
 		t.Errorf("keys without a meaning: %v", bound)

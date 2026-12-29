@@ -32,6 +32,11 @@ var (
 
 	// Others see a change only once its transaction ends.
 	reshaping = []string{"create", "alter", "drop", "commit", "end"}
+	// PRAGMA is missing, as some of them change the file.
+	reading = map[string][]string{
+		"select": nil, "values": nil, "with": {"insert", "update", "delete", "replace"}, "explain": nil,
+		"begin": nil, "commit": nil, "end": nil, "rollback": nil, "savepoint": nil, "release": nil,
+	}
 )
 
 // namespace is what SQLite calls the file that was opened.

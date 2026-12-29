@@ -129,6 +129,10 @@ type Copied struct {
 // CopyFailed reports that the clipboard is as it was.
 type CopyFailed struct{ Problem string }
 
+// Ticked reports that the time of a Tick is over.
+type Ticked struct{}
+
+func (Ticked) isEvent()              {}
 func (Copied) isEvent()              {}
 func (CopyFailed) isEvent()          {}
 func (SchemaLoaded) isEvent()        {}

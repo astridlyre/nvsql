@@ -135,7 +135,7 @@ func connectionOpened(state State, event ConnectionOpened) (State, []Effect) {
 		return state, []Effect{CloseConnection(event)}
 	}
 	state.Connection.Status = Connected
-	return state, loadSchema(state)
+	return loadSchema(state)
 }
 
 func connectionRefused(state State, event ConnectionRefused) State {

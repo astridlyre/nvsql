@@ -39,7 +39,8 @@ func TestParse(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Config{
-		Editor: Editor{Config: "~/init.lua"},
+		PromptForMutations: true,
+		Editor:             Editor{Config: "~/init.lua"},
 		Profiles: []Profile{
 			{Name: "work db", Adapter: "server", Password: true, Fields: map[string]string{"host": "127.0.0.1", "port": "3307", "user": "me", "tls": "off"}},
 			{Name: "local", Adapter: "file", Fields: map[string]string{"path": "/tmp/x.db"}},
@@ -47,6 +48,19 @@ func TestParse(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("\n got %+v\nwant %+v", got, want)
+	}
+}
+
+func TestPromptForMutations(t *testing.T) {
+	for text, want := range map[string]bool{"": true, "prompt_for_mutations = true": true, "prompt_for_mutations = false": false} {
+		if got, err := Parse([]byte(text), adapters); err != nil || got.PromptForMutations != want {
+			t.Errorf("%q: %v, %v", text, got.PromptForMutations, err)
+		}
+	}
+	for _, text := range []string{`prompt_for_mutations = "no"`, "prompt_for_mutations = 0"} {
+		if _, err := Parse([]byte(text), adapters); err == nil || !strings.Contains(err.Error(), "prompt_for_mutations must be true or false") {
+			t.Errorf("%q: %v", text, err)
+		}
 	}
 }
 

@@ -24,6 +24,9 @@ type Syntax struct {
 	// Reshaping are the statements that can change which tables and columns
 	// there are, or which database is the current one.
 	Reshaping []string
+	// Reading are the statements that change nothing, by their first word or
+	// two, each with the words that make an exception of it.
+	Reading map[string][]string
 }
 
 // Quote is a pair of characters around a text or a name.

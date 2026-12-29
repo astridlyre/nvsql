@@ -36,7 +36,7 @@ func drawSidebar(state app.State, width, height int) string {
 	if app.HasHeading(app.Region{Height: height}) {
 		lines = []string{heading(state, app.Sidebar, "Connections")}
 	}
-	news := newsLines(state.Connection, width, (height-len(lines))/2)
+	news := newsLines(state.Connection, sidebarNews(state), width, (height-len(lines))/2)
 	lines = append(lines, listLines(state, width, height-len(lines)-len(news))...)
 	return strings.Join(append(lines, news...), "\n")
 }
@@ -60,8 +60,12 @@ func drawTreeRow(state app.State, row app.TreeRow, selected bool, width int) str
 	mark := " "
 	if row.Depth == 0 && row.Node.Profile == state.Connection.Profile && state.Connection.Status != app.Disconnected {
 		mark = connectionMarks[state.Connection.Status]
+		mark = loader(state, app.LoadingConnection, loader(state, app.LoadingNames, mark))
 	}
 	text := mark + " " + strings.Repeat("  ", row.Depth) + grid.Clean(row.Label)
+	if row.Depth > 0 && row.Node == state.Asked.Node { // the picture takes some of the space before the name
+		text = strings.Repeat("  ", row.Depth) + loader(state, app.LoadingDefinition, " ") + " " + grid.Clean(row.Label)
+	}
 	detail := ""
 	if row.Detail != "" {
 		detail = "  " + grid.Clean(row.Detail)
@@ -84,16 +88,25 @@ func drawTreeRow(state app.State, row app.TreeRow, selected bool, width int) str
 	return main.Render(text) + muted.Render(detail)
 }
 
+// sidebarNews says more about what is going on.
+func sidebarNews(state app.State) string {
+	_, slow := app.Loader(state, app.LoadingNames)
+	if slow && len(state.Schema.Tables)+len(state.Schema.Objects) == 0 {
+		return "Loading the tables"
+	}
+	return connectionNews[state.Connection.Status] + state.Connection.Problem
+}
+
 // newsLines describes the connection in at most height lines, starting with an
 // empty one. A long problem is cut short rather than the password prompt.
-func newsLines(c app.Connection, width, height int) []string {
+func newsLines(c app.Connection, text string, width, height int) []string {
 	var prompt []string
 	if c.Status == app.AskingPassword {
 		typed := utf8.RuneCountInString(c.Typed.Reveal())
 		prompt = []string{"Password:", strings.Repeat("•", min(typed, width))}
 	}
 	var lines []string
-	if text := connectionNews[c.Status] + c.Problem; text != "" {
+	if text != "" {
 		lines = strings.Split(ansi.Wrap(text, width, ""), "\n")
 	}
 	if room := max(height-1-len(prompt), 0); len(lines) > room {

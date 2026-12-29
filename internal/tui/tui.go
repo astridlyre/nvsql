@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -140,6 +141,8 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 		s.editor.Resize(effect.Size.Width, effect.Size.Height)
 	case app.SendKeys: // never logged: keys can spell a password
 		s.editor.Input(effect.Keys)
+	case app.Tick: // many a second, so not logged
+		return tea.Tick(effect.After, func(time.Time) tea.Msg { return app.Ticked{} })
 	case app.Copy:
 		s.log(effect)
 		return s.copy(effect)

@@ -38,7 +38,9 @@ const openCommandLine = `<C-\><C-n>:`
 func Update(state State, event Event) (State, []Effect) {
 	state, effects := handle(state, event)
 	state, sizing := fitEditor(state)
-	return fitSidebar(fitResults(state)), append(effects, sizing...)
+	_, ticked := event.(Ticked)
+	state, ticking := fitWaits(fitSidebar(fitResults(state)), ticked)
+	return state, slices.Concat(effects, sizing, ticking)
 }
 
 func handle(state State, event Event) (State, []Effect) {
@@ -49,7 +51,7 @@ func handle(state State, event Event) (State, []Effect) {
 		return pressKey(state, event)
 	case Pasted:
 		switch {
-		case state.Keys:
+		case state.Keys, Asking(state):
 		case editorHasFocus(state):
 			return state, []Effect{PasteText(event)}
 		case KeyContext(state) == keymap.Prompt:
@@ -77,6 +79,7 @@ func handle(state State, event Event) (State, []Effect) {
 		if state.Focus == Query {
 			return focus(state, Sidebar), nil
 		}
+	case Ticked: // fitWaits counts them
 	case Copied:
 		return copied(state, event), nil
 	case CopyFailed:
@@ -134,6 +137,13 @@ func editorSize(state State) (Size, bool) {
 func pressKey(state State, event KeyPressed) (State, []Effect) {
 	key := event.Key
 	state.Notice = ""
+	if Asking(state) {
+		action := keymap.Resolve(keymap.Default, keymap.Confirming, "", key).Action
+		if action == "" { // when in doubt, no
+			action = keymap.DeclineRun
+		}
+		return act(state, action)
+	}
 	if state.Keys { // the page covers everything, so the key is only for closing it
 		state.Keys = false
 		return state, nil
@@ -185,6 +195,8 @@ func editorHasFocus(state State) bool {
 // KeyContext says which key bindings apply now.
 func KeyContext(state State) keymap.Context {
 	switch {
+	case Asking(state):
+		return keymap.Confirming
 	case state.Focus == Sidebar && state.Connection.Status == AskingPassword:
 		return keymap.Prompt
 	case state.Focus == Sidebar && state.Selected.Name != "":
@@ -235,16 +247,20 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return moveSelection(state, action), nil
 	case keymap.NextColumn, keymap.PreviousColumn, keymap.FirstColumn, keymap.LastColumn:
 		return moveColumn(state, action), nil
-	case keymap.CopyValue:
+	case keymap.CopyValue, keymap.CopyJSON, keymap.CopyCSV:
 		return copyResults(state, action)
 	case keymap.CancelQuery:
 		return cancelQuery(state)
+	case keymap.ConfirmRun:
+		return confirm(state)
+	case keymap.DeclineRun:
+		return decline(state), nil
 	case keymap.RunStatement: // Neovim answers with QueryRequested
 	case keymap.CloseTab: // Neovim does it
 	case keymap.ShowKeys:
 		state.Keys = true
 	case keymap.Refresh:
-		return state, loadSchema(state)
+		return loadSchema(state)
 	case keymap.Choose:
 		return connect(state)
 	case keymap.Toggle:

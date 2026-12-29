@@ -17,9 +17,10 @@ const (
 
 // Question is the last one about a table. It tells late answers apart.
 type Question struct {
-	ID     int
-	Node   Node
-	Aspect Aspect
+	ID       int
+	Node     Node
+	Aspect   Aspect
+	Answered bool
 }
 
 // Detail is what the results pane shows about a table, in place of the last
@@ -75,13 +76,22 @@ func openDetail(state State, object db.Object) State {
 func expectsDefinition(state State, id int) bool {
 	at := state.Selected
 	at.Column = ""
-	return state.Asked.ID == id && state.Asked.Aspect == Definition && state.Asked.Node == at &&
+	return state.Asked.ID == id && !state.Asked.Answered && state.Asked.Aspect == Definition && state.Asked.Node == at &&
 		state.Focus == Sidebar && !state.Keys && state.Editor.Status == EditorRunning
 }
 
+func answered(state State, id int) State {
+	if state.Asked.ID == id {
+		state.Asked.Answered = true
+	}
+	return state
+}
+
 func inspected(state State, event Inspected) (State, []Effect) {
+	expected := expectsDefinition(state, event.ID)
+	state = answered(state, event.ID)
 	switch {
-	case expectsDefinition(state, event.ID):
+	case expected:
 		return focus(state, Query), []Effect{ShowDefinition{Name: state.Asked.Node.Name, Text: strings.ReplaceAll(event.Text, "\r\n", "\n")}}
 	case state.Detail.Run.ID == event.ID:
 		run := &state.Detail.Run // our own copy
@@ -91,8 +101,10 @@ func inspected(state State, event Inspected) (State, []Effect) {
 }
 
 func inspectionFailed(state State, event InspectionFailed) State {
+	expected := expectsDefinition(state, event.ID)
+	state = answered(state, event.ID)
 	switch {
-	case expectsDefinition(state, event.ID):
+	case expected:
 		state.Notice = state.Asked.Node.Name + ": " + event.Problem
 	case state.Detail.Run.ID == event.ID:
 		state.Detail.Run.Status, state.Detail.Run.Problem = Failed, event.Problem

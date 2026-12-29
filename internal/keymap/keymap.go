@@ -27,6 +27,9 @@ const (
 	// Prompt is a pane that asks for text. Like Neovim's command line, it
 	// takes every key that types something.
 	Prompt Context = "prompt"
+	// Confirming is any pane while we ask whether to run a statement. Every key
+	// that isn't bound here means no.
+	Confirming Context = "confirming"
 	// Query is the query pane while Neovim is ready for commands.
 	Query Context = "query"
 	// Reading is the query pane in a tab that only shows something.
@@ -76,8 +79,12 @@ const (
 	FirstColumn     Action = "first column"
 	LastColumn      Action = "last column"
 	CopyValue       Action = "copy value"
+	CopyJSON        Action = "copy row as JSON"
+	CopyCSV         Action = "copy row as CSV"
 	RunStatement    Action = "run statement" // carried out by Neovim
 	CancelQuery     Action = "cancel query"
+	ConfirmRun      Action = "confirm run"
+	DeclineRun      Action = "decline run"
 	Quit            Action = "quit"
 )
 
@@ -101,13 +108,17 @@ type Section struct {
 	Entries []Entry
 }
 
+// families name the first keys whose bindings all do the same to something else.
+// A hint shows only the family; the rest follows once its key is typed.
+var families = map[string]string{"y": "copy"}
+
 // Next describes what can follow the keys typed so far: "h j k l", "move".
 func Next(bindings []Binding, in Context, pending string) []Entry {
 	var groups []group
 	for _, binding := range bindings {
 		i := slices.IndexFunc(binding.Keys, func(keys string) bool { return strings.HasPrefix(keys, pending+" ") })
 		if i >= 0 && binding.appliesIn(in) {
-			groups = add(groups, "", binding.Keys[i][len(pending)+1:], binding.Help)
+			groups = add(groups, "", binding.Keys[i][len(pending)+1:], strings.TrimPrefix(binding.Help, families[pending]+" "))
 		}
 	}
 	return entries(groups, " ")
@@ -147,7 +158,7 @@ var sections = []struct {
 	{"While a query runs", []Context{Waiting}},
 	{"Connections", []Context{List}},
 	{"Tables", []Context{Table}},
-	{"Procedures and events", []Context{Routine}},
+	{"Procedures, events", []Context{Routine}},
 	{"Query", []Context{Query}},
 	{"Definition", []Context{Reading}},
 }
@@ -219,6 +230,8 @@ var Default = []Binding{
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
 	{In: []Context{Prompt}, Keys: []string{"ctrl+u", "ctrl+w"}, Action: EraseAll, Help: "erase all"},
+	{In: []Context{Confirming}, Keys: []string{"y"}, Action: ConfirmRun, Help: "run", Hint: true},
+	{In: []Context{Confirming}, Keys: []string{"n", "esc", "ctrl+c"}, Action: DeclineRun, Help: "cancel", Hint: true},
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart", Hint: true},
 	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
 
@@ -227,6 +240,8 @@ var Default = []Binding{
 	{In: tables, Keys: []string{"0", "^"}, Action: FirstColumn, Help: "first, last column"},
 	{In: tables, Keys: []string{"$"}, Action: LastColumn, Help: "first, last column"},
 	{In: tables, Keys: []string{"y c"}, Action: CopyValue, Help: "copy value", Hint: true},
+	{In: tables, Keys: []string{"y j"}, Action: CopyJSON, Help: "copy row as JSON"},
+	{In: tables, Keys: []string{"y v"}, Action: CopyCSV, Help: "copy row as CSV"},
 	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext, Help: "down, up"},
 	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
 	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},
@@ -278,9 +293,15 @@ func Resolve(bindings []Binding, in Context, pending, key string) Match {
 func Hints(bindings []Binding, in Context) []Entry {
 	var groups []group
 	for _, binding := range bindings {
-		if binding.Hint && binding.appliesIn(in) {
-			groups = addBinding(groups, binding)
+		if !binding.Hint || !binding.appliesIn(in) {
+			continue
 		}
+		first, _, more := strings.Cut(binding.Keys[0], " ")
+		if family, ok := families[first]; ok && more {
+			groups = add(groups, "", first, family)
+			continue
+		}
+		groups = addBinding(groups, binding)
 	}
 	return entries(groups, "/")
 }

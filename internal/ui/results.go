@@ -17,10 +17,8 @@ import (
 
 // runMessages stand in for the rows when there are none to show.
 var runMessages = map[app.RunStatus]string{
-	app.NotRun:     "No results yet",
-	app.Running:    "Running, ctrl+c cancels",
-	app.Cancelling: "Cancelling",
-	app.Cancelled:  "Cancelled",
+	app.NotRun:    "No results yet",
+	app.Cancelled: "Cancelled",
 }
 
 // drawResults shows what became of the last query.
@@ -29,7 +27,11 @@ func drawResults(state app.State, width, height int) string {
 	message := runMessages[run.Status]
 	switch {
 	case state.Detail.Open && run.Status == app.Running:
-		message = "Loading"
+		message = loading(state, app.LoadingIndexes, "Loading")
+	case run.Status == app.Running:
+		message = loading(state, app.LoadingRows, "Running, ctrl+c cancels")
+	case run.Status == app.Cancelling: // the user wants to know at once
+		message = strings.TrimPrefix(loader(state, app.LoadingRows, "")+" Cancelling", " ")
 	case state.Detail.Open && run.Status == app.Succeeded && len(run.Result.Rows) == 0:
 		message = "None"
 	case run.Status == app.Failed:
@@ -42,6 +44,15 @@ func drawResults(state app.State, width, height int) string {
 		message = count(int(run.Result.Affected), "row") + " affected"
 	}
 	return padLines(lipgloss.NewStyle(), message, width)
+}
+
+// loading says what is going on, but nothing if it will be over in a moment.
+func loading(state app.State, load app.Load, text string) string {
+	picture := loader(state, load, "")
+	if picture == "" {
+		return ""
+	}
+	return picture + " " + text
 }
 
 func cleanLines(text string) string {

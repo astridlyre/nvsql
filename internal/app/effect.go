@@ -1,6 +1,8 @@
 package app
 
 import (
+	"time"
+
 	"flat9.dev/nvsql/internal/complete"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
@@ -87,6 +89,10 @@ type Copy struct {
 	Text string
 }
 
+// Tick asks for a Ticked after a while.
+type Tick struct{ After time.Duration }
+
+func (Tick) isEffect()             {}
 func (Copy) isEffect()             {}
 func (LoadSchema) isEffect()       {}
 func (ShowDefinition) isEffect()   {}
