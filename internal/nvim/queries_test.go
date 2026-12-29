@@ -137,3 +137,109 @@ func TestOtherFilesAreLeftAlone(t *testing.T) {
 		t.Error("saved without being asked")
 	}
 }
+
+func (s *session) name() string {
+	var name string
+	s.lua("return vim.api.nvim_buf_get_name(0)", &name)
+	return name
+}
+
+// Closing every buffer leaves Neovim with one that has no name, which nothing
+// saves. The queries have to come back.
+func TestQueriesComeBack(t *testing.T) {
+	for name, keys := range map[string]string{
+		"delete": ":bd<CR>", "wipe": ":bw<CR>", "all": ":e other.sql<CR>:%bd<CR>", "twice": ":bd<CR>:bd<CR>",
+		"one by one": ":e other.sql<CR>:bd<CR>:bd<CR>", "unload": ":bun<CR>",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := start(t, command)
+			path := filepath.Join(t.TempDir(), "work.sql")
+			s.OpenQueries(path)
+			s.Input("iselect 1;<Esc>")
+			s.waitForUnlocked("the first query", func() bool { return read(path) == "select 1;\n" }, &[]string{})
+			s.Input(keys)
+			s.waitForUnlocked("the queries", func() bool { return s.name() == path && s.buffer() == "select 1;" }, &[]string{})
+			s.Input("oselect 2;<Esc>")
+			s.waitForUnlocked("the second query", func() bool { // typed before the file was back, it has an empty line above
+				return strings.ReplaceAll(read(path), "\n\n", "\n") == "select 1;\nselect 2;\n"
+			}, &[]string{})
+			var filetype string
+			if s.lua("return vim.bo.filetype", &filetype); filetype != "sql" {
+				t.Errorf("filetype = %q", filetype)
+			}
+		})
+	}
+}
+
+// Keys that are already on their way must not end up where nobody saves them.
+func TestTypingAheadOfTheQueries(t *testing.T) {
+	for _, closing := range []string{":bd<CR>", ":bw<CR>", ":e other.sql<CR>:%bd<CR>", ":bd<CR>:bd<CR>"} {
+		s := start(t, command)
+		path := filepath.Join(t.TempDir(), "work.sql")
+		s.OpenQueries(path)
+		s.Input("iselect 1;<Esc>" + closing + "iselect 2;<CR>select 3")
+		s.waitForUnlocked("the queries", func() bool { return s.name() == path }, &[]string{})
+		s.Input(";<Esc>")
+		s.waitForUnlocked("everything typed", func() bool {
+			text := read(path)
+			return strings.Contains(text, "select 1;") && strings.Contains(text, "select 2;\nselect 3;")
+		}, &[]string{})
+	}
+}
+
+// Connecting while a file of the user's is open must not lose the queries.
+func TestQueriesComeAfterOtherFiles(t *testing.T) {
+	s := start(t, command)
+	path := filepath.Join(t.TempDir(), "work.sql")
+	s.Input(":e mine.sql<CR>")
+	s.waitForUnlocked("the file", func() bool { return strings.HasSuffix(s.name(), "mine.sql") }, &[]string{})
+	s.OpenQueries(path)
+	if !strings.HasSuffix(s.name(), "mine.sql") {
+		t.Fatalf("replaced by %s", s.name())
+	}
+	s.Input(":bd<CR>")
+	s.waitForUnlocked("the queries", func() bool { return s.name() == path }, &[]string{})
+}
+
+// Closing the queries while in notes of one's own leaves those alone.
+func TestNotesStay(t *testing.T) {
+	s := start(t, command)
+	path := filepath.Join(t.TempDir(), "work.sql")
+	s.OpenQueries(path)
+	s.Input(":enew<CR>inotes<Esc>:bd work.sql<CR>")
+	s.waitForUnlocked("the notes", func() bool { return s.buffer() == "notes" }, &[]string{})
+	time.Sleep(50 * time.Millisecond)
+	if s.name() != "" || read(path) != "" {
+		t.Errorf("now in %q, saved %q", s.name(), read(path))
+	}
+}
+
+// An empty buffer that was asked for is left alone.
+func TestNewBuffersStay(t *testing.T) {
+	s := start(t, command)
+	path := filepath.Join(t.TempDir(), "work.sql")
+	s.OpenQueries(path)
+	s.Input(":enew<CR>")
+	s.waitForUnlocked("the new buffer", func() bool { return s.name() == "" }, &[]string{})
+	s.Input("inotes<Esc>:e other.sql | bd<CR>")
+	s.waitForUnlocked("the notes", func() bool { return s.buffer() == "notes" && s.name() == "" }, &[]string{})
+	s.Input(":bd work.sql<CR>")
+	time.Sleep(50 * time.Millisecond)
+	if s.name() != "" || read(path) != "" {
+		t.Errorf("now in %q, saved %q", s.name(), read(path))
+	}
+	// Beside the queries, too.
+	s.Input(":e! " + path + "<CR>:new<CR>:badd third.sql | bd third.sql<CR>")
+	time.Sleep(100 * time.Millisecond)
+	var shown int
+	if s.lua("return #vim.fn.win_findbuf(vim.fn.bufnr('work.sql'))", &shown); shown != 1 {
+		t.Errorf("the queries are in %d windows", shown)
+	}
+	// And so is an empty file.
+	s.Input(":only | e empty.sql<CR>:badd third.sql | bd third.sql<CR>")
+	time.Sleep(100 * time.Millisecond)
+	if !strings.HasSuffix(s.name(), "empty.sql") {
+		t.Errorf("empty.sql was replaced by %s", s.name())
+	}
+}

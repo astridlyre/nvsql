@@ -129,3 +129,56 @@ func TestDefinitionComesBeforeKeys(t *testing.T) {
 	s.waitForUnlocked("all closed", func() bool { return s.tabs() == 1 }, &[]string{})
 	s.isReading(false)
 }
+
+// Only the user closing the tab counts, whichever way they do it.
+func TestDefinitionClosedByTheUser(t *testing.T) {
+	s := start(t, command)
+	closed := func(want int) {
+		t.Helper()
+		s.waitFor("the right number of reports", func() bool { return s.closed == want })
+	}
+	for i, keys := range []string{"q", ":q<CR>", "<C-w>q", ":bd<CR>"} {
+		s.ShowDefinition("people", people)
+		s.isReading(true)
+		s.ShowDefinition("orders", people) // takes its place
+		s.waitForUnlocked("the second", func() bool { return strings.HasSuffix(s.name(), "orders") }, &[]string{})
+		s.Input(keys)
+		s.isReading(false)
+		closed(i + 1)
+	}
+	s.ShowDefinition("people", people)
+	s.isReading(true)
+	s.Input("gt")
+	s.isReading(false)
+	s.OpenQueries(filepath.Join(t.TempDir(), "x.sql"))
+	s.waitForUnlocked("the queries", func() bool { return s.tabs() == 1 }, &[]string{})
+	closed(4)
+}
+
+// Opening something else in the tab ends the definition, but the user is still
+// busy there.
+func TestLeavingADefinitionForAFile(t *testing.T) {
+	s := start(t, command)
+	s.ShowDefinition("people", people)
+	s.isReading(true)
+	s.Input(":e other.sql<CR>")
+	s.isReading(false)
+	time.Sleep(50 * time.Millisecond)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed != 0 {
+		t.Error("taken for closing it")
+	}
+}
+
+// q goes back even when there is no other tab to land in.
+func TestClosingTheLastTab(t *testing.T) {
+	s := start(t, command)
+	path := filepath.Join(t.TempDir(), "work.sql")
+	s.OpenQueries(path)
+	s.ShowDefinition("people", people)
+	s.isReading(true)
+	s.Input(":tabonly<CR>q")
+	s.waitForUnlocked("the queries", func() bool { return s.name() == path }, &[]string{})
+	s.waitFor("the report", func() bool { return s.closed == 1 })
+}

@@ -29,6 +29,7 @@ Write the feature until the suite passes. If a test turns out to be wrong, say s
 Read the new code again and ask:
 - Do the tests exercise the feature in a non-trivial way? Break the code on purpose and check that a test notices.
 - Do the tests make hidden assumptions that need confirming, such as terminal behaviour, library behaviour or timing? Confirm them against the real thing.
+- How would a user break this? Assume they will try: closing, splitting and renaming things in Neovim, resizing, switching away before an answer arrives, doing it all in the wrong order. After anything they do, there must be a way back to their work. Prefer a test that does random things and checks a rule, such as `TestNothingBreaksTheQueries` and `TestTreeHoldsTogether`, to a list of cases we thought of.
 - How well does the code fit data-oriented design? Could a branch be a table?
 - Is mutation local to a function? Is every function pure, apart from the thin I/O shell?
 
@@ -100,14 +101,14 @@ Create a package only when a test needs it.
 - `DELETE` runs without a confirmation, so never run a statement the cursor isn't clearly on. When in doubt, `sqltext.At` returns nothing.
 - One query runs at a time. Cancelling must keep the session, with its transaction and temporary tables; that's why the MySQL adapter sends `KILL QUERY` instead of cancelling the driver's context.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
-- Each connection has a file of queries that saves itself. Files the user opened are never touched.
+- Each connection has a file of queries that saves itself. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
 
 ### Sidebar and details
 - `app.Tree` computes the lines of the sidebar from the state. A line is known by its `Node`, its place in the tree, never by its number, so that the selection survives a reload. If it is gone, its parent is selected.
 - The kinds of things in a namespace are rows of the `groups` table in `app/tree.go`. The adapter names the group of other namespaces.
 - `i` and `s` ask a `db.Inspector`, which is optional and must not wait for a running query.
 - Indexes are a `Detail` in the results pane: it covers the last result but never replaces it, and `esc` closes it. `app.Shown` says which of the two is there.
-- A definition opens in one read-only tab in Neovim (`definition.lua`) and takes the focus, but only if the user is still on that table: otherwise their next keys would go astray. `OpenQueries` closes the tab, because it belongs to the connection before.
+- A definition opens in one read-only tab in Neovim (`definition.lua`) and takes the focus, but only if the user is still on that table: otherwise their next keys would go astray. `OpenQueries` closes the tab, because it belongs to the connection before. When the user closes it, the focus goes back to the sidebar.
 
 ### Database adapters
 Assume nothing about how a database behaves. Required operations stay minimal; everything else is an optional interface or data the adapter provides. No driver types leave an adapter, and every adapter passes one shared contract test suite.

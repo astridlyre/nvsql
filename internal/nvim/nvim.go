@@ -42,8 +42,10 @@ type Handlers struct {
 	Splits func(directions []string) // which of h, j, k, l lead to another split
 	// Reading reports whether the tab made by ShowDefinition is the current one.
 	Reading func(reading bool)
-	Colors  func(palette bool)                           // use the palette styles, or the exact ones
-	Run     func(text string, cursor int, selected bool) // the user asked to run this
+	// Closed reports that the user closed that tab.
+	Closed func()
+	Colors func(palette bool)                           // use the palette styles, or the exact ones
+	Run    func(text string, cursor int, selected bool) // the user asked to run this
 	// Complete asks for suggestions. Editor.Complete answers.
 	Complete func(id int, text string, cursor int)
 	Exit     func(err error) // the process ended; nil means a clean exit
@@ -112,6 +114,7 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 		endpoint.Register("nvsql_run", e.run),
 		endpoint.Register("nvsql_colors", e.colors),
 		endpoint.Register("nvsql_reading", e.reading),
+		endpoint.Register("nvsql_closed", e.closed),
 		endpoint.Register("nvsql_complete", e.asked),
 		endpoint.Register("nvim_error_event", e.rejected),
 	)
@@ -275,6 +278,14 @@ func (e *Editor) reading(reading bool) {
 	defer e.mu.Unlock()
 	if !e.exited {
 		e.handlers.Reading(reading)
+	}
+}
+
+func (e *Editor) closed() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.Closed()
 	}
 }
 

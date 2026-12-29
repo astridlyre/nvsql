@@ -3,6 +3,10 @@
 local channel = vim.api.nvim_list_uis()[1].chan
 local group = vim.api.nvim_create_augroup('nvsql_queries', {})
 local stamps = {} -- by buffer: the state of the file when we last touched it
+local queries -- the file of the current connection
+local opening = false -- what we close ourselves doesn't count
+local created -- the newest buffer, until it is entered
+local replacements = {} -- by buffer: the one Neovim made to take its place
 
 local function run(text, cursor, selected)
   vim.rpcnotify(channel, 'nvsql_run', text, cursor, selected)
@@ -60,7 +64,7 @@ vim.api.nvim_create_autocmd('BufWipeout', {
   callback = function(event) stamps[event.buf] = nil end,
 })
 
-local function open(path)
+local function show(path)
   require('nvsql').close_definition() -- it is about the connection before
   local old = vim.api.nvim_get_current_buf()
   local unnamed = vim.api.nvim_buf_get_name(old) == '' and vim.bo[old].buftype == ''
@@ -80,11 +84,67 @@ local function open(path)
   if #typed > 0 then
     local empty = vim.api.nvim_buf_line_count(buffer) == 1 and vim.api.nvim_buf_get_lines(buffer, 0, 1, true)[1] == ''
     vim.api.nvim_buf_set_lines(buffer, empty and 0 or -1, -1, true, typed)
+    vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(buffer), #typed[#typed] }) -- typing goes on there
     save(buffer)
   end
   if unnamed and old ~= buffer and vim.api.nvim_buf_is_valid(old) then
     vim.api.nvim_buf_delete(old, { force = true })
   end
 end
+
+local function open(path)
+  queries, opening = path, true
+  local ok, problem = pcall(show, path)
+  opening = false
+  if not ok then
+    error(problem, 0)
+  end
+end
+
+-- Closing the last buffer leaves an empty one without a name, which nobody saves.
+-- Show the queries again instead, unless they are still in sight. Buffers the
+-- user made are left alone. Fast typing may get into the replacement before we
+-- do, and then moves along.
+local function comeBack(replacement)
+  local buffer = vim.api.nvim_get_current_buf()
+  local nameless = vim.api.nvim_buf_get_name(buffer) == '' and vim.bo[buffer].buftype == ''
+  local empty = not vim.bo[buffer].modified and vim.api.nvim_buf_line_count(buffer) == 1
+    and vim.api.nvim_buf_get_lines(buffer, 0, 1, true)[1] == ''
+  if not queries or not nameless or not (empty or buffer == replacement) then
+    return
+  end
+  for _, window in ipairs(vim.api.nvim_list_wins()) do
+    if stamps[vim.api.nvim_win_get_buf(window)] then
+      return
+    end
+  end
+  open(queries)
+end
+
+vim.api.nvim_create_autocmd({ 'BufDelete', 'BufWipeout' }, {
+  group = group,
+  callback = function(event)
+    if opening then
+      return
+    end
+    local replacement = replacements[event.buf]
+    replacements[event.buf] = nil
+    vim.schedule(function() comeBack(replacement) end) -- once it is gone
+  end,
+})
+-- When the last buffer goes, Neovim makes the replacement, unloads the old one,
+-- enters the replacement and only then deletes the old one.
+vim.api.nvim_create_autocmd('BufNew', {
+  group = group,
+  callback = function(event) created = event.buf end,
+})
+vim.api.nvim_create_autocmd('BufUnload', {
+  group = group,
+  callback = function(event) replacements[event.buf] = created end,
+})
+vim.api.nvim_create_autocmd('BufEnter', {
+  group = group,
+  callback = function() created = nil end,
+})
 
 package.loaded['nvsql'] = { open = open }

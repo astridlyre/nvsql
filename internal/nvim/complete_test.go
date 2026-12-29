@@ -189,7 +189,7 @@ func TestCompletionInOwnConfig(t *testing.T) {
 	if err := os.WriteFile(file, []byte("vim.cmd('filetype plugin on')"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := typing(t, []string{"nvim", "--embed", "-u", file}, names)
+	s := typing(t, []string{"nvim", "--embed", "-n", "-u", file}, names)
 	s.Input("select x.us")
 	s.hasText("select x.us")
 	s.Input("<Esc>A x.")

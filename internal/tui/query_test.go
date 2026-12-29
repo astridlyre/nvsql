@@ -138,7 +138,7 @@ func TestBrowsingTables(t *testing.T) {
 		return strings.Contains(s, "create table customers") && strings.Contains(s, "q close")
 	})
 	term.typeKeys("q")
-	term.wait("the queries again", func(s string) bool { return strings.Contains(s, "wait") && strings.Contains(s, "enter run") })
+	term.wait("the sidebar again", func(s string) bool { return strings.Contains(s, "wait") && strings.Contains(s, "i indexes") })
 
 	if strings.Contains(term.logs.String(), "customers") {
 		t.Errorf("the log names a table:\n%s", term.logs)

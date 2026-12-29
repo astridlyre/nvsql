@@ -130,6 +130,19 @@ func TestShowingADefinition(t *testing.T) {
 	}
 }
 
+func TestClosingADefinition(t *testing.T) {
+	state, _ := play(browsing(), append(keys("j j s"), TableInspected{ID: 1, Text: "create it"}))
+	back, _ := play(state, []Event{DefinitionClosed{}})
+	if back.Focus != Sidebar || back.Selected.Table != "customers" {
+		t.Errorf("back at %s, %+v", back.Focus, back.Selected)
+	}
+	// By then the user may have gone somewhere else.
+	state, _ = play(state, append(keys("ctrl+w j"), DefinitionClosed{}))
+	if state.Focus != Results {
+		t.Errorf("pulled away to %s", state.Focus)
+	}
+}
+
 // Grabbing the focus while the user has moved on would send keys astray.
 func TestLateDefinitionsAreDropped(t *testing.T) {
 	answer := TableInspected{ID: 1, Text: "create it"}

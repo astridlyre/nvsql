@@ -11,7 +11,7 @@ import (
 	"flat9.dev/nvsql/internal/screen"
 )
 
-var builtIn = []string{"nvim", "--embed", "--clean", "-c", "lua require('nvsql.config')"}
+var builtIn = []string{"nvim", "--embed", "--clean", "-n", "-c", "lua require('nvsql.config')"}
 
 // styleOf waits for text on the screen and returns the style of its first cell,
 // as it is with palette colours on or off.
@@ -100,7 +100,7 @@ func TestOwnConfig(t *testing.T) {
 		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		return []string{"nvim", "--embed", "-u", file}
+		return []string{"nvim", "--embed", "-n", "-u", file}
 	}
 
 	// It decides about everything, and can tell where it runs.

@@ -185,6 +185,7 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		},
 		Splits:  func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
 		Reading: func(reading bool) { s.send(app.EditorReading{Reading: reading}) },
+		Closed:  func() { s.send(app.DefinitionClosed{}) },
 		Colors:  func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
 		Complete: func(id int, text string, cursor int) {
 			s.send(app.CompletionRequested{ID: id, Text: text, Cursor: cursor})

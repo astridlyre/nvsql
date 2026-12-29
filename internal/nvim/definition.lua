@@ -4,6 +4,7 @@ local channel = vim.api.nvim_list_uis()[1].chan
 local group = vim.api.nvim_create_augroup('nvsql_definition', {})
 local buffer -- wiped out once no window shows it
 local reading = false
+local replacing = false -- we close it, not the user
 
 local function report()
   local now = buffer ~= nil and vim.api.nvim_get_current_buf() == buffer
@@ -17,7 +18,9 @@ vim.api.nvim_create_autocmd({ 'BufEnter', 'WinEnter' }, { group = group, callbac
 
 local function close()
   if buffer and vim.api.nvim_buf_is_valid(buffer) then
+    replacing = true
     vim.api.nvim_buf_delete(buffer, { force = true }) -- its windows go too, but never the last one
+    replacing = false
   end
   buffer = nil
   report()
@@ -32,7 +35,25 @@ local function show(name, text)
   vim.bo[buffer].bufhidden = 'wipe'
   vim.bo[buffer].filetype = 'sql'
   vim.bo[buffer].modifiable = false
-  vim.keymap.set('n', 'q', close, { buffer = buffer, nowait = true, desc = 'Close the definition' })
+  local tab, asked = vim.api.nvim_get_current_tabpage(), false
+  vim.keymap.set('n', 'q', function()
+    asked = true
+    vim.cmd('bwipeout')
+  end, { buffer = buffer, nowait = true, desc = 'Close the definition' })
+  vim.api.nvim_create_autocmd('BufWipeout', {
+    group = group,
+    buffer = buffer,
+    callback = function()
+      if replacing then
+        return
+      end
+      vim.schedule(function() -- once we know whether the tab goes as well
+        if asked or not vim.api.nvim_tabpage_is_valid(tab) then
+          vim.rpcnotify(channel, 'nvsql_closed')
+        end
+      end)
+    end,
+  })
   report()
 end
 

@@ -11,7 +11,9 @@ import (
 	"flat9.dev/nvsql/internal/screen"
 )
 
-var command = []string{"nvim", "--embed", "--clean"}
+// Without -n, each run would leave swap files behind in the developer's own
+// Neovim, until there are too many.
+var command = []string{"nvim", "--embed", "--clean", "-n"}
 
 // session runs a real Neovim and keeps the screen its events add up to.
 type session struct {
@@ -27,6 +29,7 @@ type session struct {
 
 	palette bool
 	reading bool
+	closed  int
 }
 
 func start(t *testing.T, command []string) *session {
@@ -59,6 +62,11 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.reading = reading
+		},
+		Closed: func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.closed++
 		},
 		Colors: func(palette bool) {
 			s.mu.Lock()
@@ -107,8 +115,16 @@ func rows(s screen.Screen) []string {
 
 func (s *session) lua(code string, result any) {
 	s.t.Helper()
-	if err := s.rpc.Call("nvim_exec_lua", result, code, []any{}); err != nil {
-		s.t.Fatalf("lua: %v", err)
+	call := s.rpc.Go("nvim_exec_lua", nil, result, code, []any{})
+	select {
+	case <-call.Done:
+		if call.Err != nil {
+			s.t.Fatalf("lua: %v", call.Err)
+		}
+	case <-time.After(3 * time.Second): // it sits at a prompt
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.t.Fatalf("no answer to %s; mode %q, screen:\n%s", code, s.screen.Mode, strings.Join(rows(s.screen), "\n"))
 	}
 }
 

@@ -28,7 +28,7 @@ const (
 	esc   = "\x1b"
 )
 
-var neovim = []string{"nvim", "--embed", "--clean"}
+var neovim = []string{"nvim", "--embed", "--clean", "-n"} // see nvim_test.go
 
 // terminal runs the whole app, real Neovim included, inside a terminal
 // emulator. Tests type raw bytes and look at the resulting screen.
