@@ -210,6 +210,12 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - What a setup command writes may be secret: show it, but never log it, nor the command.
 - Passwords travel as `db.Secret`, which prints as `[hidden]`. Call `Reveal` only where the text is really needed.
 
+### Command line
+- `options` and `commands` in `internal/cli` drive parsing, the usage text and completion.
+- The scripts in `cli/scripts` know no commands: they call `nvsql __complete` with the words so far, and `cli.Suggestions` decides. So an installed script stays right after an update. Keep that call as it is, because old scripts use it.
+- It must write nothing but suggestions, not even if the config is broken: that would land in the line being typed.
+- A connection's name can hold anything. `TestShellsComplete` types into real shells and compares the arguments that arrive. Without zsh or fish it skips them, unless `NVSQL_REQUIRE_SHELLS` is set, as in CI.
+
 ## Style
 - **Data over code:** prefer a table that is looped over to a chain of branches. Options and key bindings are tables, and help text is generated from them.
 - **Pure by default:** a function that does I/O belongs in the shell.

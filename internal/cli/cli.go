@@ -30,6 +30,10 @@ type (
 	SetPassword struct{ Connection string }
 	// DeletePassword removes it from the keyring.
 	DeletePassword struct{ Connection string }
+	// PrintScript prints what makes a shell complete our command line.
+	PrintScript struct{ Text string }
+	// Suggest answers such a script: what fits as the last of these words?
+	Suggest struct{ Words []string }
 )
 
 func (StartTUI) isCommand()          {}
@@ -39,6 +43,8 @@ func (ShowExampleConfig) isCommand() {}
 func (ShowExampleTheme) isCommand()  {}
 func (SetPassword) isCommand()       {}
 func (DeletePassword) isCommand()    {}
+func (PrintScript) isCommand()       {}
+func (Suggest) isCommand()           {}
 
 type option struct {
 	names   []string
@@ -56,19 +62,32 @@ var options = []option{
 }
 
 type command struct {
-	words string
-	help  string
-	build func(connection string) Command
+	words    string
+	argument argument
+	help     string
+	build    func(argument string) Command
 }
 
-// commands all take the name of a connection.
+// argument is what a command needs, in the words of the usage text. They all
+// need one.
+type argument string
+
+const (
+	connection argument = "<connection>"
+	shell      argument = "<shell>"
+)
+
 var commands = []command{
-	{"password set", "store a connection's password in your keyring", func(name string) Command { return SetPassword{name} }},
-	{"password delete", "remove it again", func(name string) Command { return DeletePassword{name} }},
+	{"password set", connection, "store a connection's password in your keyring", func(name string) Command { return SetPassword{name} }},
+	{"password delete", connection, "remove it again", func(name string) Command { return DeletePassword{name} }},
+	{"completion", shell, "print a script for bash, zsh or fish; see the README", func(name string) Command { return PrintScript{scripts[name]} }},
 }
 
 // Parse maps arguments (without the program name) to a Command.
 func Parse(args []string) (Command, error) {
+	if len(args) > 0 && args[0] == asking {
+		return Suggest{Words: args[1:]}, nil // also if they look like options
+	}
 	fs := flag.NewFlagSet("nvsql", flag.ContinueOnError)
 	fs.SetOutput(io.Discard) // the caller reports errors
 
@@ -103,9 +122,13 @@ func parseCommand(args []string) (Command, error) {
 		}
 		switch rest := args[len(words):]; {
 		case len(rest) == 0 || rest[0] == "":
-			return nil, fmt.Errorf("%s needs a <connection>", c.words)
-		case len(rest) > 1:
+			return nil, fmt.Errorf("%s needs a %s", c.words, c.argument)
+		case len(rest) > 1 && c.argument == connection:
 			return nil, fmt.Errorf("too many arguments for %s; it asks for the password itself", c.words)
+		case len(rest) > 1:
+			return nil, fmt.Errorf("too many arguments for %s", c.words)
+		case c.argument == shell && scripts[rest[0]] == "":
+			return nil, fmt.Errorf("%s works for bash, fish or zsh", c.words)
 		default:
 			return c.build(rest[0]), nil
 		}
@@ -117,7 +140,7 @@ func parseCommand(args []string) (Command, error) {
 func Usage() string {
 	lines := []string{"Usage: nvsql [options] [command]", "", "Without a command, nvsql opens its interface.", "", "Commands:"}
 	for _, c := range commands {
-		lines = append(lines, fmt.Sprintf("  %-29s  %s", c.words+" <connection>", c.help))
+		lines = append(lines, fmt.Sprintf("  %-29s  %s", c.words+" "+string(c.argument), c.help))
 	}
 	lines = append(lines, "", "Options:")
 	for _, opt := range options {

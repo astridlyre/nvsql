@@ -85,6 +85,10 @@ func run(args []string, w world) error {
 		_, err = fmt.Fprint(w.out, config.Example)
 	case cli.ShowExampleTheme:
 		_, err = fmt.Fprint(w.out, theme.Example)
+	case cli.PrintScript:
+		_, err = fmt.Fprint(w.out, command.Text)
+	case cli.Suggest:
+		_, err = fmt.Fprint(w.out, cli.Lines(cli.Suggestions(command.Words, func() []cli.Suggestion { return connections(w) })))
 	case cli.SetPassword:
 		err = setPassword(command.Connection, w)
 	case cli.DeletePassword:
@@ -143,6 +147,20 @@ func loadTheme(path string, w world) (theme.Theme, error) {
 		return theme.Theme{}, fmt.Errorf("%s:\n%w", path, err)
 	}
 	return t, nil
+}
+
+// connections lists those in the config, for a shell. It has no place for a
+// complaint about the config, so then there are none.
+func connections(w world) []cli.Suggestion {
+	settings, _, err := loadConfig(w)
+	if err != nil {
+		return nil
+	}
+	found := make([]cli.Suggestion, len(settings.Profiles))
+	for i, profile := range settings.Profiles {
+		found[i] = cli.Suggestion{Word: profile.Name, Help: profile.Adapter}
+	}
+	return found
 }
 
 func setPassword(connection string, w world) error {

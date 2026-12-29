@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -30,6 +31,12 @@ func TestParse(t *testing.T) {
 		{name: "connection empty", args: []string{"password", "set", ""}, wantErr: "<connection>"},
 		// People will try this. The password would end up in the shell history.
 		{name: "password as an argument", args: []string{"password", "set", "work", "hunter2"}, wantErr: "too many"},
+		{name: "a script", args: []string{"completion", "zsh"}, want: PrintScript{Text: zsh}},
+		{name: "shell missing", args: []string{"completion"}, wantErr: "<shell>"},
+		{name: "another shell", args: []string{"completion", "tcsh"}, wantErr: "bash, fish or zsh"},
+		{name: "two shells", args: []string{"completion", "zsh", "bash"}, wantErr: "too many"},
+		{name: "a script asks", args: []string{"__complete", "password", "--help", ""}, want: Suggest{Words: []string{"password", "--help", ""}}},
+		{name: "a script asks without a word", args: []string{"__complete"}, want: Suggest{Words: []string{}}},
 		{name: "help beats a command", args: []string{"--help", "password", "set", "work"}, want: ShowUsage{}},
 	}
 
@@ -45,7 +52,7 @@ func TestParse(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if got != tt.want {
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("command = %#v, want %#v", got, tt.want)
 			}
 		})
@@ -59,7 +66,7 @@ func TestErrorsDoNotRepeatPasswords(t *testing.T) {
 }
 
 func TestUsageListsEveryCommand(t *testing.T) {
-	for _, want := range []string{"password set <connection>", "password delete <connection>"} {
+	for _, want := range []string{"password set <connection>", "password delete <connection>", "completion <shell>"} {
 		if !strings.Contains(Usage(), want) {
 			t.Errorf("usage does not mention %q", want)
 		}

@@ -234,6 +234,19 @@ func TestPasswordCommands(t *testing.T) {
 	}
 }
 
+func TestSuggestsConnections(t *testing.T) {
+	file, broken := goodConfig, "[[["
+	for name, tt := range map[string]struct {
+		file *string
+		want string
+	}{"a config": {&file, "work\tmysql\n"}, "none": {nil, ""}, "a broken one": {&broken, ""}} {
+		f, err := runWith([]string{"__complete", "password", "set", ""}, tt.file, "")
+		if err != nil || f.out.String() != tt.want {
+			t.Errorf("%s: %v, %q", name, err, f.out.String())
+		}
+	}
+}
+
 func TestExampleConfigIsValid(t *testing.T) {
 	file := config.Example
 	f, err := runWith(nil, &file, "")

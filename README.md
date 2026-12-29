@@ -57,6 +57,32 @@ just build    # makes build/nvsql
 
 Put `build/nvsql` somewhere in your `PATH`.
 
+### Completion in your shell
+
+`nvsql completion` prints a script that completes commands, options and the names of
+your connections. You only need to do this once: the script asks nvsql what fits.
+
+- **bash**, with the `bash-completion` package:
+
+  ```sh
+  mkdir -p ~/.local/share/bash-completion/completions
+  nvsql completion bash > ~/.local/share/bash-completion/completions/nvsql
+  ```
+
+  Without that package, add `source <(nvsql completion bash)` to `~/.bashrc`.
+- **zsh**: add this to `~/.zshrc`, after the line with `compinit`:
+
+  ```sh
+  source <(nvsql completion zsh)
+  ```
+
+- **fish**:
+
+  ```sh
+  mkdir -p ~/.config/fish/completions
+  nvsql completion fish > ~/.config/fish/completions/nvsql.fish
+  ```
+
 ## Connect
 
 Start with an example config and change the connections in it. The second command
