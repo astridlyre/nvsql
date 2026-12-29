@@ -287,7 +287,13 @@ function _G.nvsql_format()
     end
   end
   local command = { vim.o.shell, vim.o.shellcmdflag, vim.bo.formatprg }
-  local result = vim.system(command, { stdin = table.concat(lines, '\n'), text = true }):wait(3000)
+  local result
+  local program = vim.system(command, { stdin = table.concat(lines, '\n'), text = true }, function(r) result = r end)
+  -- Its own wait() can take twice as long, and then returns nothing.
+  if not vim.wait(3000, function() return result ~= nil end, 20, true) then
+    program:kill('sigkill')
+    return refuse('it takes too long')
+  end
   local text = vim.trim(result.stdout or '')
   if result.code ~= 0 or text == '' then
     return refuse((result.stderr or ''):match('Error: ([^\n]+)') or 'the formatter failed')

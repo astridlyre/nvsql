@@ -109,6 +109,7 @@ func TestSlowFormatter(t *testing.T) {
 	s.OpenQueries(filepath.Join(t.TempDir(), "x.sql"), "mysql")
 	s.Input("islow<Esc>gqip")
 	time.Sleep(3 * time.Second)
+	s.sees("Not formatted: it takes too long")
 	s.Input("Ax")
 	s.hasText("slowx")
 }
