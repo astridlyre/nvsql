@@ -22,7 +22,7 @@ end
 
 for _, map in ipairs({
   { key = '<CR>', explain = false, does = 'Run' },
-  { key = 'ge', explain = true, does = 'Explain' },
+  { key = 'gK', explain = true, does = 'Explain' },
 }) do
   local function send(lines, cursor, selected)
     vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, map.explain)

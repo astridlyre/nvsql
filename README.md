@@ -141,7 +141,7 @@ These get you started:
 | Everywhere        | `ctrl+w` and `h` `j` `k` `l` | go to another pane                                   |
 |                   | `ctrl+w p`                   | go back to the pane before                           |
 | Query             | `enter`                      | run the statement under the cursor, or the selection |
-|                   | `ge`                         | show the plan of that statement, without running it  |
+|                   | `gK`                         | show the plan of that statement, without running it  |
 |                   | `ctrl+c`                     | cancel the running query or plan                     |
 | Sidebar           | `enter`                      | connect, or open and close                           |
 |                   | `i`                          | show a table's indexes                               |
@@ -159,14 +159,13 @@ Neovim's own keys work in the query pane, so `:qa` quits as well.
 
 ### Query plans
 
-`ge` shows how the database would carry out the statement under the cursor, or the
+`gK` shows how the database would carry out the statement under the cursor, or the
 selection. A step gets its rows from the steps that are one deeper. `rows` and
 `cost` are the database's estimates; SQLite gives none. `esc` in the results goes
 back to the last result, and `y c` copies a step that doesn't fit.
 
 Nothing is changed. But to make a plan, MySQL may already work out small
-subqueries, so it can take a moment. `ge` replaces Vim's motion to the end of the
-word before.
+subqueries, so it can take a moment.
 
 ### In the editor
 

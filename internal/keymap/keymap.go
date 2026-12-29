@@ -248,7 +248,7 @@ var Default = []Binding{
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: true},
-	{In: []Context{Query}, Keys: []string{"ge"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: true},
+	{In: []Context{Query}, Keys: []string{"gK"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: true},
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: true},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
 	{In: []Context{Query, Reading, Grid, Detail}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},

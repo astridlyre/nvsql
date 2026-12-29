@@ -187,7 +187,7 @@ func TestInspectingInsteadOfAPlan(t *testing.T) {
 
 // Neovim must get every g at once: the next key may belong to f or r.
 func TestLettersAreNotHeldBack(t *testing.T) {
-	for _, typed := range []string{"f g", "g e", "g g", "r g e"} {
+	for _, typed := range []string{"f g", "g K", "g g", "r g K"} {
 		state, effects := play(connected(), keys(typed))
 		var sent []Effect
 		for _, key := range strings.Fields(typed) {
@@ -205,7 +205,7 @@ func TestLettersAreNotHeldBack(t *testing.T) {
 		}
 	}
 	hints := keymap.Hints(keymap.Default, keymap.Query)
-	if len(hints) < 2 || hints[1] != (keymap.Entry{Keys: "ge", Help: "explain"}) {
+	if len(hints) < 2 || hints[1] != (keymap.Entry{Keys: "gK", Help: "explain"}) {
 		t.Errorf("hints: %+v", hints)
 	}
 }

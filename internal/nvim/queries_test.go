@@ -51,8 +51,8 @@ func TestExplainKeys(t *testing.T) {
 	s := start(t, command)
 	s.Input("iselect 1;<CR>select 2;<Esc>")
 	for _, step := range []struct{ name, keys, want string }{
-		{"under the cursor", "1G0ge", "explain 0 false select 1;\nselect 2;"},
-		{"a selection", "2GVge", "explain 0 true select 2;"},
+		{"under the cursor", "1G0gK", "explain 0 false select 1;\nselect 2;"},
+		{"a selection", "2GVgK", "explain 0 true select 2;"},
 	} {
 		s.Input(step.keys)
 		if got := s.asked(step.name); got != step.want {
@@ -60,8 +60,9 @@ func TestExplainKeys(t *testing.T) {
 		}
 		s.waitFor("normal mode after "+step.name, func() bool { return s.screen.Mode == "normal" })
 	}
-	s.Input("ggwdge") // still a motion after an operator
-	s.waitForUnlocked("the deleted text", func() bool { return s.buffer() == "selec;\nselect 2;" }, &[]string{})
+	// Vim's own keys nearby keep their meaning.
+	s.Input("G$gerX")
+	s.waitForUnlocked("the replaced letter", func() bool { return s.buffer() == "select 1;\nselect X;" }, &[]string{})
 }
 
 // Enter has other jobs, which must keep working.

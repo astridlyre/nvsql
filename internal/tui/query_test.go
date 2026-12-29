@@ -184,14 +184,14 @@ func TestExplainEndToEnd(t *testing.T) {
 	term := ready(t, fake)
 	term.typeKeys("iselect secret_thing" + esc)
 	term.waitFor("select secret_thing")
-	term.typeKeys("ge")
+	term.typeKeys("gK")
 	term.waitFor("Table scan on secret_thing")
 	if fake.saw("run select")("") {
 		t.Error("the statement ran")
 	}
 
 	// A slow one can be stopped, and leaves the session to the next query.
-	term.typeKeys("ccselect wait" + esc + "ge")
+	term.typeKeys("ccselect wait" + esc + "gK")
 	term.waitFor("ctrl+c cancels")
 	term.typeKeys("\x03")
 	term.waitFor("Cancelled")
@@ -199,7 +199,7 @@ func TestExplainEndToEnd(t *testing.T) {
 	term.waitFor("hello")
 
 	// Leaving stops it, and waits for that.
-	term.typeKeys("ge")
+	term.typeKeys("gK")
 	term.wait("the plan", func(string) bool { return strings.Count(strings.Join(fake.seen(), "\n"), "explain select wait") == 2 })
 	term.typeKeys(":qa!\r")
 	term.waitForExit()
