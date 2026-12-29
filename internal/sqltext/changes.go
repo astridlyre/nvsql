@@ -25,8 +25,8 @@ func Changes(statement string, syntax Syntax) bool {
 // means that there is a comment that MySQL runs.
 func verbs(statement string, syntax Syntax) (words []string, hidden bool) {
 	tokens := slices.DeleteFunc(Tokens(statement, syntax), func(t Token) bool {
-		hidden = hidden || t.Kind == Comment && strings.HasPrefix(statement[t.Start:], "/*!")
-		return t.Kind == Blank || t.Kind == Comment
+		hidden = hidden || t.Kind == Live
+		return t.Kind == Blank || t.Kind == Comment || t.Kind == Live
 	})
 	before := ""
 	for i, t := range tokens {

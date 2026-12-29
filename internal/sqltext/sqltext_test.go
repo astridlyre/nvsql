@@ -11,6 +11,7 @@ var (
 	mysql    = Syntax{
 		Quotes:       []Quote{{Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Backslash: true}, {Open: '`', Close: '`', Names: true}},
 		LineComments: []LineComment{{"--", true}, {"#", false}},
+		LiveComment:  "/*!",
 		Compound:     compound, DelimiterCommand: true,
 	}
 	sqlite = Syntax{

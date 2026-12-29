@@ -122,6 +122,7 @@ Create a package only when a test needs it.
 - Nothing runs after a failure, a `ctrl+c` or a lost connection, not even if the statement was done by then. There is one question for all of them.
 - The overview is a table (`Batch.View`) that `Shown` returns. If only one statement gave rows, those show at once. `start` runs something, `run` also forgets what was there before.
 - `note` in `queries.lua` puts the outcome behind each statement, until that changes or something else runs. A failure has its mark instead.
+- What belongs to no statement is a blank, a comment or a delimiter, or it would be left out without a word. MySQL runs what is in `/*!50100 … */`, so that is a `Live` token (`Syntax.LiveComment`), never a `Comment`.
 
 ### Transactions
 - The database says whether one is open (`db.Transactor`, optional), never the SQL we saw: `autocommit = 0`, a deadlock or a `create table` change it without a word. We ask after every query and with every heartbeat. An answer from before the last run is ignored.

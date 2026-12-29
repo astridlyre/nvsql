@@ -5,6 +5,7 @@ import "testing"
 func TestChanges(t *testing.T) {
 	writing := []string{"insert", "update", "delete", "replace"}
 	syntax := Syntax{
+		LiveComment:  "/*!",
 		Quotes:       []Quote{{Open: '\'', Close: '\''}, {Open: '`', Close: '`', Names: true}},
 		LineComments: []LineComment{{Start: "--"}},
 		Reading: map[string][]string{

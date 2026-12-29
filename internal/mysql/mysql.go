@@ -24,6 +24,7 @@ const accessDenied = 1045
 var syntax = sqltext.Syntax{
 	Quotes:           []sqltext.Quote{{Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Backslash: true}, {Open: '`', Close: '`', Names: true}},
 	LineComments:     []sqltext.LineComment{{Start: "--", NeedsSpace: true}, {Start: "#"}},
+	LiveComment:      "/*!",
 	Compound:         []string{"procedure", "function", "trigger", "event"},
 	DelimiterCommand: true,
 	Keywords:         keywords,

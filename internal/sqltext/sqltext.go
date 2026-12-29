@@ -12,6 +12,9 @@ import (
 type Syntax struct {
 	Quotes       []Quote
 	LineComments []LineComment
+	// LiveComment starts a comment that the database runs, such as "/*!". It
+	// ends like any other. Empty if there are none.
+	LiveComment string
 	// Compound are the things that CREATE makes out of other statements, such
 	// as "procedure". Semicolons between their BEGIN and END don't count.
 	Compound []string
@@ -175,12 +178,19 @@ func closing(open byte, syntax Syntax) byte {
 	return 0
 }
 
-// FirstWord returns the first word that isn't in a comment, in lower case.
+// FirstWord returns the first word that isn't in a comment, in lower case. One
+// in a comment that the database runs counts, but not the version before it.
 func FirstWord(text string, syntax Syntax) string {
 	for at := 0; at < len(text); {
 		t := next(text, at, ";", syntax)
 		if t.Kind == Word {
 			return strings.ToLower(text[t.Start:t.End])
+		}
+		if t.Kind == Live {
+			inside := strings.TrimSuffix(text[t.Start+len(syntax.LiveComment):t.End], "*/")
+			if word := FirstWord(strings.TrimLeft(inside, "0123456789"), syntax); word != "" {
+				return word
+			}
 		}
 		at = t.End
 	}
@@ -286,6 +296,7 @@ const (
 	Other Kind = iota
 	Blank
 	Comment
+	Live // a comment that the database runs
 	Quoted
 	Word
 )
@@ -306,10 +317,14 @@ func next(text string, at int, delimiter string, syntax Syntax) Token {
 		return found(Blank, n)
 	}
 	if strings.HasPrefix(rest, "/*") {
-		if i := strings.Index(rest[2:], "*/"); i >= 0 {
-			return found(Comment, i+4)
+		kind := Comment
+		if syntax.LiveComment != "" && strings.HasPrefix(rest, syntax.LiveComment) {
+			kind = Live
 		}
-		unfinished := found(Comment, len(rest))
+		if i := strings.Index(rest[2:], "*/"); i >= 0 {
+			return found(kind, i+4)
+		}
+		unfinished := found(kind, len(rest))
 		unfinished.Open = true
 		return unfinished
 	}

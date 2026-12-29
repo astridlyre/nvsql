@@ -19,6 +19,7 @@ import (
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/db/dbtest"
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 // server returns the throwaway MySQL that "just test-db" starts. Without it the
@@ -470,6 +471,64 @@ func TestDeadlockEndsTheTransaction(t *testing.T) {
 	for i, session := range sessions {
 		if open, err := session.(db.Transactor).InTransaction(t.Context()); err != nil || open != (errs[i] == nil) {
 			t.Errorf("session %d, after %v: open %v, %v", i, errs[i], open, err)
+		}
+	}
+}
+
+// The kinds of lines that mysqldump writes.
+func TestDumpsLoadCompletely(t *testing.T) {
+	session, err := Adapter{}.Open(t.Context(), server(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	name := fmt.Sprintf("dumped_%d", time.Now().UnixNano())
+	run := func(statement string) db.Result {
+		t.Helper()
+		result, err := session.Run(t.Context(), statement, db.Limit{Rows: 9, Bytes: 9999})
+		if err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+		return result
+	}
+	defer run("drop table if exists " + name)
+	dump := strings.ReplaceAll(`-- MySQL dump 10.13
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40014 SET FOREIGN_KEY_CHECKS=0 */;
+/*!99999 this is for a server from the future */;
+
+DROP TABLE IF EXISTS NAME;
+CREATE TABLE NAME (
+  id int NOT NULL AUTO_INCREMENT,
+  n int DEFAULT NULL,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+/*!50100 PARTITION BY HASH (id)
+PARTITIONS 3 */;
+
+/*!40000 ALTER TABLE NAME DISABLE KEYS */;
+INSERT INTO NAME VALUES (0,1),(5,2);
+/*!50003 SET sql_mode = 'STRICT_TRANS_TABLES,NO_AUTO_VALUE_ON_ZERO' */ ;
+DELIMITER ;;
+/*!50003 CREATE*/ /*!50003 TRIGGER NAME_t BEFORE INSERT ON NAME FOR EACH ROW BEGIN
+  SET NEW.n = 42;
+END */;;
+DELIMITER ;
+INSERT INTO NAME VALUES (6,1);
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+`, "NAME", name)
+	for _, piece := range sqltext.Pieces(dump, syntax) {
+		run(piece.Text)
+	}
+	for query, want := range map[string]string{
+		"select @@foreign_key_checks": "0",
+		"select count(*) from information_schema.partitions where table_name = '" + name + "'": "3",
+		"select count(*) from " + name + " where id = 0":                                       "1", // only with that SQL mode
+		"select n from " + name + " where id = 6":                                              "42",
+		"select @@sql_mode = @OLD_SQL_MODE":                                                    "1",
+	} {
+		if got := run(query).Rows[0][0].Text; got != want {
+			t.Errorf("%s: %s, want %s", query, got, want)
 		}
 	}
 }

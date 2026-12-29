@@ -45,7 +45,7 @@ func read(text string, syntax sqltext.Syntax) (items []item, inText bool) {
 		quote, isName := nameQuote(piece, syntax)
 		switch {
 		case token.Kind == sqltext.Blank:
-		case token.Kind == sqltext.Comment:
+		case token.Kind == sqltext.Comment, token.Kind == sqltext.Live:
 			if atEnd && (token.Open || !strings.HasPrefix(piece, "/*")) {
 				return items, true
 			}
