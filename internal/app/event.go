@@ -77,15 +77,25 @@ type RetryDue struct{ ID int }
 // QueryRequested reports that the user wants to run something in the editor.
 type QueryRequested struct {
 	Text     string
-	Cursor   int  // byte offset in Text
-	Selected bool // Text is a selection, to be run as it is
-	Explain  bool // show the plan instead
+	Cursor   int     // byte offset in Text
+	Selected bool    // Text is a selection, to be run as it is
+	For      Purpose // only ToRun runs it as it is
 }
+
+// Purpose is what to do with a statement.
+type Purpose string
+
+const (
+	ToRun     Purpose = "run"
+	ToExplain Purpose = "explain" // show how it would run
+	ToMeasure Purpose = "measure" // run it, and show how that went
+)
 
 // Explained answers Explain.
 type Explained struct {
 	ID    int
 	Steps []db.Step
+	Took  time.Duration
 }
 
 // ExplainFailed reports that there is no plan.

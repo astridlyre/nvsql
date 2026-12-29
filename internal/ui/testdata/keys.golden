@@ -10,12 +10,12 @@
   ctrl+w q  hide             e v  export CSV         s  definition
   :         command line
   ctrl+q    quit             While a query runs      Query
-                             ctrl+c  cancel          enter  run
-  Lists and results                                  gK     explain
-  j/k            down, up    Connections
-  g g            first       enter   connect         Definition
-  G              last        ctrl+c  stop            q  close
-  ctrl+d/ctrl+u  half page   ctrl+l  refresh names
+                             ctrl+c  cancel          enter    run
+  Lists and results                                  gK       explain
+  j/k            down, up    Connections             g enter  run and explain
+  g g            first       enter   connect
+  G              last        ctrl+c  stop            Definition
+  ctrl+d/ctrl+u  half page   ctrl+l  refresh names   q  close
 
 
 

@@ -238,8 +238,8 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		Hover: func(id int, text string, cursor int) {
 			s.send(app.DescriptionRequested{ID: id, Text: text, Cursor: cursor})
 		},
-		Run: func(text string, cursor int, selected, explain bool) {
-			s.send(app.QueryRequested{Text: text, Cursor: cursor, Selected: selected, Explain: explain})
+		Run: func(text string, cursor int, selected bool, purpose string) {
+			s.send(app.QueryRequested{Text: text, Cursor: cursor, Selected: selected, For: app.Purpose(purpose)})
 		},
 		Exit: func(err error) { s.send(exited(err)) },
 	}, s.config.Logger)

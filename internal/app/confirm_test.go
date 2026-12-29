@@ -17,7 +17,7 @@ func careful() State {
 	return state
 }
 
-var remove = QueryRequested{Text: "delete\nfrom users", Selected: true}
+var remove = QueryRequested{Text: "delete\nfrom users", Selected: true, For: ToRun}
 
 func TestAskingFirst(t *testing.T) {
 	run := []Effect{RunQuery{ID: 1, Connection: 1, Statement: "delete\nfrom users", Limit: queryLimit}}
@@ -57,7 +57,7 @@ func TestAskingFirst(t *testing.T) {
 }
 
 func TestNotAsking(t *testing.T) {
-	if state, _ := play(careful(), []Event{QueryRequested{Text: "select 1", Selected: true}}); Asking(state) || state.Run.Status != Running {
+	if state, _ := play(careful(), []Event{QueryRequested{Text: "select 1", Selected: true, For: ToRun}}); Asking(state) || state.Run.Status != Running {
 		t.Error("asks before a select")
 	}
 	bold := careful()
@@ -66,7 +66,7 @@ func TestNotAsking(t *testing.T) {
 		t.Error("asks although it was told not to")
 	}
 	// What can't run anyway is not worth a question.
-	busy, _ := play(careful(), []Event{QueryRequested{Text: "select 1", Selected: true}, remove})
+	busy, _ := play(careful(), []Event{QueryRequested{Text: "select 1", Selected: true, For: ToRun}, remove})
 	if Asking(busy) || !strings.Contains(busy.Notice, "still running") {
 		t.Errorf("busy: notice %q", busy.Notice)
 	}
@@ -75,11 +75,11 @@ func TestNotAsking(t *testing.T) {
 // Things go on while the question is there.
 func TestAskingWhileThingsHappen(t *testing.T) {
 	asked, _ := play(careful(), []Event{remove})
-	other, _ := play(asked, []Event{QueryRequested{Text: "drop table users", Selected: true}})
+	other, _ := play(asked, []Event{QueryRequested{Text: "drop table users", Selected: true, For: ToRun}})
 	if other.Confirmation != asked.Confirmation {
 		t.Errorf("another statement slipped under the answer: %+v", other.Confirmation)
 	}
-	if other, _ = play(asked, []Event{QueryRequested{Text: "select 1", Selected: true}}); other.Run.Status != NotRun || !Asking(other) {
+	if other, _ = play(asked, []Event{QueryRequested{Text: "select 1", Selected: true, For: ToRun}}); other.Run.Status != NotRun || !Asking(other) {
 		t.Errorf("a query overtook the question")
 	}
 

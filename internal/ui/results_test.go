@@ -243,3 +243,16 @@ func TestStepsAreShownWhole(t *testing.T) {
 		t.Errorf("got\n%s", got)
 	}
 }
+
+func TestMeasuredPlan(t *testing.T) {
+	result := db.Result{Columns: []string{"rows", "step"}, Rows: [][]db.Value{{{}, {Kind: db.Text, Text: "Sort"}}}}
+	state := app.State{Detail: app.Detail{Open: true, Title: "plan  measured", Run: app.Run{
+		ID: 1, Status: app.Succeeded, Result: result, Widths: grid.Widths(result), HideNull: true, Took: 1234 * time.Millisecond,
+	}}}
+	if got := ansi.Strip(drawResults(state, 40, 5)); strings.Contains(got, "NULL") || !strings.Contains(got, "Sort") {
+		t.Errorf("got\n%s", got)
+	}
+	if got := resultsSummary(state); got != "plan  measured  1.23 s" {
+		t.Errorf("summary %q", got)
+	}
+}

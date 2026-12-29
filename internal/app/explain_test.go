@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keymap"
@@ -25,7 +26,7 @@ func planner() State {
 }
 
 var (
-	wantPlan = QueryRequested{Text: "select 1; select 2", Cursor: 12, Explain: true}
+	wantPlan = QueryRequested{Text: "select 1; select 2", Cursor: 12, For: ToExplain}
 	steps    = []db.Step{
 		{Text: "Sort", Cost: number("7")},
 		{Depth: 1, Text: "Table scan on \x1b[31musers", Rows: number("1200"), Cost: number("3.5")},
@@ -49,12 +50,12 @@ func TestExplaining(t *testing.T) {
 		wantNotice string
 	}{
 		{name: "the statement under the cursor", events: waiting, want: []Effect{plan(1)}, wantStatus: Running},
-		{name: "a selection", events: []Event{QueryRequested{Text: " select 3 ;\n", Selected: true, Explain: true}},
+		{name: "a selection", events: []Event{QueryRequested{Text: " select 3 ;\n", Selected: true, For: ToExplain}},
 			want: []Effect{Explain{ID: 1, Connection: 1, Statement: "select 3 ;"}}, wantStatus: Running},
-		{name: "what changes something isn't asked about", events: []Event{QueryRequested{Text: "delete from t", Explain: true}},
+		{name: "what changes something isn't asked about", events: []Event{QueryRequested{Text: "delete from t", For: ToExplain}},
 			want: []Effect{Explain{ID: 1, Connection: 1, Statement: "delete from t"}}, wantStatus: Running},
-		{name: "nothing there", events: []Event{QueryRequested{Text: "\n\nselect 1", Explain: true}}, wantNotice: "No statement here to explain"},
-		{name: "a statement without a plan", events: []Event{QueryRequested{Text: "show tables", Explain: true}}, wantNotice: "SHOW has no plan"},
+		{name: "nothing there", events: []Event{QueryRequested{Text: "\n\nselect 1", For: ToExplain}}, wantNotice: "No statement here to explain"},
+		{name: "a statement without a plan", events: []Event{QueryRequested{Text: "show tables", For: ToExplain}}, wantNotice: "SHOW has no plan"},
 		{name: "a database without plans", start: silent, events: waiting, wantNotice: "can't explain"},
 		{name: "not connected", start: New(local), events: waiting, wantNotice: "Not connected"},
 
@@ -126,7 +127,7 @@ func TestPlanIsATable(t *testing.T) {
 		t.Errorf("focus %s, hidden %v, detail %+v", state.Focus, state.ResultsHidden, state.Detail)
 	}
 	// Not every database tells more than the steps.
-	if got := planTable([]db.Step{{Text: "SCAN t"}}); !reflect.DeepEqual(got.Columns, []string{"step"}) || len(got.Rows[0]) != 1 {
+	if got := planTable([]db.Step{{Text: "SCAN t"}}, planColumns); !reflect.DeepEqual(got.Columns, []string{"step"}) || len(got.Rows[0]) != 1 {
 		t.Errorf("bare steps: %+v", got)
 	}
 	// Steps say more than fits in the usual column.
@@ -210,6 +211,68 @@ func TestLettersAreNotHeldBack(t *testing.T) {
 	}
 }
 
+// g Enter runs the statement, so it needs more care.
+func TestMeasuring(t *testing.T) {
+	measuring := func(change func(*State)) State {
+		state := planner()
+		state.Profiles[0].Syntax.Explained = []string{"select", "with", "delete"}
+		state.Profiles[0].Syntax.Measured = []string{"select", "with"}
+		if change != nil {
+			change(&state)
+		}
+		return state
+	}
+	ask := func(text string) Event { return QueryRequested{Text: text, For: ToMeasure} }
+	dropped, _ := play(measuring(nil), []Event{ConnectionChecked{ID: 1, Problem: "gone"}})
+	want := Explain{ID: 1, Connection: 1, Statement: "select 1", Measure: true}
+	again := want
+	again.Connection = 2
+	for _, tt := range []struct {
+		name   string
+		start  State
+		events []Event
+		want   []Effect
+		notice string
+	}{
+		{"a query", measuring(nil), []Event{ask("select 1")}, []Effect{want}, ""},
+		{"a change", measuring(nil), []Event{ask("delete from t")}, nil, "may change something. gK shows its plan"},
+		{"a change, though nobody wants to be asked", measuring(func(s *State) { s.PromptForMutations = false }), []Event{ask("delete from t")}, nil, "may change something"},
+		{"a change in disguise", measuring(nil), []Event{ask("with x as (select 1) delete from t")}, nil, "may change something"},
+		{"no plan at all", measuring(nil), []Event{ask("show tables")}, nil, "SHOW has no plan"},
+		{"a database that can't", planner(), []Event{ask("select 1")}, nil, "can't measure"},
+		{"one at a time", measuring(nil), []Event{ask("select 1"), ask("select 1")}, []Effect{want}, "still being made"},
+		{"cancelled", measuring(nil), append([]Event{ask("select 1")}, keys("ctrl+c")...), []Effect{want, CancelExplain{ID: 1}}, ""},
+		{"after connecting again", dropped, []Event{ask("select 1"), ConnectionOpened{ID: 2}}, []Effect{again}, "Reconnected"},
+	} {
+		state, effects := play(tt.start, tt.events)
+		effects = slices.DeleteFunc(effects, func(e Effect) bool {
+			return !slices.Contains([]string{"app.Explain", "app.CancelExplain", "app.RunQuery"}, fmt.Sprintf("%T", e))
+		})
+		if len(effects) != len(tt.want) || len(effects) > 0 && !reflect.DeepEqual(effects, tt.want) {
+			t.Errorf("%s: %+v\nwant %+v", tt.name, effects, tt.want)
+		}
+		if !strings.Contains(state.Notice, tt.notice) || tt.notice == "" && state.Notice != "" {
+			t.Errorf("%s: notice %q, want %q", tt.name, state.Notice, tt.notice)
+		}
+	}
+}
+
+func TestMeasuredPlanIsATable(t *testing.T) {
+	state := planner()
+	state.Profiles[0].Syntax.Measured = []string{"select"}
+	scan := db.Step{Text: "Scan", Rows: number("3"), Cost: number("1.5"), Measured: db.Measured{Rows: number("900"), Loops: number("2"), Millis: number("1.250")}}
+	never := db.Step{Depth: 1, Text: "Lookup", Rows: number("1"), Measured: db.Measured{Loops: number("0")}}
+	state, _ = play(state, []Event{QueryRequested{Text: "select 1", For: ToMeasure}, Explained{ID: 1, Steps: []db.Step{scan, never}, Took: 3 * time.Second}})
+	run := Shown(state)
+	want := db.Result{Columns: []string{"expected", "rows", "loops", "ms", "step"}, Rows: [][]db.Value{
+		{number("3"), number("900"), number("2"), number("1.250"), {Kind: db.Text, Text: "Scan"}},
+		{number("1"), {}, number("0"), {}, {Kind: db.Text, Text: "  Lookup"}},
+	}}
+	if !reflect.DeepEqual(run.Result, want) || run.Took != 3*time.Second || state.Detail.Title != "plan  measured" {
+		t.Errorf("%q, %v\ngot  %+v\nwant %+v", state.Detail.Title, run.Took, run.Result, want)
+	}
+}
+
 // Whatever the user does, a session gets one thing to do at a time, and is free
 // once all is answered.
 func TestOneThingAtATime(t *testing.T) {
@@ -221,6 +284,7 @@ func TestOneThingAtATime(t *testing.T) {
 		state := browsing()
 		for i := range state.Profiles {
 			state.Profiles[i].Syntax = planner().Profiles[0].Syntax
+			state.Profiles[i].Syntax.Measured = []string{"select"}
 			state.Profiles[i].AutoReconnect = random.IntN(2) == 0
 		}
 		plans, queries := []task{}, []task{}
@@ -270,7 +334,7 @@ func TestOneThingAtATime(t *testing.T) {
 		for range 40 {
 			switch random.IntN(9) {
 			case 0, 1:
-				do(wantPlan)
+				do([]Event{wantPlan, QueryRequested{Text: "select 1", For: ToMeasure}}[random.IntN(2)])
 			case 2:
 				do(request)
 			case 3:

@@ -37,9 +37,10 @@ type Run struct {
 	Total      int   // the rows there are, if more than we read; 0 if unknown
 	Widths     []int // of the result's columns, in cells
 
-	Widest      int // the most cells a column can take, or 0 for the usual
-	Row, Column int // the cursor
-	Top, Left   int // the first row and column in sight
+	Widest      int  // the most cells a column can take, or 0 for the usual
+	HideNull    bool // null means only that there is nothing to tell
+	Row, Column int  // the cursor
+	Top, Left   int  // the first row and column in sight
 }
 
 // queryLimit keeps a careless SELECT from filling the memory.
@@ -47,7 +48,7 @@ var queryLimit = db.Limit{Rows: 1000, Bytes: 64 << 20}
 
 func (r Run) active() bool { return r.Status == Running || r.Status == Cancelling }
 
-// requestQuery runs or explains what the user pointed at in the editor.
+// requestQuery runs, explains or measures what the user pointed at in the editor.
 func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	if Asking(state) || state.Saving.Open { // the answer must not be to something else than was read
 		return state, nil
@@ -55,10 +56,6 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	statement := strings.TrimSpace(event.Text)
 	if !event.Selected && state.Connection.familiar() {
 		statement = sqltext.At(event.Text, event.Cursor, currentProfile(state).Syntax)
-	}
-	purpose, problem := "run", ""
-	if event.Explain {
-		purpose, problem = "explain", explainable(statement, currentSyntax(state))
 	}
 	switch {
 	case state.Run.active():
@@ -74,16 +71,10 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 		state.Notice = "Not connected. Choose a connection in the sidebar."
 		return state, nil
 	case statement == "":
-		state.Notice = "No statement here to " + purpose + "."
+		state.Notice = "No statement here to " + string(event.For) + "."
 		return state, nil
-	case problem != "":
-		state.Notice = problem
-		return state, nil
-	case event.Explain && state.Connection.Status != Connected:
-		state, effects, _ := reopenFor(state, Next{Plan: statement})
-		return state, effects
-	case event.Explain:
-		return explain(state, statement)
+	case event.For != ToRun:
+		return requestPlan(state, statement, event.For == ToMeasure)
 	case state.Connection.Status != Connected:
 		state, effects, _ := reopenFor(state, nextStatement(statement, currentProfile(state).Syntax))
 		return state, effects

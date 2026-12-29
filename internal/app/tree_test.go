@@ -183,7 +183,7 @@ func TestTreeSurvivesReloading(t *testing.T) {
 		t.Errorf("after dropping the selected one, got:\n%s\nwant:\n%s", got, want)
 	}
 	seen, _ := play(browsing(), keys("j j"))
-	lost, _ := play(browsing(), append(keys("j j"), QueryRequested{Text: "x", Selected: true}, QueryFailed{ID: 1, ConnectionLost: true}))
+	lost, _ := play(browsing(), append(keys("j j"), QueryRequested{Text: "x", Selected: true, For: ToRun}, QueryFailed{ID: 1, ConnectionLost: true}))
 	if got := outline(lost); got != outline(seen) { // it is still there, and one query away
 		t.Errorf("after losing the connection, got:\n%s", got)
 	}

@@ -354,14 +354,13 @@ func TestTooManyNames(t *testing.T) {
 	}
 	s := opened.(*session)
 	t.Cleanup(func() { _ = s.Close() })
-	const name = "nvsql_too_many"
+	name := fmt.Sprintf("nvsql_too_many_%d", time.Now().UnixNano()) // other test runs may share the server
 	run := func(statement string) {
 		t.Helper()
 		if _, err := s.Run(t.Context(), statement, db.Limit{Rows: 1, Bytes: 100}); err != nil {
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}
-	run("drop database if exists " + name)
 	run("create database " + name)
 	t.Cleanup(func() { _, _ = s.pool.Exec("drop database " + name) })
 	run("create table " + name + ".a (x int, y int)")

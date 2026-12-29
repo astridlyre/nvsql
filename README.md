@@ -142,6 +142,7 @@ These get you started:
 |                   | `ctrl+w p`                   | go back to the pane before                           |
 | Query             | `enter`                      | run the statement under the cursor, or the selection |
 |                   | `gK`                         | show the plan of that statement, without running it  |
+|                   | `g` `enter`                  | run it, and show the plan with what really happened  |
 |                   | `ctrl+c`                     | cancel the running query or plan                     |
 | Sidebar           | `enter`                      | connect, or open and close                           |
 |                   | `i`                          | show a table's indexes                               |
@@ -166,6 +167,13 @@ back to the last result, and `y c` copies a step that doesn't fit.
 
 Nothing is changed. But to make a plan, MySQL may already work out small
 subqueries, so it can take a moment.
+
+`g` `enter` does run the statement, but shows how each step went instead of the
+rows. This takes as long as running it. Compare `expected` with `rows`: where they
+are far apart, the database planned with wrong numbers. Both are for one loop,
+while `ms` is the time of all loops, with that of the steps below. The time in the
+heading is that of the whole statement. Statements that may change something are
+refused, and SQLite can't do this.
 
 ### In the editor
 

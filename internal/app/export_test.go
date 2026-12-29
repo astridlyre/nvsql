@@ -20,7 +20,7 @@ func having(statement string, truncated bool) State {
 	result.Truncated = truncated
 	start := careful()
 	start.PromptForMutations = false
-	state, _ := play(start, append([]Event{QueryRequested{Text: statement, Selected: true}, QueryFinished{ID: 1, Result: result}}, keys("ctrl+w j")...))
+	state, _ := play(start, append([]Event{QueryRequested{Text: statement, Selected: true, For: ToRun}, QueryFinished{ID: 1, Result: result}}, keys("ctrl+w j")...))
 	return state
 }
 
@@ -228,7 +228,7 @@ func exporting(t *testing.T) State {
 func TestWhileExporting(t *testing.T) {
 	state := exporting(t)
 	id := state.Exporting.ID
-	if after, effects := play(state, []Event{QueryRequested{Text: "select 2", Selected: true}}); effects != nil || after.Run.ID != 1 || !strings.Contains(after.Notice, "export") {
+	if after, effects := play(state, []Event{QueryRequested{Text: "select 2", Selected: true, For: ToRun}}); effects != nil || after.Run.ID != 1 || !strings.Contains(after.Notice, "export") {
 		t.Errorf("a query: %#v, %q", effects, after.Notice)
 	}
 	if after, effects := play(state, keys("e j")); effects != nil || after.Saving.Open || after.Notice == "" {
@@ -263,7 +263,7 @@ func TestWhileExporting(t *testing.T) {
 	}
 
 	// The next connection has nothing to do with it.
-	other, _ := play(state, append(keys("ctrl+w h j enter"), ConnectionOpened{ID: 2}, QueryRequested{Text: "select 2", Selected: true}))
+	other, _ := play(state, append(keys("ctrl+w h j enter"), ConnectionOpened{ID: 2}, QueryRequested{Text: "select 2", Selected: true, For: ToRun}))
 	if other.Connection.ID != 2 || other.Run.Status != Running {
 		t.Errorf("another connection has to wait: %+v, %q", other.Connection, other.Notice)
 	}
@@ -281,7 +281,7 @@ func TestCounting(t *testing.T) {
 		state.PromptForMutations = false
 		result := table(3, 2)
 		result.Truncated = truncated
-		_, effects := play(state, []Event{QueryRequested{Text: statement, Selected: true}, QueryFinished{ID: 1, Result: result}})
+		_, effects := play(state, []Event{QueryRequested{Text: statement, Selected: true, For: ToRun}, QueryFinished{ID: 1, Result: result}})
 		return slices.DeleteFunc(effects, func(e Effect) bool { _, count := e.(CountRows); return !count })
 	}
 	if got := finish("select 1", true); !reflect.DeepEqual(got, []Effect{CountRows{Run: 1, Connection: 1, Statement: "select 1", Columns: 2, Within: countPatience}}) {
@@ -298,7 +298,7 @@ func TestCounting(t *testing.T) {
 	if state.Run.Total != 5000 {
 		t.Errorf("total %d", state.Run.Total)
 	}
-	state, _ = play(state, []Event{QueryRequested{Text: "select 2", Selected: true}, RowsCounted{Run: 1, Rows: 5000}})
+	state, _ = play(state, []Event{QueryRequested{Text: "select 2", Selected: true, For: ToRun}, RowsCounted{Run: 1, Rows: 5000}})
 	if state.Run.Total != 0 {
 		t.Error("the total of another query")
 	}
@@ -340,7 +340,7 @@ func TestExportsAreSafe(t *testing.T) {
 			case 3:
 				event = ExportFailed{ID: id, Problem: "x", ConnectionLost: random.IntN(3) == 0}
 			case 4:
-				event = QueryRequested{Text: statements[random.IntN(3)], Selected: true}
+				event = QueryRequested{Text: statements[random.IntN(3)], Selected: true, For: ToRun}
 			case 5:
 				event = QueryFinished{ID: state.Run.ID, Result: db.Result{Columns: []string{"a"}, Rows: table(2, 1).Rows, Truncated: true}}
 			case 6:

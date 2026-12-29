@@ -31,7 +31,7 @@ func steady(auto bool) State {
 	return state
 }
 
-func reads(text string) QueryRequested { return QueryRequested{Text: text, Selected: true} }
+func reads(text string) QueryRequested { return QueryRequested{Text: text, Selected: true, For: ToRun} }
 
 func opening(state State) OpenConnection {
 	return OpenConnection{ID: state.Connection.ID, Profile: currentProfile(state)}

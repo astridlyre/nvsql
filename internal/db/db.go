@@ -66,6 +66,24 @@ type Step struct {
 	// Rows and Cost are estimates, for one time that the step is carried out.
 	// They are numbers, or null if the database doesn't tell.
 	Rows, Cost Value
+	// Measured has what really happened, if the statement ran.
+	Measured Measured
+}
+
+// Measured is how a step went. All are numbers, or null if there is nothing to
+// tell.
+type Measured struct {
+	Rows   Value // each time, on average
+	Loops  Value // how often it was carried out; 0 if never
+	Millis Value // the time for all loops, with that of the steps below
+}
+
+// Measurer is a Session that can run a statement and say how each step went. It
+// is optional.
+type Measurer interface {
+	// Measure is like Explain, but does run the statement, and drops the result.
+	// It refuses statements that may change something.
+	Measure(ctx context.Context, statement string) ([]Step, error)
 }
 
 // Streamer is a Session that can hand over a result of any size. It is

@@ -53,6 +53,8 @@ func TestExplainKeys(t *testing.T) {
 	for _, step := range []struct{ name, keys, want string }{
 		{"under the cursor", "1G0gK", "explain 0 false select 1;\nselect 2;"},
 		{"a selection", "2GVgK", "explain 0 true select 2;"},
+		{"measuring", "1G0g<CR>", "measure 0 false select 1;\nselect 2;"},
+		{"measuring a selection", "2GVg<CR>", "measure 0 true select 2;"},
 	} {
 		s.Input(step.keys)
 		if got := s.asked(step.name); got != step.want {

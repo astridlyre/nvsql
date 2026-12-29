@@ -11,6 +11,7 @@ type Next struct {
 	Statement string // changes nothing, so it can run without another look
 	Held      bool   // there was one that may change something, and it won't run
 	Plan      string // the statement to explain
+	Measure   bool   // and to run, for the real numbers
 	Aspect    Aspect // to show of Node
 	Node      Node
 }
@@ -108,7 +109,7 @@ func reopened(state State, next Next) (State, []Effect) {
 	case next.Statement != "":
 		return run(state, next.Statement)
 	case next.Plan != "":
-		return explain(state, next.Plan)
+		return explain(state, next.Plan, next.Measure)
 	case next.Aspect != "" && state.Focus == Sidebar && state.Selected == next.Node:
 		return inspect(state, next.Aspect)
 	}

@@ -40,7 +40,7 @@ func (f *fakeDB) saw(event string) func(string) bool {
 }
 
 func (f *fakeDB) Describe() db.Description {
-	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Reading: map[string][]string{"many": nil, "slowly": nil}, Explained: []string{"select"}}}
+	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Reading: map[string][]string{"many": nil, "slowly": nil, "select": nil}, Explained: []string{"select"}, Measured: []string{"select"}}}
 }
 
 func (f *fakeDB) Open(ctx context.Context, target db.Target) (db.Session, error) {
@@ -109,6 +109,11 @@ func (s fakeSession) Explain(ctx context.Context, statement string) ([]db.Step, 
 		return nil, ctx.Err()
 	}
 	return []db.Step{{Text: "Table scan on " + strings.TrimPrefix(statement, "select ")}}, nil
+}
+
+func (s fakeSession) Measure(_ context.Context, statement string) ([]db.Step, error) {
+	s.db.record("measure " + statement)
+	return []db.Step{{Text: "Really scanned", Measured: db.Measured{Loops: db.Value{Kind: db.Number, Text: "1"}}}}, nil
 }
 
 // Stream gives "many" 5,000 rows; "slowly" goes on until it is cancelled.

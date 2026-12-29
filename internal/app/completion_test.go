@@ -16,7 +16,7 @@ func TestSchemaIsLoaded(t *testing.T) {
 	state.Profiles[0].Syntax = sqltext.Syntax{Reshaping: []string{"create"}}
 	load := LoadSchema{Connection: 1}
 	runs := func(statement string, answer Event) []Event {
-		return []Event{QueryRequested{Text: statement, Selected: true}, answer}
+		return []Event{QueryRequested{Text: statement, Selected: true, For: ToRun}, answer}
 	}
 	tests := []struct {
 		name   string

@@ -119,6 +119,7 @@ Create a package only when a test needs it.
 - `gK` sends the statement like Enter does, and `app/explain.go` shows the plan as a `Detail`. A `Binding` marked `Inside` is only described: Neovim must get its keys at once, or `fg` would wait for another key.
 - `db.Explainer` is optional and uses the session, so that temporary tables count. MySQL works out some subqueries while it plans: a plan can be slow, can be cancelled, and keeps the session busy (`state.Planning`) until the answer comes, also after the user has closed it.
 - An adapter returns `db.Step`s, never the database's own text. `Syntax.Explained` lists what has a plan.
+- `g Enter` (`db.Measurer`) runs the statement, so it refuses whatever `sqltext.Changes` says may change something, whatever `prompt_for_mutations` is. Only the purpose `ToRun` runs a statement as it is: a new purpose must not fall through to running.
 - MySQL has a tree for reading, but not for most changes; those use the older table.
 
 ### Loading

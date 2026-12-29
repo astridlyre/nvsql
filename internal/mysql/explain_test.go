@@ -100,3 +100,44 @@ func TestSlowPlanCanBeCancelled(t *testing.T) {
 		t.Errorf("the session is gone: %v", err)
 	}
 }
+
+func TestReadMeasuredTree(t *testing.T) {
+	number := func(text string) db.Value { return db.Value{Kind: db.Number, Text: text} }
+	got := readTree(`-> Sort: zb.n  (actual time=0.0213..0.0214 rows=2 loops=1)
+    -> Filter: (za.n > 1)  (cost=517..540 rows=1) (actual time=858e-6..0.00211 rows=1.5e+3 loops=1000)
+        -> Table scan on za  (cost=1.3 rows=3) (never executed)
+`)
+	want := []db.Step{step(0, "", "", "Sort: zb.n"), step(1, "1", "540", "Filter: (za.n > 1)"), step(2, "3", "1.3", "Table scan on za")}
+	want[0].Measured = db.Measured{Rows: number("2"), Loops: number("1"), Millis: number("0.021")}
+	want[1].Measured = db.Measured{Rows: number("1500"), Loops: number("1000"), Millis: number("2.110")}
+	want[2].Measured = db.Measured{Loops: number("0")}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// MySQL itself would take these.
+func TestChangesAreNotMeasured(t *testing.T) {
+	session, err := Adapter{}.Open(t.Context(), server(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	for _, statement := range []string{
+		"create temporary table measured_a (id int primary key)", "create temporary table measured_b (id int primary key)",
+		"insert into measured_a values (1)", "insert into measured_b values (1)",
+	} {
+		if _, err := session.Run(t.Context(), statement, db.Limit{Rows: 1, Bytes: 100}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, statement := range []string{
+		"delete a from measured_a a join measured_b b using (id)",
+		"update measured_a a join measured_b b using (id) set a.id = 7",
+		"with x as (select 1 as id) delete a from measured_a a join x using (id)",
+	} {
+		if steps, err := session.(db.Measurer).Measure(t.Context(), statement); err == nil {
+			t.Errorf("%s: %+v", statement, steps)
+		}
+	}
+}

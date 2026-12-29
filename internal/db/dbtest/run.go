@@ -324,6 +324,44 @@ func (s Subject) explains(t *testing.T) {
 	session.must("select n from nvsql_plans", plenty) // still the same session
 }
 
+// measures applies to adapters that can run a statement to see how that goes.
+func (s Subject) measures(t *testing.T) {
+	session := s.session(t)
+	measured := s.Adapter.Describe().Syntax.Measured
+	measurer, ok := session.db.(db.Measurer)
+	if ok != (len(measured) > 0) {
+		t.Errorf("can measure: %v, but says %q", ok, measured)
+	}
+	if !ok {
+		t.Skip("can't measure")
+	}
+	session.must("create temporary table nvsql_measured (id integer not null primary key, n integer)", plenty)
+	session.must("insert into nvsql_measured values (1, 1), (2, 2), (3, 3)", plenty)
+	steps, err := measurer.Measure(timeout(t), "select * from nvsql_measured where n < 3")
+	if err != nil || len(steps) == 0 {
+		t.Fatalf("%v, %+v", err, steps)
+	}
+	if got := steps[0].Measured; got.Rows.Text != "2" || got.Loops.Text != "1" || got.Millis.Kind != db.Number {
+		t.Errorf("first step: %+v", steps[0])
+	}
+	for _, change := range []string{"delete from nvsql_measured", "update nvsql_measured set n = 0", "with x as (select 1) delete from nvsql_measured"} {
+		if _, err := measurer.Measure(timeout(t), change); err == nil {
+			t.Errorf("accepted %q", change)
+		}
+	}
+	if got := session.must("select sum(n) from nvsql_measured", plenty); got.Rows[0][0].Text != "6" {
+		t.Errorf("measuring changed something: the sum is %+v", got.Rows[0][0])
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(200*time.Millisecond, cancel)
+	begin := time.Now()
+	if _, err := measurer.Measure(ctx, s.Endless); !errors.Is(err, context.Canceled) || time.Since(begin) > 5*time.Second {
+		t.Errorf("cancelled: %v after %v", err, time.Since(begin))
+	}
+	session.must("select n from nvsql_measured", plenty) // still the same session
+}
+
 // inspectsTables applies to adapters that can say more about a table.
 func (s Subject) inspectsTables(t *testing.T) {
 	session := s.session(t)

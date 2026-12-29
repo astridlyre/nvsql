@@ -91,6 +91,7 @@ const (
 	CopyNamedCSV     Action = "copy row as CSV with names"
 	RunStatement     Action = "run statement"     // carried out by Neovim
 	ExplainStatement Action = "explain statement" // carried out by Neovim
+	MeasureStatement Action = "measure statement" // carried out by Neovim
 	CancelQuery      Action = "cancel query"
 	ConfirmRun       Action = "confirm run"
 	DeclineRun       Action = "decline run"
@@ -249,6 +250,7 @@ var Default = []Binding{
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: true},
 	{In: []Context{Query}, Keys: []string{"gK"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: true},
+	{In: []Context{Query}, Keys: []string{"g enter"}, Action: MeasureStatement, Help: "run and explain", Inside: true},
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: true},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
 	{In: []Context{Query, Reading, Grid, Detail}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},

@@ -35,6 +35,8 @@ type Syntax struct {
 	Reading map[string][]string
 	// Explained are the statements that have a plan, by their first word.
 	Explained []string
+	// Measured are those that can also run to see how the plan works out.
+	Measured []string
 }
 
 // Snippet is a piece of SQL to fill in.

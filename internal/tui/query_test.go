@@ -190,6 +190,12 @@ func TestExplainEndToEnd(t *testing.T) {
 		t.Error("the statement ran")
 	}
 
+	term.typeKeys("g\r")
+	term.waitFor("Really scanned")
+	if fake.saw("run select")("") {
+		t.Error("the statement also ran by itself")
+	}
+
 	// A slow one can be stopped, and leaves the session to the next query.
 	term.typeKeys("ccselect wait" + esc + "gK")
 	term.waitFor("ctrl+c cancels")

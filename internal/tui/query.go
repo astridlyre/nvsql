@@ -120,8 +120,14 @@ func (s *shell) runQuery(effect app.RunQuery) tea.Cmd {
 }
 
 func (s *shell) explain(effect app.Explain) tea.Cmd {
-	explainer, ok := s.sessions[effect.Connection].(db.Explainer)
-	if !ok {
+	var plan func(context.Context, string) ([]db.Step, error)
+	if explainer, ok := s.sessions[effect.Connection].(db.Explainer); ok && !effect.Measure {
+		plan = explainer.Explain
+	}
+	if measurer, ok := s.sessions[effect.Connection].(db.Measurer); ok && effect.Measure {
+		plan = measurer.Measure
+	}
+	if plan == nil {
 		return func() tea.Msg {
 			return app.ExplainFailed{ID: effect.ID, Problem: "nvsql can't explain statements here"}
 		}
@@ -131,15 +137,16 @@ func (s *shell) explain(effect app.Explain) tea.Cmd {
 		defer end()
 		wait()
 		begin := time.Now()
-		steps, err := explainer.Explain(ctx, effect.Statement)
-		s.config.Logger.Info("plan ended", "took", time.Since(begin), "steps", len(steps), "failed", err != nil)
+		steps, err := plan(ctx, effect.Statement)
+		took := time.Since(begin)
+		s.config.Logger.Info("plan ended", "took", took, "steps", len(steps), "failed", err != nil)
 		if err != nil { // not logged, as it may quote the statement
 			return app.ExplainFailed{
 				ID: effect.ID, Problem: err.Error(),
 				Cancelled: errors.Is(err, context.Canceled), ConnectionLost: errors.Is(err, db.ErrSessionLost),
 			}
 		}
-		return app.Explained{ID: effect.ID, Steps: steps}
+		return app.Explained{ID: effect.ID, Steps: steps, Took: took}
 	}
 }
 

@@ -16,6 +16,9 @@ import (
 // explained are the statements that MySQL has a plan for.
 var explained = []string{"select", "with", "table", "values", "insert", "replace", "update", "delete"}
 
+// measured are those that can run to be measured, if they change nothing.
+var measured = []string{"select", "with", "table"}
+
 // unknownFormat is the number of the error of servers that draw no trees: MySQL
 // before 8.0.16 and MariaDB.
 const unknownFormat = 1791
@@ -44,9 +47,30 @@ func (s *session) Explain(ctx context.Context, statement string) ([]db.Step, err
 	return readTable(result), nil
 }
 
-// treeLine is a step: "    -> Table scan on t  (cost=0.35..0.7 rows=2)". Of two
-// costs, the second is that of all rows.
-var treeLine = regexp.MustCompile(`^( *)-> (.*?)(?:  \(cost=(?:[^ .]*(?:\.[^ .]+)?\.\.)?([^ )]+)(?: rows=([^ )]+))?\))?$`)
+// Measure implements db.Measurer, for MySQL 8.0.18 and later. MySQL also accepts
+// some statements that change tables here, so we refuse those.
+func (s *session) Measure(ctx context.Context, statement string) ([]db.Step, error) {
+	if sqltext.Changes(statement, syntax) {
+		return nil, errors.New("not run, because it may change something")
+	}
+	result, err := s.Run(ctx, "explain analyze "+sqltext.Bare(statement, syntax), planLimit)
+	if err != nil {
+		return nil, err
+	}
+	if len(result.Rows) == 1 {
+		if steps := readTree(result.Rows[0][0].Text); len(steps) > 0 {
+			return steps, nil
+		}
+	}
+	return nil, errors.New("the server measured nothing")
+}
+
+// treeLine is a step: "    -> Table scan on t  (cost=0.35..0.7 rows=2)", maybe
+// with " (actual time=0.02..0.03 rows=2 loops=1)" or " (never executed)". Of two
+// costs or times, the second is that of all rows.
+var treeLine = regexp.MustCompile(`^( *)-> (.*?)` +
+	`(?:  \(cost=(?:[^ ]+\.\.)?([^ )]+)(?: rows=([^ )]+))?\))?` +
+	`(?:  ?\(actual time=(?:[^ ]+\.\.)?([^ )]+) rows=([^ )]+) loops=([^ )]+)\)|  ?(\(never executed\)))?$`)
 
 // readTree reads the answer to EXPLAIN FORMAT=TREE. It is empty if there is no
 // tree in it.
@@ -59,6 +83,7 @@ func readTree(text string) []db.Step {
 		}
 		steps = append(steps, db.Step{
 			Depth: len(parts[1]) / treeIndent, Text: strings.TrimSpace(parts[2]), Cost: estimate(parts[3]), Rows: estimate(parts[4]),
+			Measured: readMeasured(parts[5], parts[6], parts[7], parts[8] != ""),
 		})
 	}
 	return steps
@@ -82,6 +107,20 @@ func joinSteps(lines []string) []string {
 		steps[len(steps)-1] += " " + line
 	}
 	return steps
+}
+
+// readMeasured turns the time of one loop into that of all.
+func readMeasured(millis, rows, loops string, never bool) db.Measured {
+	if never {
+		return db.Measured{Loops: db.Value{Kind: db.Number, Text: "0"}}
+	}
+	measured := db.Measured{Rows: estimate(rows), Loops: estimate(loops)}
+	time, err := strconv.ParseFloat(millis, 64)
+	count, problem := strconv.ParseFloat(loops, 64)
+	if err == nil && problem == nil {
+		measured.Millis = db.Value{Kind: db.Number, Text: strconv.FormatFloat(time*count, 'f', 3, 64)}
+	}
+	return measured
 }
 
 // estimate turns 1.02e+6 into 1020000.

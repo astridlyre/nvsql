@@ -34,7 +34,7 @@ func table(rows, columns int) db.Result {
 	return result
 }
 
-var request = QueryRequested{Text: "select 1; select 2", Cursor: 12}
+var request = QueryRequested{Text: "select 1; select 2", Cursor: 12, For: ToRun}
 
 func TestRunning(t *testing.T) {
 	run := func(id int) RunQuery {
@@ -49,10 +49,10 @@ func TestRunning(t *testing.T) {
 		wantNotice string
 	}{
 		{name: "the statement under the cursor", events: []Event{request}, want: []Effect{run(1)}, wantStatus: Running},
-		{name: "a selection as it is", events: []Event{QueryRequested{Text: " a; b;\n", Selected: true}},
+		{name: "a selection as it is", events: []Event{QueryRequested{Text: " a; b;\n", Selected: true, For: ToRun}},
 			want: []Effect{RunQuery{ID: 1, Connection: 1, Statement: "a; b;", Limit: queryLimit}}, wantStatus: Running},
-		{name: "nothing there", events: []Event{QueryRequested{Text: "\n\nselect 1"}}, wantNotice: "No statement"},
-		{name: "blank selection", events: []Event{QueryRequested{Text: " \n", Selected: true}}, wantNotice: "No statement"},
+		{name: "nothing there", events: []Event{QueryRequested{Text: "\n\nselect 1", For: ToRun}}, wantNotice: "No statement"},
+		{name: "blank selection", events: []Event{QueryRequested{Text: " \n", Selected: true, For: ToRun}}, wantNotice: "No statement"},
 		{name: "not connected", start: New(local), events: []Event{request}, wantNotice: "Not connected"},
 		{name: "one at a time", events: []Event{request, request}, want: []Effect{run(1)}, wantStatus: Running, wantNotice: "still running"},
 		{name: "one after another", events: []Event{request, QueryFinished{ID: 1}, request}, want: []Effect{run(1), run(2)}, wantStatus: Running},
@@ -118,7 +118,7 @@ func TestResultIsKept(t *testing.T) {
 }
 
 func TestNoticeLastsUntilTheNextKey(t *testing.T) {
-	state, _ := play(connected(), append([]Event{QueryRequested{}}, keys("j")...))
+	state, _ := play(connected(), append([]Event{QueryRequested{For: ToRun}}, keys("j")...))
 	if state.Notice != "" {
 		t.Errorf("notice = %q", state.Notice)
 	}

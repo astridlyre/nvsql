@@ -21,11 +21,12 @@ local function warn(text)
 end
 
 for _, map in ipairs({
-  { key = '<CR>', explain = false, does = 'Run' },
-  { key = 'gK', explain = true, does = 'Explain' },
+  { key = '<CR>', purpose = 'run', does = 'Run' },
+  { key = 'g<CR>', purpose = 'measure', does = 'Run and explain' },
+  { key = 'gK', purpose = 'explain', does = 'Explain' },
 }) do
   local function send(lines, cursor, selected)
-    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, map.explain)
+    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, map.purpose)
   end
 
   vim.keymap.set('n', map.key, function()

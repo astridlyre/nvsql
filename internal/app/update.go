@@ -311,7 +311,7 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return confirm(state)
 	case keymap.DeclineRun:
 		return decline(state), nil
-	case keymap.RunStatement, keymap.ExplainStatement, keymap.CloseTab: // Neovim acts on these
+	case keymap.RunStatement, keymap.ExplainStatement, keymap.MeasureStatement, keymap.CloseTab: // Neovim acts on these
 	case keymap.ShowKeys:
 		state.Keys = true
 	case keymap.GiveUp:

@@ -30,6 +30,9 @@ func drawResults(state app.State, width, height int) string {
 		text := "Loading"
 		if state.Planning.Active && state.Planning.ID == run.ID {
 			text = "Planning, ctrl+c cancels"
+			if state.Planning.Measure {
+				text = "Running, ctrl+c cancels"
+			}
 		}
 		message = loading(state, app.LoadingDetail, text)
 	case run.Status == app.Running:
@@ -112,7 +115,11 @@ func drawTable(run app.Run, look tableLook, width, height int, focused bool) str
 			case value.Kind == db.Null:
 				s = null
 			}
-			cells = append(cells, s.Render(cell(grid.TextUpTo(value, cmp.Or(run.Widest, grid.MaxWidth)), run.Widths[x], value.Kind == db.Number)))
+			shown := grid.TextUpTo(value, cmp.Or(run.Widest, grid.MaxWidth))
+			if value.Kind == db.Null && run.HideNull {
+				shown = ""
+			}
+			cells = append(cells, s.Render(cell(shown, run.Widths[x], value.Kind == db.Number)))
 		}
 		lines = append(lines, joinCells(cells, text, width))
 	}
@@ -165,6 +172,9 @@ func resultsSummary(state app.State) string {
 		parts = append(parts, grid.Clean(state.Detail.Title))
 		if state.Detail.Run.Status == app.Failed {
 			parts = append(parts, "failed")
+		}
+		if state.Detail.Run.Took > 0 {
+			parts = append(parts, duration(state.Detail.Run.Took))
 		}
 		return strings.Join(parts, "  ")
 	}

@@ -113,6 +113,7 @@ type Explain struct {
 	ID         int
 	Connection int
 	Statement  string
+	Measure    bool // run it, and tell how that went
 }
 
 // CancelExplain stops that. The answer is still ExplainFailed, or Explained if
