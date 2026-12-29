@@ -112,6 +112,10 @@ func TestCompletionEndToEnd(t *testing.T) {
 	term.waitFor("customers table")
 	term.typeKeys("\x19 c where c.")
 	term.waitFor("email column text")
+	term.typeKeys(esc + "ccselect * from locked l join customers c on c")
+	term.waitFor("c.lock = l.id")
+	term.typeKeys("\x19")
+	term.waitFor("on c.lock =") // the line wraps here
 	if strings.Contains(term.logs.String(), "customers") {
 		t.Errorf("the log contains what was typed:\n%s", term.logs)
 	}

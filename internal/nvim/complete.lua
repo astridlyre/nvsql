@@ -9,7 +9,7 @@ local filetypes = { 'sql', 'mysql' }
 local max_lines, max_bytes = 500, 100000
 
 -- The language server protocol has fixed kinds, without tables.
-local kinds = { column = 5, table = 7, view = 8, alias = 6, database = 9, ['function'] = 3, keyword = 14, procedure = 3, event = 23, snippet = 15 }
+local kinds = { column = 5, table = 7, view = 8, alias = 6, database = 9, ['function'] = 3, keyword = 14, procedure = 3, event = 23, join = 18, snippet = 15 }
 
 -- Returns a function that passes on requests of one kind, or gives the empty
 -- answer when there is too much text.

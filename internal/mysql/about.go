@@ -25,9 +25,10 @@ const (
 	join information_schema.referential_constraints r
 	  on r.constraint_schema = k.constraint_schema and r.constraint_name = k.constraint_name and r.table_name = k.table_name
 	where `
-	refersTo   = listReferences + `k.table_schema = ? and k.table_name = ? and k.referenced_table_name is not null` + inOrder
-	referredBy = listReferences + `k.referenced_table_schema = ? and k.referenced_table_name = ?` + inOrder
-	inOrder    = ` order by k.table_schema, k.table_name, k.constraint_name, k.ordinal_position`
+	allReferences = listReferences + `k.referenced_table_name is not null` + inOrder
+	refersTo      = listReferences + `k.table_schema = ? and k.table_name = ? and k.referenced_table_name is not null` + inOrder
+	referredBy    = listReferences + `k.referenced_table_schema = ? and k.referenced_table_name = ?` + inOrder
+	inOrder       = ` order by k.table_schema, k.table_name, k.constraint_name, k.ordinal_position`
 
 	listTriggers = `
 	select trigger_schema, trigger_name, lower(concat(action_timing, ' ', event_manipulation))
@@ -117,25 +118,41 @@ func addIndex(indexes []db.Index, rows *sql.Rows) ([]db.Index, error) {
 // addReference adds a column to the last reference, or starts another one. there
 // says that the other table is the one referred to.
 func addReference(references []db.Reference, rows *sql.Rows, there bool) ([]db.Reference, error) {
-	var name, from, to, deleting, updating string
-	here, other := db.Object{Kind: db.BaseTable}, db.Object{Kind: db.BaseTable}
-	if err := rows.Scan(&name, &here.Namespace, &here.Name, &other.Namespace, &other.Name, &from, &to, &deleting, &updating); err != nil {
+	row, err := scanReference(rows)
+	if err != nil {
 		return nil, err
 	}
+	other := row.there
 	if !there {
-		other = here
+		other = row.here
 	}
-	if last := len(references) - 1; last >= 0 && references[last].Name == name && references[last].Other == other {
-		references[last].From, references[last].To = append(references[last].From, from), append(references[last].To, to)
-		return references, nil
+	return row.addTo(references, other), nil
+}
+
+// referenceRow is one column of a foreign key.
+type referenceRow struct {
+	name, from, to, deleting, updating string
+	here, there                        db.Object
+}
+
+func scanReference(rows *sql.Rows) (referenceRow, error) {
+	r := referenceRow{here: db.Object{Kind: db.BaseTable}, there: db.Object{Kind: db.BaseTable}}
+	err := rows.Scan(&r.name, &r.here.Namespace, &r.here.Name, &r.there.Namespace, &r.there.Name, &r.from, &r.to, &r.deleting, &r.updating)
+	return r, err
+}
+
+func (r referenceRow) addTo(references []db.Reference, other db.Object) []db.Reference {
+	if last := len(references) - 1; last >= 0 && references[last].Name == r.name && references[last].Other == other {
+		references[last].From, references[last].To = append(references[last].From, r.from), append(references[last].To, r.to)
+		return references
 	}
-	reference := db.Reference{Name: name, Other: other, From: []string{from}, To: []string{to}}
-	for _, rule := range []struct{ when, does string }{{"on delete ", deleting}, {"on update ", updating}} {
+	reference := db.Reference{Name: r.name, Other: other, From: []string{r.from}, To: []string{r.to}}
+	for _, rule := range []struct{ when, does string }{{"on delete ", r.deleting}, {"on update ", r.updating}} {
 		if !slices.Contains(usual, rule.does) {
 			reference.Details = append(reference.Details, rule.when+rule.does)
 		}
 	}
-	return append(references, reference), nil
+	return append(references, reference)
 }
 
 func addTrigger(triggers []db.TableTrigger, rows *sql.Rows) ([]db.TableTrigger, error) {

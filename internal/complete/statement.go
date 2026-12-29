@@ -162,6 +162,7 @@ type statement struct {
 	position position
 	sources  []source
 	withs    []source
+	joining  []source // right after ON: the tables it can be about, the joined one last
 }
 
 // follows says what comes after a word, as far as that differs from an
@@ -189,8 +190,9 @@ var (
 // place is where in a statement we are, for one level of parentheses.
 type place struct {
 	position position
-	inList   bool // in a list of tables
-	named    bool // a table was just named, so an alias may follow
+	inList   bool  // in a list of tables
+	named    bool  // a table was just named, so an alias may follow
+	sources  []int // the tables of this SELECT so far, among those of the statement
 }
 
 // scan reads a statement and finds out about the position before items[at].
@@ -199,9 +201,16 @@ func scan(items []item, at int) statement {
 	now := place{position: keywords}
 	var outer []place
 	previous := ""
+	var joining []int
+	arrive := func() {
+		found.position = now.position
+		if previous == "on" {
+			joining = now.sources
+		}
+	}
 	for i, it := range items {
 		if i == at {
-			found.position = now.position
+			arrive()
 		}
 		word := it.word()
 		next, special := follows[word]
@@ -218,6 +227,7 @@ func scan(items []item, at int) statement {
 		case it.symbol == ")" && len(outer) > 0:
 			now, outer = outer[len(outer)-1], outer[:len(outer)-1]
 			if now.position == tables { // that was a subquery
+				now.sources = append(now.sources, len(found.sources))
 				found.sources = append(found.sources, source{})
 				now.position, now.named = keywords, true
 			}
@@ -237,7 +247,11 @@ func scan(items []item, at int) statement {
 		case slices.Contains(reserved, word):
 			now.position, now.named = expression, false
 			now.inList = now.inList && !slices.Contains(clauses, word)
+			if word == "select" { // also after UNION
+				now.sources = nil
+			}
 		case now.position == tables:
+			now.sources = append(now.sources, len(found.sources))
 			found.sources = append(found.sources, source{path: it.parts})
 			now.position, now.named = keywords, true
 		case now.named:
@@ -249,7 +263,10 @@ func scan(items []item, at int) statement {
 		previous = word
 	}
 	if at >= len(items) {
-		found.position = now.position
+		arrive()
+	}
+	for _, i := range joining {
+		found.joining = append(found.joining, found.sources[i])
 	}
 	// A subquery without a name can't be referred to.
 	found.sources = slices.DeleteFunc(found.sources, func(s source) bool { return s.name() == "" })

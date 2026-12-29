@@ -94,6 +94,7 @@ Create a package only when a test needs it.
 - Every request gets an answer, if only an empty one, because Neovim waits for it.
 - `Syntax.Phrases` lists which words follow each other, with slots such as `<table>` for names. While a phrase fits, only its words and names are offered. A test gives each phrase to the database's own parser.
 - `Syntax.Snippets` are pieces to fill in. A field left empty stays `<like this>`, which no database runs; a test checks that, and that a filled one is SQL. They come first in the menu, so `ctrl+y` accepts them; `maxSnippets` leaves room for the plain names below. `Column.Filled` columns are left out.
+- After `on`, `complete/joins.go` offers whole conditions from `Table.RefersTo`, which `Schema` loads for all tables at once. Only tables of the same `SELECT` count (`statement.joining`), and a key we don't fully know gives nothing: a wrong join returns wrong rows without a word.
 - `K` is a hover request to the same server; `complete.Describe` answers from the names we have loaded, so it also works while the connection is gone.
 - The menu opens by itself, so suggest nothing where no name can follow. The first one is selected for `ctrl+y`, but Enter must stay a new line.
 - Names come from `db.Lister`, which is optional and must not wait for a running query. `Schema.Partial` means that there were too many to load them all, and the sidebar says so. They load on connect, on `ctrl+l` in the sidebar, and after the statements in `Syntax.Reshaping`.

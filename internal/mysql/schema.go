@@ -56,6 +56,9 @@ func (s *session) schema(ctx context.Context, columnLimit, objectLimit int) (db.
 	if schema.Tables, fewerTables, err = tables(ctx, conn, schema.Current, columnLimit); err != nil {
 		return db.Schema{}, err
 	}
+	if err = addReferences(ctx, conn, schema.Tables); err != nil {
+		return db.Schema{}, err
+	}
 	schema.Objects, fewerObjects, err = objects(ctx, conn, objectLimit)
 	schema.Partial = fewerTables || fewerObjects
 	return schema, err
@@ -111,4 +114,28 @@ func objects(ctx context.Context, conn *sql.Conn, limit int) ([]db.Object, bool,
 		list = append(list, object)
 	}
 	return list, false, rows.Err()
+}
+
+// addReferences gives the tables their foreign keys. A key of a table that isn't
+// in the list is left out.
+func addReferences(ctx context.Context, conn *sql.Conn, tables []db.Table) error {
+	at := make(map[db.Object]int, len(tables))
+	for i, table := range tables {
+		at[table.Object()] = i
+	}
+	rows, err := conn.QueryContext(ctx, allReferences)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		row, err := scanReference(rows)
+		if err != nil {
+			return err
+		}
+		if i, ok := at[row.here]; ok {
+			tables[i].RefersTo = row.addTo(tables[i].RefersTo, row.there)
+		}
+	}
+	return rows.Err()
 }

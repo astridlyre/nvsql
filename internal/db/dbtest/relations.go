@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -38,6 +39,10 @@ func (s Subject) knowsRelations(t *testing.T) {
 	itself := db.Reference{Other: object(db.BaseTable, parent), From: []string{"up_b", "up_a"}, To: []string{"b", "a"}}
 	toParent, fromChild := ofChild, ofChild
 	toParent.Other, fromChild.Other = object(db.BaseTable, parent), object(db.BaseTable, child)
+	listed, err := session.db.(db.Lister).Schema(timeout(t))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, want := range map[string]db.About{
 		parent: {RefersTo: []db.Reference{itself}, ReferredBy: []db.Reference{itself, fromChild}, Triggers: []db.TableTrigger{{Object: object(db.Trigger, trigger), When: "after insert"}}},
 		child:  {RefersTo: []db.Reference{toParent}},
@@ -47,11 +52,15 @@ func (s Subject) knowsRelations(t *testing.T) {
 			t.Fatalf("About: %v", err)
 		}
 		got.Indexes = nil
-		for _, references := range [][]db.Reference{got.RefersTo, got.ReferredBy} {
-			for i := range references {
-				references[i].Name = "" // the database made it up, or has none
-			}
+		at := slices.IndexFunc(listed.Tables, func(t db.Table) bool { return t.Object() == object(db.BaseTable, name) })
+		if at < 0 {
+			t.Fatalf("%s isn't listed", name)
 		}
+		// Completion must not have to ask for each table.
+		if keys := unnamed(listed.Tables[at].RefersTo); !reflect.DeepEqual(keys, want.RefersTo) {
+			t.Errorf("%s is listed with\ngot  %+v\nwant %+v", name, keys, want.RefersTo)
+		}
+		got.RefersTo, got.ReferredBy = unnamed(got.RefersTo), unnamed(got.ReferredBy)
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\ngot  %+v\nwant %+v", name, got, want)
 		}
@@ -63,4 +72,13 @@ func (s Subject) knowsRelations(t *testing.T) {
 	}
 	session.must("drop trigger "+trigger, plenty)
 	session.must(definition, plenty) // the proof is that it makes the same again
+}
+
+// unnamed leaves out the names: the database made them up, or has none.
+func unnamed(references []db.Reference) []db.Reference {
+	references = slices.Clone(references)
+	for i := range references {
+		references[i].Name = ""
+	}
+	return references
 }

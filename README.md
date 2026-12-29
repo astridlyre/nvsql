@@ -31,7 +31,8 @@ PostgreSQL is planned.
 
 - **Write queries in Neovim**, with its own small config or
   [with yours](docs/neovim.md). Each connection's queries are saved for you.
-- **Complete names** of tables and columns as you type.
+- **Complete names** of tables and columns as you type, and whole joins from the
+  foreign keys.
 - **Look around:** tables, views, procedures and events, with their columns,
   indexes and definitions.
 - **Read a whole row**, with long texts in full and JSON laid out.

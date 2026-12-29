@@ -27,8 +27,10 @@ const (
 	  coalesce(f."to", (select name from pragma_table_info(f."table") where pk = f.seq + 1), ''), lower(f.on_delete), lower(f.on_update)
 	from sqlite_schema m, pragma_foreign_key_list(m.name) f
 	left join sqlite_schema t on t.type = 'table' and t.name = f."table" collate nocase
-	where m.type = 'table' and %s = %s collate nocase
+	where m.type = 'table'%s
 	order by m.name, f.id desc, f.seq`
+	refersTo   = ` and m.name = %s collate nocase`
+	referredBy = ` and f."table" = %s collate nocase`
 
 	listTriggers = `select name, sql from sqlite_schema where type = 'trigger' and tbl_name = %s collate nocase order by name`
 )
@@ -50,10 +52,10 @@ func (s *session) About(ctx context.Context, table db.Object) (db.About, error) 
 		add   func(row []string)
 	}{
 		{fmt.Sprintf(listIndexes, name), func(row []string) { about.Indexes = addIndex(about.Indexes, row) }},
-		{fmt.Sprintf(listReferences, "m.name", name), func(row []string) {
+		{fmt.Sprintf(listReferences, fmt.Sprintf(refersTo, name)), func(row []string) {
 			about.RefersTo = addReference(about.RefersTo, row, db.Object{Namespace: table.Namespace, Kind: db.BaseTable, Name: row[2]})
 		}},
-		{fmt.Sprintf(listReferences, `f."table"`, name), func(row []string) {
+		{fmt.Sprintf(listReferences, fmt.Sprintf(referredBy, name)), func(row []string) {
 			about.ReferredBy = addReference(about.ReferredBy, row, db.Object{Namespace: table.Namespace, Kind: db.BaseTable, Name: row[0]})
 		}},
 		{fmt.Sprintf(listTriggers, name), func(row []string) {
@@ -66,19 +68,28 @@ func (s *session) About(ctx context.Context, table db.Object) (db.About, error) 
 			return db.About{}, err
 		}
 		for _, row := range found.Rows {
-			texts := make([]string, len(row))
-			for i, value := range row {
-				texts[i] = value.Text
-			}
-			list.add(texts)
+			list.add(texts(row))
 		}
 	}
-	for _, references := range [][]db.Reference{about.RefersTo, about.ReferredBy} {
-		for i := range references {
-			references[i].Name = "" // the number has done its work
-		}
-	}
+	unnumber(about.RefersTo)
+	unnumber(about.ReferredBy)
 	return about, nil
+}
+
+func texts(row []db.Value) []string {
+	list := make([]string, len(row))
+	for i, value := range row {
+		list[i] = value.Text
+	}
+	return list
+}
+
+// unnumber takes away the numbers that stood in for names, once all columns are
+// in place.
+func unnumber(references []db.Reference) {
+	for i := range references {
+		references[i].Name = ""
+	}
 }
 
 func addIndex(indexes []db.Index, row []string) []db.Index {

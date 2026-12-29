@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -233,6 +234,13 @@ func TestAboutOddTables(t *testing.T) {
 	}
 	if name := child.RefersTo[0].Name + child.RefersTo[1].Name; name != "" {
 		t.Errorf("made up a name: %q", name)
+	}
+	schema, err := session.(db.Lister).Schema(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := slices.IndexFunc(schema.Tables, func(t db.Table) bool { return t.Name == "child" }); at < 0 || !reflect.DeepEqual(schema.Tables[at].RefersTo, child.RefersTo) {
+		t.Errorf("listed as %+v", schema.Tables)
 	}
 	if parent := about(db.BaseTable, "Parent"); len(parent.ReferredBy) != 1 || parent.ReferredBy[0].Other.Name != "child" {
 		t.Errorf("referred to by %+v", parent.ReferredBy)

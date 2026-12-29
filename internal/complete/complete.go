@@ -24,6 +24,7 @@ const (
 	Keyword   Kind = "keyword"
 	Procedure Kind = "procedure"
 	Event     Kind = "event"
+	Join      Kind = "join"    // a whole condition, from a foreign key
 	Snippet   Kind = "snippet" // Insert is in the notation of language servers
 )
 
@@ -88,6 +89,7 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 	if rest, _ := read(line, syntax); len(rest) == 0 {
 		s.snippets(paragraph(before, left), strings.HasPrefix(strings.TrimLeft(text[cursor:], " \t"), ";"))
 	}
+	s.joins()
 	if len(next) > 0 {
 		s.phrase(next)
 	} else {

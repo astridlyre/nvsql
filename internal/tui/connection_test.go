@@ -166,7 +166,8 @@ func (s fakeSession) Count(ctx context.Context, statement string, _ int) (int, e
 }
 
 func (s fakeSession) Schema(context.Context) (db.Schema, error) {
-	return db.Schema{Current: "main", Tables: []db.Table{{Namespace: "main", Name: "customers", Columns: []db.Column{{Name: "email", Type: "text"}}}, {Namespace: "main", Name: "locked"}}}, nil
+	return db.Schema{Current: "main", Tables: []db.Table{{Namespace: "main", Name: "customers", Columns: []db.Column{{Name: "email", Type: "text"}},
+		RefersTo: []db.Reference{{Other: db.Object{Namespace: "main", Kind: db.BaseTable, Name: "locked"}, From: []string{"lock"}, To: []string{"id"}}}}, {Namespace: "main", Name: "locked"}}}, nil
 }
 
 func (s fakeSession) About(ctx context.Context, table db.Object) (db.About, error) {

@@ -198,6 +198,7 @@ type Table struct {
 	Name      string
 	View      bool
 	Columns   []Column
+	RefersTo  []Reference // its foreign keys
 }
 
 // Object names the table without its columns.

@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"flat9.dev/nvsql/internal/db"
@@ -78,5 +79,30 @@ func (s *session) Schema(ctx context.Context) (db.Schema, error) {
 		}
 		schema.Tables = append(schema.Tables, table)
 	}
+	// The tables are worth knowing without them, too.
+	references, err := other.Run(ctx, fmt.Sprintf(listReferences, ""), everything)
+	if ctx.Err() != nil {
+		return db.Schema{}, ctx.Err()
+	}
+	if err == nil {
+		addReferences(schema.Tables, references.Rows)
+	}
 	return schema, nil
+}
+
+func addReferences(tables []db.Table, rows [][]db.Value) {
+	at := make(map[string]int, len(tables))
+	for i, table := range tables {
+		at[table.Name] = i
+	}
+	for _, values := range rows {
+		row := texts(values)
+		if i, ok := at[row[0]]; ok {
+			other := db.Object{Namespace: namespace, Kind: db.BaseTable, Name: row[2]}
+			tables[i].RefersTo = addReference(tables[i].RefersTo, row, other)
+		}
+	}
+	for _, table := range tables {
+		unnumber(table.RefersTo)
+	}
 }
