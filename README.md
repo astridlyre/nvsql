@@ -1,0 +1,132 @@
+# nvsql
+
+A database client for the terminal, built around Vim keys. The query editor is a
+real Neovim, next to a tree of your tables and a pane with the results.
+
+```
+                       │
+ Connections           │  select id, name, city from customers;
+ ● shop                │
+     Tables  2         │
+       customers       │
+         id  integer   │
+         name  text    │
+         city  text    │
+       orders          │
+     Views  1          │
+                       │
+                       ├─ 3 rows  0.6 ms ───────────────────────────────────────────
+                       │  id   name     city
+                       │   1   Ada      London
+                       │   2   Grace    New York
+                       │   3   Edsger   NULL
+                       │
+ shop   enter run                                                     ctrl+w ? keys
+```
+
+nvsql is young. MySQL 8 and later works well, SQLite has the basics, and
+PostgreSQL is planned.
+
+## What it does
+
+- **Write queries in Neovim**, with its own small config or
+  [with yours](docs/neovim.md). Each connection's queries are saved for you.
+- **Complete names** of tables and columns as you type.
+- **Look around:** tables, views, procedures and events, with their columns,
+  indexes and definitions.
+- **Copy** a value, or a row as JSON or CSV.
+- **Ask first** before a statement that may change something. You can turn that
+  off.
+- **Keep passwords** in your system's keyring, never in a file.
+- **Follow your terminal**, light or dark, or [a theme of yours](docs/theme.md).
+
+## Install
+
+You need [Neovim](https://neovim.io) (tested with 0.13), and
+[Go](https://go.dev) and [just](https://just.systems) to build nvsql:
+
+```sh
+git clone https://github.com/astridlyre/nvsql.git
+cd nvsql
+just build    # makes build/nvsql
+```
+
+Put `build/nvsql` somewhere in your `PATH`.
+
+## Connect
+
+Start with an example config and change the connections in it. The second command
+overwrites a config that is already there.
+
+```sh
+mkdir -p ~/.config/nvsql
+nvsql --example-config > ~/.config/nvsql/config.toml
+```
+
+A connection looks like this:
+
+```toml
+[[connections]]
+name = "local"
+adapter = "mysql" # or "sqlite", with file = "~/notes.db"
+host = "127.0.0.1"
+port = 3306
+user = "app"
+database = "shop"
+```
+
+Store its password in your keyring, or let nvsql ask each time you start it:
+
+```sh
+nvsql password set local
+```
+
+Then run `nvsql`, press `ctrl+w h` to go to the connections, and `enter` to
+connect.
+
+## Keys
+
+The line at the bottom shows what is useful now, and `ctrl+w ?` shows every key.
+These get you started:
+
+| Where             | Key                          | Does                                                 |
+| ----------------- | ---------------------------- | ---------------------------------------------------- |
+| Everywhere        | `ctrl+w` and `h` `j` `k` `l` | go to another pane                                   |
+|                   | `ctrl+w p`                   | go back to the pane before                           |
+| Query             | `enter`                      | run the statement under the cursor, or the selection |
+|                   | `ctrl+c`                     | cancel the running query                             |
+| Sidebar           | `enter`                      | connect, or open and close                           |
+|                   | `i`                          | show a table's indexes                               |
+|                   | `s`                          | show how something was created; `q` closes it        |
+|                   | `ctrl+l`                     | load the names again                                 |
+| Results           | `y c`                        | copy the value                                       |
+|                   | `y j`                        | copy the row as JSON                                 |
+|                   | `y v`                        | copy the row as CSV; `y V` adds the column names     |
+| Outside the query | `ctrl+q`                     | quit                                                 |
+
+Neovim's own keys work in the query pane, so `:qa` quits as well.
+
+## Good to know
+
+- Nothing changes in your database unless you run it, but what you run is real:
+  there is no undo. nvsql asks before anything but `SELECT`, `SHOW` and the like.
+  To turn that off, put `prompt_for_mutations = false` at the top of the config.
+- It shows the first 1,000 rows of a result.
+- Copying uses `wl-copy`, `xclip`, `xsel` or `pbcopy`. Without one, for example
+  over SSH, nvsql asks your terminal, and not every terminal allows that.
+- Your queries are in `~/.local/share/nvsql/queries`. The log, in
+  `~/.local/state/nvsql/nvsql.log`, never holds passwords, key presses or SQL.
+
+## Work on it
+
+```sh
+just run         # run it from the source
+just test        # skips the MySQL tests if there is no test database
+just test-db     # start a throwaway MySQL in Docker, on port 3399
+just test-all    # all tests; needs that database
+just lint        # needs golangci-lint
+```
+
+The core is pure: a function takes the state and an event, and returns the next
+state and what to do. [CLAUDE.md](CLAUDE.md) explains the architecture and how
+features are built.
