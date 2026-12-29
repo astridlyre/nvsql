@@ -51,6 +51,9 @@ const (
 	Accent    Role = "accent"
 	Muted     Role = "muted"
 	Line      Role = "line"
+	Panel     Role = "panel"
+	Query     Role = "query"
+	Overlay   Role = "overlay"
 	Surface   Role = "surface"
 	Header    Role = "header"
 	Selection Role = "selection"
@@ -82,8 +85,11 @@ func fg(number uint32) Look { return Look{Foreground: Color{Kind: Palette, Value
 var Roles = []RoleInfo{
 	{Accent, Look{Foreground: Color{Palette, 0}, Background: Color{Palette, 3}, Bold: true}, "the connection you are on, and nothing else", nil},
 	{Selection, Look{Reverse: true}, "the selected row, cell or text", []string{"Visual", "PmenuSel", "WildMenu", "QuickFixLine", "MatchParen"}},
+	{Panel, Look{}, "the sidebar and the results", nil},
+	{Query, Look{}, "the query pane", nil},
+	{Overlay, Look{}, "what `q` closes, such as what `i` shows about a table", nil},
 	{Surface, Look{}, "the bottom line, and the row the cursor is in", []string{"CursorLine", "ColorColumn"}},
-	{Line, Look{Faint: true}, "the lines between panes", []string{"WinSeparator"}},
+	{Line, Look{Faint: true}, "the lines between panes with the same background, and in Neovim", []string{"WinSeparator"}},
 	{Header, Look{Bold: true}, "headings, column names", []string{"Title", "Directory", "MoreMsg", "Question", "ModeMsg", "StatusLine", "CursorLineNr", "TabLineSel"}},
 	{Muted, Look{Faint: true}, "quiet text: key hints, NULL, line numbers", []string{"LineNr", "NonText", "SpecialKey", "Whitespace", "EndOfBuffer", "StatusLineNC", "Folded", "FoldColumn", "SignColumn", "TabLine", "TabLineFill"}},
 	{Search, Look{Foreground: Color{Palette, 0}, Background: Color{Palette, 6}}, "search matches", []string{"Search", "IncSearch", "CurSearch", "Substitute"}},

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -74,7 +75,7 @@ func TestMatchesAreMarked(t *testing.T) {
 	tree := treeState()
 	tree.Theme, tree.Focus = light, app.Sidebar
 	tree = pressed(tree, "/", "e", "enter")
-	if got := Render(tree); !strings.Contains(got, hit("e")) {
+	if got := colored(tree, theme.Search); !slices.Contains(got, "e") {
 		t.Errorf("sidebar: %q", got)
 	}
 }

@@ -17,10 +17,9 @@ func drawPane(state app.State, region app.Region, joint int) string {
 	inside := region.Inside()
 	content := fitLines(paneContent(state, inside), inside.Width, inside.Height)
 	left := strings.Repeat(" ", min(inside.X-region.X, region.Width))
-	line := style(state.Theme, theme.Line)
 	edge, corner := "", ""
 	if region.Pane == app.Sidebar && region.Width < state.Width {
-		edge, corner = line.Render("│"), line.Render("├")
+		edge, corner = divider(state.Theme, "│"), divider(state.Theme, "├")
 	}
 
 	rows := make([]string, region.Height)
@@ -37,7 +36,18 @@ func drawPane(state app.State, region app.Region, joint int) string {
 		}
 		rows[y] = fit(text, region.Width-lipgloss.Width(end)) + end
 	}
-	return strings.Join(rows, "\n")
+	return paint(state.Theme, tone(state, region.Pane), strings.Join(rows, "\n"))
+}
+
+// tone says what lies under a pane.
+func tone(state app.State, pane app.Pane) theme.Role {
+	switch {
+	case app.Passing(state, pane):
+		return theme.Overlay
+	case pane == app.Query:
+		return theme.Query
+	}
+	return theme.Panel
 }
 
 // heading is the title of a pane. It is bold in the pane that has the focus.
@@ -59,9 +69,17 @@ func resultsHeading(state app.State, width int) string {
 		summary = "results"
 	}
 	title := ansi.Truncate(" "+summary+" ", max(width-1, 0), "")
-	line := style(state.Theme, theme.Line)
-	return line.Render("─") + heading(state, app.Results, title) +
-		line.Render(strings.Repeat("─", max(width-1-lipgloss.Width(title), 0)))
+	return divider(state.Theme, "─") + heading(state, app.Results, title) +
+		divider(state.Theme, strings.Repeat("─", max(width-1-lipgloss.Width(title), 0)))
+}
+
+// divider draws a piece of a line between panes. Where their backgrounds differ it
+// takes no line, only the space.
+func divider(t theme.Theme, line string) string {
+	if t.Look(theme.Panel).Background != t.Look(theme.Query).Background {
+		return strings.Repeat(" ", lipgloss.Width(line))
+	}
+	return style(t, theme.Line).Render(line)
 }
 
 // fitLines crops or pads text to exactly height lines of width cells.

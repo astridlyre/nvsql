@@ -83,8 +83,8 @@ func TestDefaultsFollowTheTerminal(t *testing.T) {
 			groups[group] = info.Role
 		}
 	}
-	if len(seen) != 17 {
-		t.Errorf("%d roles, want 17", len(seen))
+	if len(seen) != 20 {
+		t.Errorf("%d roles, want 20", len(seen))
 	}
 }
 

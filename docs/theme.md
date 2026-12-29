@@ -14,7 +14,8 @@ dark one. To choose yourself, put one of these at the top of
 | `theme = "theme.toml"` | your own file; a relative path starts from that folder |
 
 In the built-in themes, colour always means something. Orange is the connection
-your statements run on, and nothing else. Blue is what is selected.
+your statements run on, and nothing else. Blue is what is selected. What has a touch
+of green is only there for the moment: `q` closes it and leads back.
 
 ## Your own theme
 
@@ -50,6 +51,10 @@ table replaces the whole look. It can have `fg`, `bg`, `bold`, `italic`,
 
 ## Roles
 
+`panel`, `query` and `overlay` lie under a whole pane. The other roles go on top, so
+one without a `bg` gets the background of its pane. Whatever you leave out has
+the `background` of the theme.
+
 You only need to name the ones you want to change. The defaults here are those of
 `theme = "terminal"`.
 
@@ -57,8 +62,11 @@ You only need to name the ones you want to change. The defaults here are those o
 |---|---|---|
 | `accent` | the connection you are on, and nothing else | bold black on yellow |
 | `selection` | the selected row, cell or text | reverse |
+| `panel` | the sidebar and the results | plain text |
+| `query` | the query pane | plain text |
+| `overlay` | what `q` closes, such as what `i` shows about a table | plain text |
 | `surface` | the bottom line, and the row the cursor is in | plain text |
-| `line` | the lines between panes | faint |
+| `line` | the lines between panes with the same background, and in Neovim | faint |
 | `header` | headings, column names | bold |
 | `muted` | quiet text: key hints, NULL, line numbers | faint |
 | `search` | search matches | black on cyan |

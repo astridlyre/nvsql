@@ -1,24 +1,24 @@
-                        │
- work                   │  @
-   Tables  2            │  ab#
-     customers          │
-       id  int          │
-       evil␛[2J  varch… │
-     orders             │
-   Views  1             │
-   Events  1            │
-   Other databases  1   │
-                        │
-                        │
-                        │
-                        │
-                        ├─ 3 rows  12 ms ───────────────────────────────────────────────────────────
-                        │  id   name   note 
-                        │   1   日本   NULL 
-                        │  20   bob    a␊b
-                        │   3   eve
-                        │
-                        │
-                        │
-                        │
+                                                                                                    
+ work                      @                                                                        
+   Tables  2               ab#                                                                      
+     customers                                                                                      
+       id  int                                                                                      
+       evil␛[2J  varch…                                                                             
+     orders                                                                                         
+   Views  1                                                                                         
+   Events  1                                                                                        
+   Other databases  1                                                                               
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                           3 rows  12 ms                                                            
+                           id   name   note                                                         
+                            1   日本   NULL                                                         
+                           20   bob    a␊b                                                          
+                            3   eve                                                                 
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
  ● work   enter open, close   p first rows   i about   s create table   - connections ctrl+w ? keys 

@@ -44,6 +44,19 @@ type Detail struct {
 // Shown returns what is in the results pane.
 func Shown(state State) Run { return *shown(&state) }
 
+// Passing says whether q closes what is in a pane, and leads back to what was
+// there before.
+func Passing(state State, pane Pane) bool {
+	switch pane {
+	case Results:
+		return InRecord(state) || state.Detail.Open || !state.Batch.Shown && (state.Run.Title != "" || inBatch(state))
+	case Query:
+		return state.Editor.Reading
+	case Sidebar:
+	}
+	return false
+}
+
 func shown(state *State) *Run {
 	if state.Detail.Open {
 		return &state.Detail.Run

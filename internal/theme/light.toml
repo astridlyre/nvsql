@@ -15,7 +15,14 @@ error = { fg = "#1A1918", bg = "#FAD4D4" }
 header = { fg = "#595855", bold = true }
 muted = { fg = "#595855" }
 line = { fg = "#D1D0CD" }
-surface = { fg = "#1A1918", bg = "#E6E4DF" }
+surface = { fg = "#1A1918", bg = "#DEDBD5" }
+
+# What lies under each pane. The query is the paper, the panes around it are a
+# shade darker, and what q closes has a touch of green.
+panel = { fg = "#1A1918", bg = "#F1E9E1" }
+query = { fg = "#1A1918", bg = "#FAF2EB" }
+overlay = { fg = "#1A1918", bg = "#EAEFE2" }
+
 popup = { fg = "#1A1918", bg = "#E6E4DF" }
 
 # SQL stays calm: weight and a grey tint tell it apart.

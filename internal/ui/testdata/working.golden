@@ -1,24 +1,24 @@
-                        │
- work                   │  @
-                        │  ab#
-                        │
-                        │
-                        │
-                        │
-                        │
-                        │
-                        │
-                        │
-                        │
-                        │
-                        │
-                        ├─ 3 rows  12 ms ───────────────────────────────────────────────────────────
-                        │  id   name   note 
-                        │   1   日本   NULL 
-                        │  20   bob    a␊b                                                          
-                        │   3   eve
-                        │
-                        │
-                        │
-                        │
+                                                                                                    
+ work                      @                                                                        
+                           ab#                                                                      
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                           3 rows  12 ms                                                            
+                           id   name   note                                                         
+                            1   日本   NULL                                                         
+                           20   bob    a␊b                                                          
+                            3   eve                                                                 
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
  ● work   row 2 of 3   enter whole row   y copy   e export                            ctrl+w ? keys 

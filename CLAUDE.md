@@ -106,7 +106,9 @@ Create a package only when a test needs it.
 ### Theme
 - Code asks for a role (`theme.Muted`), never for a colour. A new role is one row in `theme.Roles` plus one in `docs/theme.md`; a test compares them.
 - Orange (`Accent`) marks one thing: the connection statements run on. `Selection` marks what the keys act on, only in the focused pane. Give nothing else either colour.
-- No boxes. Panes are separated by one line and by space; `margins` in `app/layout.go` holds that space. The results line up with the SQL above them.
+- `paint` lays the tone of a pane (`Panel`, `Query` or `Overlay`) under all that is drawn in it, so drawing code needs no background of its own. `Overlay` means that `q` closes it: `app.Passing` says so, and a test compares that with the keymap.
+- The tones are quiet, but `TestTonesAreToldApart` measures that one can see them, and what lies on top.
+- No boxes. Panes are separated by their tones and by space, or by one line if a theme has no tones (`divider`), such as `terminal`; `margins` in `app/layout.go` holds that space. The results line up with the SQL above them.
 - The status line shows only bindings marked `Hint`. The rest appear after `ctrl+w` and on the page of `ctrl+w ?`, both made from the keymap.
 - After changing `config.lua`, copy it to `docs/neovim.md`; a test checks that too.
 

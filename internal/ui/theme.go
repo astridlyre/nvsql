@@ -3,8 +3,10 @@ package ui
 import (
 	"image/color"
 	"strconv"
+	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/theme"
 )
@@ -23,6 +25,19 @@ func over(t theme.Theme, role, below theme.Role) lipgloss.Style {
 		look.Background = base.Background
 	}
 	return lookStyle(look)
+}
+
+// paint lays a role under text that has styles of its own. Whatever they leave
+// open looks like that role.
+func paint(t theme.Theme, role theme.Role, text string) string {
+	const mark = "x"
+	begin, end, _ := strings.Cut(style(t, role).Render(mark), mark)
+	// After each piece with a style of its own the terminal is back to its defaults.
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		lines[i] = begin + strings.ReplaceAll(line, ansi.ResetStyle, ansi.ResetStyle+begin) + end
+	}
+	return strings.Join(lines, "\n")
 }
 
 func lookStyle(look theme.Look) lipgloss.Style {

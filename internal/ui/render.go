@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 // Render draws the whole screen. Until the terminal size is known it draws
@@ -19,7 +20,7 @@ func Render(state app.State) string {
 	layers := []*lipgloss.Layer{lipgloss.NewLayer(statusBar(state)).Y(body)}
 	if state.Keys {
 		if body > 0 {
-			layers = append(layers, lipgloss.NewLayer(drawKeys(state, state.Width, body)))
+			layers = append(layers, lipgloss.NewLayer(paint(state.Theme, theme.Overlay, drawKeys(state, state.Width, body))))
 		}
 		return lipgloss.NewCompositor(layers...).Render()
 	}

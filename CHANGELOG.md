@@ -17,8 +17,13 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 - The status line says what the connection is doing: asking the keyring, running
   the setup command, connecting, reconnecting, or how long until it tries again.
 
+- Each part of the screen has a background of its own, and what `q` closes is
+  tinted. Themes have three new roles for that: `panel`, `query` and `overlay`.
+  Lines only separate the panes in themes without them, such as `terminal`.
+
 ### Changed
 
+- `surface` is a little stronger in the light and the dark theme.
 - `y V` copies all rows, not only the one you are on, with the column names above.
 
 ## [0.1.0] - 2026-12-29
