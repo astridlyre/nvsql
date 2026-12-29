@@ -5,6 +5,7 @@ package db
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"flat9.dev/nvsql/internal/sqltext"
 )
@@ -69,6 +70,11 @@ type Reference struct {
 	Other    Object   // the table at the other end, whichever that is
 	From, To []string // the columns that refer, and those they refer to, in pairs
 	Details  []string // only what is unusual, such as "on delete cascade"
+}
+
+// Complete says whether we know every column at both ends.
+func (r Reference) Complete() bool {
+	return len(r.From) > 0 && len(r.From) == len(r.To) && !slices.Contains(r.To, "")
 }
 
 // TableTrigger runs when rows of a table change.

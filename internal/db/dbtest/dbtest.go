@@ -41,6 +41,7 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("broken targets", subject.reportsBroken)
 	t.Run("cancelled", subject.honoursCancel)
 	t.Run("values", subject.keepsValues)
+	t.Run("literals", subject.writesValues)
 	t.Run("session", subject.keepsSession)
 	t.Run("transactions", subject.knowsTransactions)
 	t.Run("limits", subject.stopsAtLimits)

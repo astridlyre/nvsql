@@ -35,6 +35,7 @@ var syntax = sqltext.Syntax{
 	Reading:          reading,
 	Secret:           []string{"password", "passwd", "pwd", "identified", "secret", "aes_encrypt", "aes_decrypt"},
 	Browse:           "select * from <table>",
+	Bytes:            "x'<hex>'",
 	Explained:        explained,
 	Measured:         measured,
 }

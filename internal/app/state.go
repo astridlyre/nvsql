@@ -50,7 +50,7 @@ type State struct {
 	HistoryDir string // and what ran on it
 	SavedDir   string // and the queries saved for it
 	Run        Run
-	Behind     Run   // the result that a look into a table covers
+	Behind     []Run // what a look into a table covers: the user's own result, then other looks
 	Batch      Batch // of which Run is one, if there is any
 	Runs       int   // so far; the number is the ID of the last
 	Detail     Detail

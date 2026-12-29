@@ -25,10 +25,11 @@ const (
 
 // Run is the last query and what came of it.
 type Run struct {
-	ID         int    // tells the answers to different queries apart
-	Title      string // of a look into a table; empty for what the user ran
-	Profile    string // the connection it ran on
-	Connection int    // its ID
+	ID         int       // tells the answers to different queries apart
+	Title      string    // of a look into a table; empty for what the user ran
+	Table      db.Object // the one these are rows of, if that is known
+	Profile    string    // the connection it ran on
+	Connection int       // its ID
 	Statement  string
 	Place      Place // of the statement
 	Status     RunStatus
@@ -135,7 +136,7 @@ func requestAll(state State, text string, place Place, pieces []sqltext.Piece, p
 
 // run runs a statement of the user, in place of whatever ran before.
 func run(state State, statement string, place Place) (State, []Effect) {
-	state.Behind, state.Batch = Run{}, Batch{}
+	state.Behind, state.Batch = nil, Batch{}
 	return start(state, statement, place, queryLimit)
 }
 

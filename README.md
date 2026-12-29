@@ -157,7 +157,8 @@ These get you started:
 |                   | `ctrl+c`                     | stop connecting                                      |
 | Sidebar, results  | `/`                          | search; `n` and `N` go to the next and previous match |
 | Results           | `enter`                      | show the whole row; `h` and `l` go to the next ones  |
-|                   | `esc` or `q`                 | go back to the table                                 |
+|                   | `g d`                        | go to the row that a foreign key refers to           |
+|                   | `esc` or `q`                 | go back one step                                     |
 |                   | `y c`                        | copy the value                                       |
 |                   | `y j`                        | copy the row as JSON                                 |
 |                   | `y v`                        | copy the row as CSV; `y V` adds the column names     |
@@ -220,6 +221,12 @@ refused, and SQLite can't do this.
 refer to it, and its triggers. The focus stays, so `j` and `i` skim one table after the
 other. `I` does the same and takes you to that list, where `enter` on a relation goes on
 to that table, and on a trigger opens its definition. `esc` leads back to the sidebar.
+
+### From a value to its row
+
+In the rows of a table, opened with `p`, `gd` on a value of a foreign key shows the row
+it refers to. From there you can go on, and each `esc` leads one step back. The status
+line shows `g d` where it leads somewhere.
 
 ### In the editor
 

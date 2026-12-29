@@ -1,7 +1,6 @@
 package complete
 
 import (
-	"slices"
 	"strings"
 
 	"flat9.dev/nvsql/internal/db"
@@ -35,8 +34,7 @@ func (s *suggester) joins() {
 func keys(from, to db.Table) []db.Reference {
 	var found []db.Reference
 	for _, key := range from.RefersTo {
-		complete := len(key.From) == len(key.To) && !slices.Contains(key.To, "")
-		if complete && strings.EqualFold(key.Other.Name, to.Name) && strings.EqualFold(key.Other.Namespace, to.Namespace) {
+		if key.Complete() && strings.EqualFold(key.Other.Name, to.Name) && strings.EqualFold(key.Other.Namespace, to.Namespace) {
 			found = append(found, key)
 		}
 	}

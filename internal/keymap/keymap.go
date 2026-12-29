@@ -28,6 +28,8 @@ const (
 	Deleting Context = "deleting"
 	// Detail is the same pane while it shows something about a table.
 	Detail Context = "detail"
+	// Referring is that, at a value that refers to a row of another table.
+	Referring Context = "referring"
 	// Linked is the same, at a row that leads somewhere.
 	Linked Context = "linked"
 	// List is the sidebar, at a connection to choose.
@@ -95,6 +97,7 @@ const (
 	ShowRows         Action = "show rows"
 	ShowAbout        Action = "show about"
 	EnterAbout       Action = "enter about"
+	JumpToRow        Action = "jump to row"
 	Follow           Action = "follow"
 	ShowDefinition   Action = "show definition"
 	CloseDetail      Action = "close detail"
@@ -267,13 +270,13 @@ func entries(groups []group, separator string) []Entry {
 
 var (
 	// panels are the panes outside the editor.
-	panels = []Context{Grid, Looking, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Branch, Table, Routine}
+	panels = []Context{Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Branch, Table, Routine}
 	// lists are the panes with something to move through.
-	lists = []Context{List, Branch, Table, Routine, Grid, Looking, Overview, History, Saved, Detail, Linked, Record}
+	lists = []Context{List, Branch, Table, Routine, Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record}
 	// tables are the panes with columns.
-	tables = []Context{Grid, Looking, Overview, History, Saved, Detail, Linked}
+	tables = []Context{Grid, Looking, Referring, Overview, History, Saved, Detail, Linked}
 	// rows are the panes with rows of a table.
-	rows = []Context{Grid, Looking, Overview, History, Saved, Detail, Linked, Record}
+	rows = []Context{Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record}
 	// tree is the sidebar, below a connection.
 	tree = []Context{Branch, Table, Routine}
 	// nodes is the part of it that opens and closes.
@@ -283,7 +286,7 @@ var (
 	// typing are the prompts with a cursor.
 	typing = []Context{Naming, Titling, Searching}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Looking, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
+	moving = []Context{Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
@@ -299,8 +302,9 @@ var Default = []Binding{
 	{In: []Context{Table}, Keys: []string{"I"}, Action: EnterAbout, Help: "about"},
 	{In: []Context{Table}, Keys: []string{"s"}, Action: ShowDefinition, Help: "create table", Hint: true},
 	{In: []Context{Routine}, Keys: []string{"s", "enter"}, Action: ShowDefinition, Help: "definition", Hint: true},
-	{In: []Context{Looking, History, Saved, Detail, Linked}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back", Hint: true},
-	{In: []Context{List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back"},
+	// In a grid there is nothing to go back to, but this is where people look.
+	{In: []Context{Grid, List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back"},
+	{In: []Context{Looking, Referring, History, Saved, Detail, Linked}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back", Hint: true},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: editor},
@@ -310,7 +314,7 @@ var Default = []Binding{
 	{In: []Context{Query}, Keys: []string{"g enter"}, Action: MeasureStatement, Help: "run and explain", Inside: editor},
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: editor},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
-	{In: []Context{Query, Reading, Grid, Looking, Overview, History, Saved, Detail, Linked, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query, Reading, Grid, Looking, Referring, Overview, History, Saved, Detail, Linked, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
@@ -340,8 +344,10 @@ var Default = []Binding{
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart", Hint: true},
 	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
 
-	{In: []Context{Grid, Looking, Detail}, Keys: []string{"enter"}, Action: OpenRecord, Help: "whole row", Hint: true},
+	{In: []Context{Grid, Looking, Referring, Detail}, Keys: []string{"enter"}, Action: OpenRecord, Help: "whole row", Hint: true},
 	{In: []Context{Linked}, Keys: []string{"enter"}, Action: Follow, Help: "go there", Hint: true},
+	{In: []Context{Referring}, Keys: []string{"g d"}, Action: JumpToRow, Help: "go to its row", Hint: true},
+	{In: []Context{Grid, Looking, Record}, Keys: []string{"g d"}, Action: JumpToRow, Help: "go to its row"},
 	{In: []Context{History, Saved}, Keys: []string{"enter"}, Action: PutStatement, Help: "put in query", Hint: true},
 	{In: []Context{History}, Keys: []string{"P"}, Action: PutBlock, Help: "put its block", Hint: true},
 	{In: []Context{History, Saved}, Keys: []string{"s"}, Action: SaveEntry, Help: "save as", Hint: true},

@@ -44,7 +44,7 @@ func runAll(state State, text string, place Place) (State, []Effect) {
 		}
 		batch.Runs = append(batch.Runs, Run{Statement: piece.Text, Place: at})
 	}
-	state.Batch, state.Behind = batch, Run{}
+	state.Batch, state.Behind = batch, nil
 	state = drawOverview(state)
 	state, effects := runNext(state, 0)
 	return drawOverview(state), effects

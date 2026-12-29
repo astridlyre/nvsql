@@ -112,11 +112,14 @@ func handle(state State, event Event) (State, []Effect) {
 			return focus(state, Sidebar), nil
 		}
 	case RowsCounted:
-		switch event.Run {
-		case state.Run.ID:
+		if event.Run == state.Run.ID {
 			state.Run.Total = event.Rows
-		case state.Behind.ID:
-			state.Behind.Total = event.Rows
+		}
+		state.Behind = slices.Clone(state.Behind)
+		for i := range state.Behind {
+			if state.Behind[i].ID == event.Run {
+				state.Behind[i].Total = event.Rows
+			}
 		}
 		return countedInBatch(state, event), nil
 	case FoldersListed:
@@ -288,6 +291,9 @@ func KeyContext(state State) keymap.Context {
 		if state.Run.active() {
 			return keymap.Waiting
 		}
+		if _, reason := jumpFrom(state); reason == "" {
+			return keymap.Referring
+		}
 		if state.Run.Title != "" || inBatch(state) {
 			return keymap.Looking
 		}
@@ -382,6 +388,8 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return inspect(state, About, false)
 	case keymap.EnterAbout:
 		return inspect(state, About, true)
+	case keymap.JumpToRow:
+		return jumpToRow(state)
 	case keymap.Follow:
 		return follow(state)
 	case keymap.ShowDefinition:

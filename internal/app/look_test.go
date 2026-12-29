@@ -137,7 +137,7 @@ func TestLookKeepsTheResult(t *testing.T) {
 	}
 	// The user's own query takes the place of both.
 	own, _ := play(state, append([]Event{request, QueryFinished{ID: 3, Result: table(1, 1)}}, keys("esc")...))
-	if own.Run.ID != 3 || own.Behind.ID != 0 { // nor is it kept in memory
+	if own.Run.ID != 3 || len(own.Behind) != 0 { // nor is it kept in memory
 		t.Errorf("went back to %d", own.Run.ID)
 	}
 
@@ -173,7 +173,7 @@ func TestLookWithoutAResultBefore(t *testing.T) {
 // Whatever the user does in the sidebar, their result is there afterwards.
 func TestNoLookLosesTheResult(t *testing.T) {
 	random := rand.New(rand.NewPCG(3, 9)) //nolint:gosec // only picks keys
-	pool := strings.Fields("j j k l h enter p p p i esc G / n answer answer fail")
+	pool := strings.Fields("j j k l h enter p p p i I esc G / n answer answer fail")
 	start, _ := play(lookable(), []Event{request, QueryFinished{ID: 1, Result: table(50, 3)}})
 	for range 500 {
 		state, typed := start, []string{}

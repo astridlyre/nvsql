@@ -38,8 +38,11 @@ type Syntax struct {
 	Reading map[string][]string
 	// Secret are parts of words that come with a password.
 	Secret []string
-	// Browse reads all rows of <table>, in whatever order is quickest.
+	// Browse reads all rows of <table>, in whatever order is quickest. It ends
+	// so that a WHERE can follow.
 	Browse string
+	// Bytes writes a binary value, with its bytes as <hex>.
+	Bytes string
 	// Explained are the statements that have a plan, by their first word.
 	Explained []string
 	// Measured are those that can also run to see how the plan works out.
