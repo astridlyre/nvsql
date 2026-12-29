@@ -164,7 +164,7 @@ func TestEditingInTheQueryPane(t *testing.T) {
 	term.waitFor("-- INSERT --")
 	// Sidebar, space, the narrow characters, then two wide ones.
 	term.wait("the cursor after the text", func(string) bool {
-		want := cursor{x: 20 + 2 + len("SELECT 1; -- ") + 4, y: 1, style: vt.CursorBar}
+		want := cursor{x: 24 + 2 + len("SELECT 1; -- ") + 4, y: 1, style: vt.CursorBar}
 		return term.screen.cursor() == want
 	})
 
@@ -267,7 +267,7 @@ func TestThemeEverywhere(t *testing.T) {
 	term.waitFor("enter run")
 	term.typeKeys(":nonsense\r")
 	term.waitFor("E492")
-	for x, want := range map[cursor]string{{x: 19, y: 0}: "#112233", {x: 22, y: 22}: "#445566"} {
+	for x, want := range map[cursor]string{{x: 23, y: 0}: "#112233", {x: 26, y: 22}: "#445566"} {
 		term.wait("the colour "+want, func(string) bool { return term.screen.foreground(x.x, x.y) == want })
 	}
 	term.wait("the background", func(string) bool { return term.screen.background() == "#102030" })
@@ -319,7 +319,7 @@ func TestPaletteColoursByDefault(t *testing.T) {
 	term.wait("the terminal's red", func(string) bool {
 		term.screen.mu.Lock()
 		defer term.screen.mu.Unlock()
-		cell := term.screen.emulator.CellAt(22, 22)
+		cell := term.screen.emulator.CellAt(26, 22)
 		return cell != nil && cell.Style.Fg == ansi.Red
 	})
 }

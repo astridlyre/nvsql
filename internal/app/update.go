@@ -38,7 +38,7 @@ const openCommandLine = `<C-\><C-n>:`
 func Update(state State, event Event) (State, []Effect) {
 	state, effects := handle(state, event)
 	state, sizing := fitEditor(state)
-	return fitResults(state), append(effects, sizing...)
+	return fitSidebar(fitResults(state)), append(effects, sizing...)
 }
 
 func handle(state State, event Event) (State, []Effect) {
@@ -63,6 +63,12 @@ func handle(state State, event Event) (State, []Effect) {
 		state.Editor.Splits = event.Directions
 	case SchemaLoaded:
 		return schemaLoaded(state, event), nil
+	case SchemaFailed:
+		return schemaFailed(state, event), nil
+	case TableInspected:
+		return tableInspected(state, event), nil
+	case InspectionFailed:
+		return inspectionFailed(state, event), nil
 	case CompletionRequested:
 		return state, offerCompletions(state, event)
 	case EditorColorsChanged:
@@ -170,8 +176,14 @@ func KeyContext(state State) keymap.Context {
 	switch {
 	case state.Focus == Sidebar && state.Connection.Status == AskingPassword:
 		return keymap.Prompt
+	case state.Focus == Sidebar && state.Selected.Table != "":
+		return keymap.Table
+	case state.Focus == Sidebar && isBrowsable(state, state.Selected.Profile):
+		return keymap.Branch
 	case state.Focus == Sidebar:
 		return keymap.List
+	case state.Focus == Results && state.Detail.Open:
+		return keymap.Detail
 	case state.Focus == Results:
 		if state.Run.active() {
 			return keymap.Waiting
@@ -219,6 +231,18 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return state, loadSchema(state)
 	case keymap.Choose:
 		return connect(state)
+	case keymap.Toggle:
+		return toggleNode(state), nil
+	case keymap.Open:
+		return openNode(state), nil
+	case keymap.Close:
+		return closeNode(state), nil
+	case keymap.ShowIndexes:
+		return inspect(state, Indexes)
+	case keymap.ShowDefinition:
+		return inspect(state, Definition)
+	case keymap.CloseDetail:
+		return closeDetail(state), nil
 	case keymap.Submit:
 		return submitPassword(state)
 	case keymap.Cancel:

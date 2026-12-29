@@ -57,7 +57,7 @@ func TestSchemaBelongsToItsConnection(t *testing.T) {
 	if !reflect.DeepEqual(state.Schema, shop) {
 		t.Fatalf("schema = %+v", state.Schema)
 	}
-	state, _ = play(state, keys("ctrl+w h j enter"))
+	state, _ = play(state, keys("ctrl+w h h j enter"))
 	if state.Schema.Tables != nil {
 		t.Errorf("kept after switching: %+v", state.Schema)
 	}

@@ -33,7 +33,7 @@ const (
 	minWidthForSidebar = 60
 	minHeightForDrawer = 10
 
-	minSidebarWidth = 20
+	minSidebarWidth = 24
 	maxSidebarWidth = 40
 )
 
@@ -91,4 +91,18 @@ func stack(state State, area Region) []Region {
 	query.Height -= results.Height
 	results.Y += query.Height
 	return []Region{query, results}
+}
+
+// minHeightForHeading leaves room for the list and a question below it.
+const minHeightForHeading = 6
+
+// HasHeading says whether there is room for a heading above the list.
+func HasHeading(inside Region) bool { return inside.Height >= minHeightForHeading }
+
+// ListHeight is the number of lines the sidebar has for its list.
+func ListHeight(inside Region) int {
+	if HasHeading(inside) {
+		return inside.Height - 1
+	}
+	return max(inside.Height, 1)
 }

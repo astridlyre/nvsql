@@ -37,7 +37,9 @@ type State struct {
 
 	ConfigPath string // where to add connections, for the empty list
 	Profiles   []config.Profile
-	Selected   int // index into Profiles
+	Selected   Node          // the line of the sidebar the keys act on
+	Opened     map[Node]bool // the nodes the user opened or closed
+	SidebarTop int           // the first line in sight
 	Connection Connection
 	Passwords  map[string]db.Secret // typed in this session, by profile name
 
@@ -45,6 +47,7 @@ type State struct {
 
 	QueryDir string // where each connection's queries are kept
 	Run      Run
+	Detail   Detail
 	Notice   string // shown until the next key press
 }
 

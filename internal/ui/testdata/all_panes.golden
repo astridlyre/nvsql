@@ -1,24 +1,24 @@
-                   │
- No connections    │
- yet. Add one to   │
- ~/.config/nvsql/c │
- onfig.toml, see   │
- nvsql --help.     │
-                   │
-                   │
-                   │
-                   │
-                   │
-                   │
-                   │
-                   │
-                   ├─ results ──────────────────────────────────────────────────
-                   │  No results yet
-                   │
-                   │
-                   │
-                   │
-                   │
-                   │
-                   │
+                       │
+ No connections yet.   │
+ Add one to            │
+ ~/.config/nvsql/confi │
+ g.toml, see nvsql --  │
+ help.                 │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       ├─ results ──────────────────────────────────────────────
+                       │  No results yet
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
  no connection                                                    ctrl+w ? keys

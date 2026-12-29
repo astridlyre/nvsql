@@ -72,8 +72,9 @@ func statusItems(state app.State) []keymap.Entry {
 		return keymap.Next(keymap.Default, context, state.PendingKeys)
 	}
 	hints := keymap.Hints(keymap.Default, context)
-	if rows := len(state.Run.Result.Rows); context == keymap.Grid && rows > 0 {
-		hints = append([]keymap.Entry{{Help: fmt.Sprintf("row %s of %s", digits(state.Run.Row+1), digits(rows))}}, hints...)
+	run := app.Shown(state)
+	if rows := len(run.Result.Rows); (context == keymap.Grid || context == keymap.Detail) && rows > 0 {
+		hints = append([]keymap.Entry{{Help: fmt.Sprintf("row %s of %s", digits(run.Row+1), digits(rows))}}, hints...)
 	}
 	return hints
 }

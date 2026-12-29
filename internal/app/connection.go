@@ -55,15 +55,23 @@ var selections = map[keymap.Action]func(at, last, page int) int{
 
 // moveSelection moves through the list in the focused pane.
 func moveSelection(state State, action keymap.Action) State {
-	at, count := &state.Selected, len(state.Profiles) // of our own copy
+	inside, visible := insideOf(state, state.Focus)
+	move := func(at, count int) int {
+		page := count
+		if visible {
+			page = max(inside.Height/2, 1)
+		}
+		return clamp(selections[action](at, count-1, page), count-1)
+	}
 	if state.Focus == Results {
-		at, count = &state.Run.Row, len(state.Run.Result.Rows)
+		run := shown(&state) // our own copy
+		rows, _ := run.extent(inside.Width)
+		run.Row = move(run.Row, rows)
+		return state
 	}
-	page := count
-	if inside, visible := insideOf(state, state.Focus); visible {
-		page = max(inside.Height/2, 1)
+	if rows := Tree(state); len(rows) > 0 {
+		state.Selected = rows[move(SelectedRow(state, rows), len(rows))].Node
 	}
-	*at = clamp(selections[action](*at, count-1, page), count-1)
 	return state
 }
 
@@ -75,7 +83,7 @@ func connect(state State) (State, []Effect) {
 		return state, nil
 	}
 	old := state.Connection
-	if old.active() && old.Profile == state.Selected {
+	if old.active() && old.Profile == state.Selected.Profile {
 		return state, nil
 	}
 	var effects []Effect
@@ -86,9 +94,9 @@ func connect(state State) (State, []Effect) {
 		state.Run.Status = Cancelled
 	}
 
-	profile := state.Profiles[state.Selected]
-	state.Connection = Connection{ID: old.ID + 1, Profile: state.Selected}
-	state.Schema = db.Schema{}
+	profile := state.Profiles[state.Selected.Profile]
+	state.Connection = Connection{ID: old.ID + 1, Profile: state.Selected.Profile}
+	state.Schema, state.Detail.Open = db.Schema{}, false
 	effects = append(effects, openQueries(state)...)
 	password, known := state.Passwords[profile.Name]
 	if profile.Password && !known {

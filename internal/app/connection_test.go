@@ -31,13 +31,13 @@ func TestSelecting(t *testing.T) {
 		"j g x": 1, // an unfinished sequence does nothing
 	}
 	for typed, want := range tests {
-		if state, _ := play(inSidebar(), keys(typed)); state.Selected != want {
-			t.Errorf("%q selects %d, want %d", typed, state.Selected, want)
+		if state, _ := play(inSidebar(), keys(typed)); state.Selected.Profile != want {
+			t.Errorf("%q selects %d, want %d", typed, state.Selected.Profile, want)
 		}
 	}
 	for typed := range tests {
-		if state, effects := play(New(), keys("ctrl+w h "+typed+" enter")); state.Selected != 0 || effects != nil {
-			t.Errorf("%q in an empty list: selected %d, effects %#v", typed, state.Selected, effects)
+		if state, effects := play(New(), keys("ctrl+w h "+typed+" enter")); state.Selected.Profile != 0 || effects != nil {
+			t.Errorf("%q in an empty list: selected %d, effects %#v", typed, state.Selected.Profile, effects)
 		}
 	}
 }
@@ -46,8 +46,8 @@ func TestSelecting(t *testing.T) {
 func TestSelectingPages(t *testing.T) {
 	many := New(make([]config.Profile, 100)...)
 	state, _ := play(many, append([]Event{Resized{Width: 80, Height: 24}}, keys("ctrl+w h ctrl+d")...))
-	if state.Selected != 11 { // half of 22 rows
-		t.Errorf("selected %d, want 11", state.Selected)
+	if state.Selected.Profile != 11 { // half of 22 rows
+		t.Errorf("selected %d, want 11", state.Selected.Profile)
 	}
 }
 

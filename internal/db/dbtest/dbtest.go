@@ -41,6 +41,7 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("cancelling at any moment", subject.cancelsCleanly)
 	t.Run("errors", subject.reportsErrors)
 	t.Run("schema", subject.listsSchema)
+	t.Run("inspecting", subject.inspectsTables)
 	t.Run("reshaping", subject.knowsWhatChangesSchema)
 }
 

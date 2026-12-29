@@ -14,8 +14,14 @@ const (
 	Grid Context = "grid"
 	// Waiting is the same pane while a query runs.
 	Waiting Context = "waiting"
-	// List is a pane that shows a list.
+	// Detail is the same pane while it shows something about a table.
+	Detail Context = "detail"
+	// List is the sidebar, at a connection to choose.
 	List Context = "list"
+	// Branch is the sidebar, at something that opens and closes.
+	Branch Context = "branch"
+	// Table is the sidebar, at a table, a view or one of their columns.
+	Table Context = "table"
 	// Prompt is a pane that asks for text. Like Neovim's command line, it
 	// takes every key that types something.
 	Prompt Context = "prompt"
@@ -49,6 +55,12 @@ const (
 	SelectPageUp    Action = "select page up"
 	Refresh         Action = "refresh"
 	ShowKeys        Action = "show keys"
+	Toggle          Action = "toggle"
+	Open            Action = "open"
+	Close           Action = "close"
+	ShowIndexes     Action = "show indexes"
+	ShowDefinition  Action = "show definition"
+	CloseDetail     Action = "close detail"
 	Choose          Action = "choose"
 	Submit          Action = "submit"
 	Cancel          Action = "cancel"
@@ -128,6 +140,7 @@ var sections = []struct {
 	{"Results", []Context{Grid}},
 	{"While a query runs", []Context{Waiting}},
 	{"Connections", []Context{List}},
+	{"Tables", []Context{Table}},
 	{"Query", []Context{Query}},
 }
 
@@ -163,21 +176,33 @@ func entries(groups []group, separator string) []Entry {
 
 var (
 	// panels are the panes outside the editor.
-	panels = []Context{Grid, Waiting, List}
+	panels = []Context{Grid, Detail, Waiting, List, Branch, Table}
 	// lists are the panes with something to move through.
-	lists = []Context{List, Grid}
+	lists = []Context{List, Branch, Table, Grid, Detail}
+	// tables are the panes with columns.
+	tables = []Context{Grid, Detail}
+	// tree is the sidebar, below a connection.
+	tree = []Context{Branch, Table}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Waiting, List, Query, Stopped}
+	moving = []Context{Grid, Detail, Waiting, List, Branch, Table, Query, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
 // hints in this order and drops the last ones when space runs out.
 var Default = []Binding{
 	{In: []Context{List}, Keys: []string{"enter"}, Action: Choose, Help: "connect", Hint: true},
-	{In: []Context{List}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
+	{In: tree, Keys: []string{"enter"}, Action: Toggle, Help: "open, close", Hint: true},
+	{In: tree, Keys: []string{"l", "right"}, Action: Open, Help: "open, close"},
+	{In: tree, Keys: []string{"h", "left"}, Action: Close, Help: "open, close"},
+	{In: []Context{Table}, Keys: []string{"i"}, Action: ShowIndexes, Help: "indexes", Hint: true},
+	{In: []Context{Table}, Keys: []string{"s"}, Action: ShowDefinition, Help: "create table", Hint: true},
+	{In: []Context{Detail}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results", Hint: true},
+	{In: tree, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results"},
+	{In: []Context{Table}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
+	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
-	{In: []Context{Query}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query, Detail}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
@@ -185,10 +210,10 @@ var Default = []Binding{
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart", Hint: true},
 	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
 
-	{In: []Context{Grid}, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},
-	{In: []Context{Grid}, Keys: []string{"l", "right"}, Action: NextColumn, Help: "left, right"},
-	{In: []Context{Grid}, Keys: []string{"0", "^"}, Action: FirstColumn, Help: "first, last column"},
-	{In: []Context{Grid}, Keys: []string{"$"}, Action: LastColumn, Help: "first, last column"},
+	{In: tables, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},
+	{In: tables, Keys: []string{"l", "right"}, Action: NextColumn, Help: "left, right"},
+	{In: tables, Keys: []string{"0", "^"}, Action: FirstColumn, Help: "first, last column"},
+	{In: tables, Keys: []string{"$"}, Action: LastColumn, Help: "first, last column"},
 	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext, Help: "down, up"},
 	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
 	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},
@@ -205,7 +230,7 @@ var Default = []Binding{
 	{In: panels, Keys: []string{"ctrl+w q"}, Action: HidePane, Help: "hide"},
 	{In: moving, Keys: []string{"ctrl+w ?"}, Action: ShowKeys, Help: "all keys"},
 	{In: panels, Keys: []string{":"}, Action: OpenCommandLine, Help: "command line"},
-	{In: []Context{Grid, Waiting, List, Prompt}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
+	{In: append([]Context{Prompt}, panels...), Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
 }
 
 // Match is the result of adding one key to the keys already typed. At most one

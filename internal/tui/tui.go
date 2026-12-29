@@ -34,7 +34,7 @@ type PasswordFinder interface {
 // Run shows the app until the user quits or ctx is cancelled.
 func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
 	config.Groups = state.Theme.Groups()
-	sh := &shell{config: config, cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, stopLoading: func() {}}
+	sh := &shell{config: config, cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, stopLoading: func() {}, stopInspecting: func() {}}
 	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
 	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
 	sh.send = func(event app.Event) { program.Send(event) }
@@ -115,7 +115,8 @@ type shell struct {
 	sessions map[int]db.Session
 	query    *query // the last one started
 
-	stopLoading func() // ends the last loading of a schema
+	stopLoading    func() // ends the last loading of a schema
+	stopInspecting func() // gives up on the last question about a table
 }
 
 // perform is where effects stop being data and become real work. It must not
@@ -144,6 +145,9 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.LoadSchema:
 		s.log(effect)
 		return s.loadSchema(effect)
+	case app.InspectTable:
+		s.log(effect)
+		return s.inspectTable(effect)
 	case app.OfferCompletions: // at nearly every key press, so not logged
 		s.offerCompletions(effect)
 	case app.OpenQueries:

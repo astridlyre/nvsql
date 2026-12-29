@@ -33,7 +33,8 @@ type Run struct {
 	Problem   string
 	Took      time.Duration
 	Result    db.Result
-	Widths    []int // of the result's columns, in cells
+	Text      string // shown in place of rows, if there is any
+	Widths    []int  // of the result's columns, in cells
 
 	Row, Column int // the cursor
 	Top, Left   int // the first row and column in sight
@@ -61,7 +62,7 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 		state.Notice = "No statement here to run."
 		return state, nil
 	}
-	state.ResultsHidden = false
+	state.ResultsHidden, state.Detail.Open = false, false
 	state.Run = Run{ID: state.Run.ID + 1, Profile: currentProfile(state).Name, Statement: statement, Status: Running}
 	return state, []Effect{RunQuery{ID: state.Run.ID, Connection: state.Connection.ID, Statement: statement, Limit: queryLimit}}
 }
@@ -108,8 +109,9 @@ var columnMoves = map[keymap.Action]func(at, last int) int{
 }
 
 func moveColumn(state State, action keymap.Action) State {
-	last := len(state.Run.Result.Columns) - 1
-	state.Run.Column = clamp(columnMoves[action](state.Run.Column, last), last)
+	run := shown(&state) // our own copy
+	last := len(run.Result.Columns) - 1
+	run.Column = clamp(columnMoves[action](run.Column, last), last)
 	return state
 }
 
@@ -122,8 +124,10 @@ func fitResults(state State) State {
 	if !visible {
 		return state
 	}
-	run := &state.Run // our own copy
-	run.Top = grid.ScrollRows(run.Top, run.Row, inside.Height-HeaderHeight, len(run.Result.Rows))
+	run := shown(&state) // our own copy
+	rows, fixed := run.extent(inside.Width)
+	run.Row = clamp(run.Row, rows-1) // a text has fewer lines in a wider pane
+	run.Top = grid.ScrollRows(run.Top, run.Row, inside.Height-fixed, rows)
 	run.Left = grid.ScrollColumns(run.Left, run.Column, run.Widths, inside.Width-2*grid.Pad)
 	return state
 }

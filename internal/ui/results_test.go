@@ -136,3 +136,34 @@ func TestNoticeReplacesTheHints(t *testing.T) {
 		t.Errorf("bar = %q", bar)
 	}
 }
+
+func TestDetailTakesThePlaceOfTheResult(t *testing.T) {
+	state := working(app.Results)
+	state.Detail = app.Detail{Open: true, Title: "customers  create table", Run: app.Run{Status: app.Succeeded, Text: "create table customers (\n\tid int\x1b[2J\n)", Row: 1}}
+	if got := plain(drawResults(state, 60, 5)); got != " create table customers (\n     id int␛[2J\n )" {
+		t.Errorf("got:\n%s", got)
+	}
+	if got := resultsSummary(state); got != "customers  create table" {
+		t.Errorf("summary %q", got)
+	}
+	if blue := colored(state, theme.Selection); len(blue) != 1 || !strings.Contains(blue[0], "id int") {
+		t.Errorf("selected: %q", blue)
+	}
+	if bar := ansi.Strip(statusBar(state)); !strings.Contains(bar, "esc back to results") {
+		t.Errorf("bar %q", bar)
+	}
+
+	state.Detail.Run = app.Run{Status: app.Succeeded, Result: db.Result{Columns: []string{"name"}}}
+	state.Detail.Title = "customers  indexes"
+	if got := plain(drawResults(state, 60, 5)); got != " None" {
+		t.Errorf("without indexes: %q", got)
+	}
+	state.Detail.Run = app.Run{Status: app.Running}
+	if got := plain(drawResults(state, 60, 5)); got != " Loading" {
+		t.Errorf("while loading: %q", got)
+	}
+	state.Detail.Run = app.Run{Status: app.Failed, Problem: "denied"}
+	if got := resultsSummary(state); got != "customers  indexes  failed" {
+		t.Errorf("summary %q", got)
+	}
+}

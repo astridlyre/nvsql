@@ -78,7 +78,18 @@ func (s fakeSession) Run(ctx context.Context, statement string, _ db.Limit) (db.
 }
 
 func (s fakeSession) Schema(context.Context) (db.Schema, error) {
-	return db.Schema{Current: "main", Tables: []db.Table{{Namespace: "main", Name: "customers", Columns: []db.Column{{Name: "email", Type: "text"}}}}}, nil
+	return db.Schema{Current: "main", Tables: []db.Table{{Namespace: "main", Name: "customers", Columns: []db.Column{{Name: "email", Type: "text"}}}, {Namespace: "main", Name: "locked"}}}, nil
+}
+
+func (s fakeSession) Indexes(ctx context.Context, _ db.Table) (db.Result, error) {
+	return db.Result{Columns: []string{"name"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "by_email"}}}}, ctx.Err()
+}
+
+func (s fakeSession) Definition(_ context.Context, table db.Table) (string, error) {
+	if table.Name == "locked" {
+		return "", errors.New("no privilege")
+	}
+	return "create table " + table.Name, nil
 }
 
 func (s fakeSession) Close() error {
@@ -117,7 +128,7 @@ func TestConnectWithStoredPassword(t *testing.T) {
 	term.typeKeys("\r")
 	term.waitFor("● work")
 
-	term.typeKeys("j\r")
+	term.typeKeys("hj\r")
 	term.waitFor("● other")
 	term.wait("the first connection closed", fake.saw("close work"))
 

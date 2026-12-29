@@ -102,6 +102,11 @@ Create a package only when a test needs it.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
 - Each connection has a file of queries that saves itself. Files the user opened are never touched.
 
+### Sidebar and details
+- `app.Tree` computes the lines of the sidebar from the state. A line is known by its `Node`, its place in the tree, never by its number, so that the selection survives a reload. If it is gone, its parent is selected.
+- The kinds of things in a namespace are rows of the `groups` table in `app/tree.go`. The adapter names the group of other namespaces.
+- `i` and `s` ask a `db.Inspector`, which is optional and must not wait for a running query. The answer is a `Detail`: it covers the last result but never replaces it, and `esc` closes it. `app.Shown` says which of the two is in the results pane.
+
 ### Database adapters
 Assume nothing about how a database behaves. Required operations stay minimal; everything else is an optional interface or data the adapter provides. No driver types leave an adapter, and every adapter passes one shared contract test suite.
 

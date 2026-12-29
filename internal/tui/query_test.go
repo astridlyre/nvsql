@@ -55,7 +55,7 @@ func TestCancelAStatement(t *testing.T) {
 
 // The session may only be closed once its query has ended.
 func TestClosingWaitsForTheQuery(t *testing.T) {
-	for name, leave := range map[string]string{"switching": ctrlW + "hj\r", "quitting": ctrlW + "h" + ctrlQ + ctrlW + ":qa!\r"} {
+	for name, leave := range map[string]string{"switching": ctrlW + "hhj\r", "quitting": ctrlW + "h" + ctrlQ + ctrlW + ":qa!\r"} {
 		t.Run(name, func(t *testing.T) {
 			fake := &fakeDB{}
 			term := ready(t, fake)
@@ -115,4 +115,37 @@ func TestCompletionEndToEnd(t *testing.T) {
 	if strings.Contains(term.logs.String(), "customers") {
 		t.Errorf("the log contains what was typed:\n%s", term.logs)
 	}
+}
+
+func TestBrowsingTables(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys("iwait" + esc)
+	term.wait("normal mode", func(s string) bool { return strings.Contains(s, "wait") && strings.Contains(s, "enter run") })
+	term.typeKeys("\r")
+	term.waitFor("Running")
+
+	term.typeKeys(ctrlW + "h")
+	term.waitFor("enter open, close")
+	term.typeKeys("jj\r")
+	term.waitFor("email  text")
+	term.typeKeys("i")
+	term.waitFor("by_email") // although a query is running
+	term.typeKeys("s")
+	term.waitFor("create table customers")
+	term.typeKeys(esc)
+	term.waitFor("Running")
+
+	if strings.Contains(term.logs.String(), "customers") {
+		t.Errorf("the log names a table:\n%s", term.logs)
+	}
+}
+
+func TestInspectionProblems(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys(ctrlW + "h")
+	term.waitFor("locked")
+	term.typeKeys("jjjs")
+	term.waitFor("no privilege")
 }

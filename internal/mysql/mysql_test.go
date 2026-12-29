@@ -287,4 +287,7 @@ func TestIsLister(t *testing.T) {
 	if _, ok := any(&session{}).(db.Lister); !ok {
 		t.Error("lists nothing")
 	}
+	if _, ok := any(&session{}).(db.Inspector); !ok {
+		t.Error("can't inspect")
+	}
 }

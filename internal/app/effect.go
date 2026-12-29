@@ -59,9 +59,18 @@ type RunQuery struct {
 // CancelQuery stops a query. RunQuery still gives its answer.
 type CancelQuery struct{ ID int }
 
-// LoadSchema asks what the database contains. The answer is SchemaLoaded, or
-// nothing if the adapter can't tell.
+// LoadSchema asks what the database contains. The answer is SchemaLoaded or
+// SchemaFailed, or nothing if the adapter can't tell.
 type LoadSchema struct{ Connection int }
+
+// InspectTable asks about one table. The answer is TableInspected or
+// InspectionFailed.
+type InspectTable struct {
+	ID         int
+	Connection int
+	Table      db.Table // without its columns
+	Aspect     Aspect
+}
 
 // OfferCompletions answers CompletionRequested.
 type OfferCompletions struct {
@@ -70,6 +79,7 @@ type OfferCompletions struct {
 }
 
 func (LoadSchema) isEffect()       {}
+func (InspectTable) isEffect()     {}
 func (OfferCompletions) isEffect() {}
 func (OpenQueries) isEffect()      {}
 func (RunQuery) isEffect()         {}

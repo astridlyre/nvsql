@@ -197,6 +197,11 @@ func (s Subject) listsSchema(t *testing.T) {
 			found[strings.ToLower(table.Name)] = table
 		}
 	}
+	for _, table := range schema.Tables {
+		if table.Namespace != schema.Current && schema.Others == "" {
+			t.Fatalf("%s is elsewhere, but there is no heading for that", table.Name)
+		}
+	}
 	table, columns := found[strings.ToLower(name)], []string(nil)
 	for _, column := range table.Columns {
 		columns = append(columns, column.Name)
@@ -214,6 +219,113 @@ func (s Subject) listsSchema(t *testing.T) {
 	stop()
 	if _, err := lister.Schema(cancelled); err == nil {
 		t.Error("Schema ignores a cancelled context")
+	}
+}
+
+// inspectsTables applies to adapters that can say more about a table.
+func (s Subject) inspectsTables(t *testing.T) {
+	session := s.session(t)
+	inspector, ok := session.db.(db.Inspector)
+	if !ok {
+		t.Skip("can't inspect")
+	}
+	lister, ok := session.db.(db.Lister)
+	if !ok {
+		t.Fatal("nobody can ask about tables without knowing them")
+	}
+	name := fmt.Sprintf("odd `'\" name %d", time.Now().UnixNano())
+	quoted := "`" + strings.ReplaceAll(name, "`", "``") + "`"
+	view := fmt.Sprintf("inspected_%d", time.Now().UnixNano())
+	session.must("create table "+quoted+" (id integer not null primary key, a varchar(20), b integer, c varchar(30) unique)", plenty)
+	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop table if exists "+quoted, plenty) })
+	session.must("create index "+view+"_ba on "+quoted+" (b desc, a)", plenty)
+	session.must("create view "+view+" as select id from "+quoted, plenty)
+	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop view if exists "+view, plenty) })
+
+	find := func(name string) db.Table {
+		schema, err := lister.Schema(timeout(t))
+		if err != nil {
+			t.Fatalf("Schema: %v", err)
+		}
+		for _, table := range schema.Tables {
+			if table.Namespace == schema.Current && strings.EqualFold(table.Name, name) {
+				return table
+			}
+		}
+		t.Fatalf("%s is not listed", name)
+		return db.Table{}
+	}
+	table := find(name)
+	before := table.Columns
+
+	// A slow query must not hold it up.
+	ctx, cancel := context.WithCancel(t.Context())
+	ended := make(chan struct{})
+	go func() { defer close(ended); _, _ = session.db.Run(ctx, s.Slow, plenty) }()
+	stop := func() { cancel(); <-ended }
+	defer stop()
+	time.Sleep(100 * time.Millisecond)
+	begin := time.Now()
+
+	indexes, err := inspector.Indexes(timeout(t), table)
+	if err != nil {
+		t.Fatalf("Indexes: %v", err)
+	}
+	about, unique := "", 0
+	for _, row := range indexes.Rows {
+		if len(row) != len(indexes.Columns) {
+			t.Fatalf("%d values for %d columns", len(row), len(indexes.Columns))
+		}
+		text := ""
+		for _, value := range row {
+			text += value.Text + "|"
+		}
+		if strings.Contains(text, view+"_ba") {
+			about = text
+		} else if strings.Contains(text, "|c|") {
+			unique++
+		}
+	}
+	if !strings.Contains(about, "|b desc, a|") {
+		t.Errorf("the index doesn't show its columns in order: %q", about)
+	}
+	if unique != 1 {
+		t.Errorf("%d indexes on the unique column: %+v", unique, indexes)
+	}
+	if of, err := inspector.Indexes(timeout(t), find(view)); err != nil || len(of.Rows) != 0 {
+		t.Errorf("indexes of a view: %+v, %v", of, err)
+	}
+
+	definition, err := inspector.Definition(timeout(t), table)
+	if err != nil {
+		t.Fatalf("Definition: %v", err)
+	}
+	viewDefinition, err := inspector.Definition(timeout(t), find(view))
+	if err != nil || !strings.Contains(strings.ToLower(viewDefinition), "view") {
+		t.Errorf("definition of a view: %q, %v", viewDefinition, err)
+	}
+	if took := time.Since(begin); took > 2*time.Second {
+		t.Errorf("took %v", took)
+	}
+	stop()
+
+	// The proof of a definition is that it makes the same table again.
+	session.must("drop view "+view, plenty)
+	session.must("drop table "+quoted, plenty)
+	if _, err := inspector.Definition(timeout(t), table); err == nil {
+		t.Error("a table that is gone has a definition")
+	}
+	session.must(definition, plenty)
+	if again := find(name); !reflect.DeepEqual(again.Columns, before) {
+		t.Errorf("made %+v out of %+v with\n%s", again.Columns, before, definition)
+	}
+	cancelled, now := context.WithCancel(t.Context())
+	now()
+	if _, err := inspector.Definition(cancelled, table); err == nil {
+		t.Error("Definition ignores a cancelled context")
+	}
+	if _, err := inspector.Indexes(cancelled, table); err == nil {
+		t.Error("Indexes ignores a cancelled context")
 	}
 }
 

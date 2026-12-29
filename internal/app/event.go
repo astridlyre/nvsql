@@ -87,6 +87,25 @@ type SchemaLoaded struct {
 	Schema     db.Schema
 }
 
+// SchemaFailed reports that the names could not be loaded.
+type SchemaFailed struct {
+	Connection int
+	Problem    string
+}
+
+// TableInspected answers InspectTable, with either rows or a text.
+type TableInspected struct {
+	ID     int
+	Result db.Result
+	Text   string
+}
+
+// InspectionFailed reports that there is no answer to InspectTable.
+type InspectionFailed struct {
+	ID      int
+	Problem string
+}
+
 // CompletionRequested reports that Neovim wants suggestions.
 type CompletionRequested struct {
 	ID     int
@@ -95,6 +114,9 @@ type CompletionRequested struct {
 }
 
 func (SchemaLoaded) isEvent()        {}
+func (SchemaFailed) isEvent()        {}
+func (TableInspected) isEvent()      {}
+func (InspectionFailed) isEvent()    {}
 func (CompletionRequested) isEvent() {}
 func (QueryRequested) isEvent()      {}
 func (QueryFinished) isEvent()       {}

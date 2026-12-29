@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/grid"
 	"flat9.dev/nvsql/internal/theme"
 )
 
@@ -26,16 +27,13 @@ var connectionNews = map[app.ConnectionStatus]string{
 	app.Connecting:      "Connecting",
 }
 
-// minHeightForHeading leaves room for the list and a question below it.
-const minHeightForHeading = 6
-
-// drawSidebar lists the connections, with news about the current one below.
+// drawSidebar shows the connections and what is open below them, with news about the current one below.
 func drawSidebar(state app.State, width, height int) string {
 	if len(state.Profiles) == 0 {
 		return ansi.Wrap("No connections yet. Add one to "+state.ConfigPath+", see nvsql --help.", width, "")
 	}
 	var lines []string
-	if height >= minHeightForHeading {
+	if app.HasHeading(app.Region{Height: height}) {
 		lines = []string{heading(state, app.Sidebar, "Connections")}
 	}
 	news := newsLines(state.Connection, width, (height-len(lines))/2)
@@ -43,31 +41,47 @@ func drawSidebar(state app.State, width, height int) string {
 	return strings.Join(append(lines, news...), "\n")
 }
 
-// listLines draws as many connections as fit, the selected one among them.
+// listLines draws as many lines of the tree as fit, the selected one among them.
 func listLines(state app.State, width, height int) []string {
+	rows := app.Tree(state)
 	height = max(height, 1)
-	first := 0
-	if state.Selected >= height {
-		first = state.Selected - height + 1
-	}
-	var lines []string
-	for i := first; i < min(first+height, len(state.Profiles)); i++ {
-		mark := connectionMarks[state.Connection.Status]
-		if mark == "" || i != state.Connection.Profile {
-			mark = " "
-		}
-		line := ansi.Truncate(mark+" "+state.Profiles[i].Name, width, "…")
-		switch {
-		case i == state.Selected && state.Focus == app.Sidebar:
-			line = style(state.Theme, theme.Selection).Render(fit(line, width))
-		case mark != " ":
-			line = lipgloss.NewStyle().Bold(true).Render(line)
-		default:
-			line = style(state.Theme, theme.Muted).Render(line)
-		}
-		lines = append(lines, line)
+	selected := app.SelectedRow(state, rows)
+	// News below the list may leave less room than the core counted on.
+	first := grid.ScrollRows(state.SidebarTop, selected, height, len(rows))
+	last := min(first+height, len(rows))
+	lines := make([]string, 0, last-first)
+	for i := first; i < last; i++ {
+		lines = append(lines, drawTreeRow(state, rows[i], i == selected && state.Focus == app.Sidebar, width))
 	}
 	return lines
+}
+
+func drawTreeRow(state app.State, row app.TreeRow, selected bool, width int) string {
+	mark := " "
+	if row.Depth == 0 && row.Node.Profile == state.Connection.Profile && state.Connection.Status != app.Disconnected {
+		mark = connectionMarks[state.Connection.Status]
+	}
+	text := mark + " " + strings.Repeat("  ", row.Depth) + grid.Clean(row.Label)
+	detail := ""
+	if row.Detail != "" {
+		detail = "  " + grid.Clean(row.Detail)
+	}
+	if selected {
+		return style(state.Theme, theme.Selection).Render(fit(ansi.Truncate(text+detail, width, "…"), width))
+	}
+	muted, main := style(state.Theme, theme.Muted), lipgloss.NewStyle()
+	switch {
+	case mark != " ":
+		main = main.Bold(true)
+	case row.Depth == 0, row.Node.Table == "" && row.Node.Group != "":
+		main = muted
+	}
+	text = ansi.Truncate(text, width, "…")
+	detail = ansi.Truncate(detail, width-lipgloss.Width(text), "…")
+	if detail == "" {
+		return main.Render(text)
+	}
+	return main.Render(text) + muted.Render(detail)
 }
 
 // newsLines describes the connection in at most height lines, starting with an

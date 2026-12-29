@@ -6,16 +6,16 @@
                                 enter   connect
   Outside the query             ctrl+l  refresh names
   ctrl+w o  zoom
-  ctrl+w q  hide                Query
-  :         command line        enter   run
-  ctrl+q    quit                ctrl+c  cancel
-
-  Lists and results
-  j/k            down, up
+  ctrl+w q  hide                Tables
+  :         command line        enter/l/h  open, close
+  ctrl+q    quit                i          indexes
+                                s          create table
+  Lists and results             esc        back to results
+  j/k            down, up       ctrl+l     refresh names
   g g            first
-  G              last
-  ctrl+d/ctrl+u  half a page
-
+  G              last           Query
+  ctrl+d/ctrl+u  half a page    enter   run
+                                ctrl+c  cancel
   Results
   h/l  left, right
   0/$  first, last column

@@ -32,6 +32,10 @@ func (s *session) Schema(ctx context.Context) (db.Schema, error) {
 	if err != nil {
 		return db.Schema{}, err
 	}
+	schema.Others = "Other databases"
+	if schema.Current == "" {
+		schema.Others = "Databases"
+	}
 	rows, err := conn.QueryContext(ctx, listColumns, schema.Current, maxColumns)
 	if err != nil {
 		return db.Schema{}, err

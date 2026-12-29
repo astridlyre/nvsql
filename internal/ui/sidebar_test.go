@@ -18,7 +18,7 @@ func TestDrawSidebar(t *testing.T) {
 	profiles := []config.Profile{{Name: "work"}, {Name: "a very long connection name"}, {Name: "local"}}
 	draw := func(connection app.Connection) string {
 		state := app.New(profiles...)
-		state.Selected, state.Connection = 1, connection
+		state.Selected.Profile, state.Connection = 1, connection
 		return strings.TrimRight(ansi.Strip(drawSidebar(state, 18, 12)), " \n")
 	}
 	tests := []struct {
@@ -72,7 +72,7 @@ func TestSidebarKeepsTheImportantPartsVisible(t *testing.T) {
 		for selected := range profiles {
 			for height := 4; height < 50; height += 3 {
 				state := app.New(profiles...)
-				state.Selected = selected
+				state.Selected.Profile = selected
 				state.Connection = app.Connection{Status: status, Problem: strings.Repeat("long story ", 20), Typed: db.NewSecret(strings.Repeat("x", 100))}
 				got := ansi.Strip(drawSidebar(state, 18, height))
 				lines := strings.Split(got, "\n")
@@ -111,8 +111,52 @@ func TestCurrentConnectionStandsOut(t *testing.T) {
 		t.Errorf("focus doesn't show in the heading: %q", got)
 	}
 	state.Connection = app.Connection{}
-	state.Selected = 1
+	state.Selected.Profile = 1
 	if got := strings.Split(drawSidebar(state, 20, 10), "\n")[1]; got != muted.Render("  work") {
 		t.Errorf("without a connection: %q", got)
+	}
+}
+
+func treeState() app.State {
+	state := working(app.Sidebar)
+	state.Schema = db.Schema{Current: "shop", Others: "Other databases", Tables: []db.Table{
+		{Namespace: "shop", Name: "customers", Columns: []db.Column{{Name: "id", Type: "int"}, {Name: "evil\x1b[2J", Type: "varchar(20)"}}},
+		{Namespace: "shop", Name: "orders"}, {Namespace: "shop", Name: "recent", View: true}, {Namespace: "mysql", Name: "user"},
+	}}
+	state.Selected = app.Node{Namespace: "shop", Group: "Tables", Table: "customers"}
+	state.Opened = map[app.Node]bool{state.Selected: true}
+	return state
+}
+
+func TestDrawTree(t *testing.T) {
+	want := `Connections
+● work
+    Tables  2
+      customers
+        id  int
+        evil␛[2J  var…
+      orders
+    Views  1
+    Other databases  1
+  staging`
+	got := strings.Split(ansi.Strip(drawSidebar(treeState(), 22, 14)), "\n")
+	for i := range got {
+		got[i] = strings.TrimRight(got[i], " ")
+	}
+	if strings.Join(got, "\n") != want {
+		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), want)
+	}
+	if blue := colored(treeState(), theme.Selection); len(blue) != 1 || strings.TrimSpace(blue[0]) != "customers" {
+		t.Errorf("selected: %q", blue)
+	}
+}
+
+// Scrolling must not jump: the list stays where it was while the selection is
+// in sight.
+func TestTreeKeepsItsPlace(t *testing.T) {
+	state := treeState()
+	state.SidebarTop = 2
+	if got := ansi.Strip(drawSidebar(state, 22, 6)); !strings.HasPrefix(got, "Connections\n      customers") {
+		t.Errorf("got:\n%s", got)
 	}
 }

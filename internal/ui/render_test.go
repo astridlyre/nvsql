@@ -2,6 +2,7 @@ package ui
 
 import (
 	"flag"
+	"fmt"
 	"image/color"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/config"
+	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/theme"
 )
@@ -29,13 +31,14 @@ func TestRenderGolden(t *testing.T) {
 	}{
 		{golden: "before_neovim", state: app.State{Width: 80, Height: 8, Focus: app.Query, ResultsHidden: true}},
 		{golden: "editing", state: running()},
-		{golden: "connected", state: app.State{Width: 80, Height: 12, Focus: app.Sidebar, ResultsHidden: true, Selected: 1,
+		{golden: "connected", state: app.State{Width: 80, Height: 12, Focus: app.Sidebar, ResultsHidden: true, Selected: app.Node{Profile: 1},
 			Profiles:   []config.Profile{{Name: "work"}, {Name: "staging"}, {Name: "local"}},
 			Connection: app.Connection{Status: app.Connected, Profile: 0}}},
 		{golden: "results", state: app.State{Width: 80, Height: 20, Focus: app.Results,
 			Profiles: []config.Profile{{Name: "work"}}, Connection: app.Connection{Status: app.Connected},
 			Run: app.Run{Status: app.Succeeded, Profile: "work", Took: 1234567890, Result: people, Widths: []int{2, 4, 4}, Row: 1}}},
 		{golden: "working", state: working(app.Results)},
+		{golden: "tree", state: treeState()},
 		{golden: "keys", state: app.State{Width: 80, Height: 24, Focus: app.Query, Keys: true}},
 		{golden: "all_panes", state: app.State{Width: 80, Height: 24, Focus: app.Results}},
 		{golden: "sidebar_zoomed", state: app.State{Width: 60, Height: 10, Focus: app.Sidebar, Zoomed: true}},
@@ -194,7 +197,9 @@ func TestStatusLine(t *testing.T) {
 	}{
 		{"results", working(app.Results), " work   row 2 of 3", "ctrl+w ? keys"},
 		{"query", working(app.Query), " work   enter run", "ctrl+w ? keys"},
-		{"sidebar", working(app.Sidebar), " work   enter connect   ctrl+l refresh names", "ctrl+w ? keys"},
+		{"sidebar", working(app.Sidebar), " work   enter open, close   ctrl+l refresh names", "ctrl+w ? keys"},
+		{"another connection", base(func(s *app.State) { s.Focus, s.Selected.Profile = app.Sidebar, 1 }), " work   enter connect", "ctrl+w ? keys"},
+		{"a table", treeState(), " work   enter open, close   i indexes   s create table", "ctrl+w ? keys"},
 		{"typing", base(func(s *app.State) { s.Focus, s.Editor.Screen.Mode = app.Query, "insert" }), " work", ""},
 		{"after ctrl+w", base(func(s *app.State) { s.PendingKeys = "ctrl+w" }), " work   h j k l move   p back   o zoom   q hide   ? all keys", "ctrl+w"},
 		{"zoomed", base(func(s *app.State) { s.Zoomed = true }), " work   row 2 of 3", "zoomed   ctrl+w ? keys"},
@@ -269,5 +274,19 @@ func TestNoBoxes(t *testing.T) {
 		if got := ansi.Strip(Render(working(focus))); strings.ContainsAny(got, "┌┐└┘┏┓┗┛━┃") {
 			t.Errorf("focus %s:\n%s", focus, got)
 		}
+	}
+}
+
+// A big server must not make typing slow.
+func BenchmarkRenderManyTables(b *testing.B) {
+	state := treeState()
+	state.Width, state.Height, state.Schema.Tables = 200, 60, nil
+	for i := range 20_000 {
+		state.Schema.Tables = append(state.Schema.Tables, db.Table{Namespace: fmt.Sprintf("db%d", i/2000), Name: fmt.Sprintf("table_%d", i)})
+	}
+	state.Schema.Current = "db0"
+	for b.Loop() {
+		state, _ = app.Update(state, app.EditorRedrew{})
+		_ = Render(state)
 	}
 }

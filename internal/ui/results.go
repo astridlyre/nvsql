@@ -25,9 +25,15 @@ var runMessages = map[app.RunStatus]string{
 
 // drawResults shows what became of the last query.
 func drawResults(state app.State, width, height int) string {
-	run := state.Run
+	run := app.Shown(state)
 	message := runMessages[run.Status]
 	switch {
+	case state.Detail.Open && run.Status == app.Running:
+		message = "Loading"
+	case run.Text != "":
+		return drawText(run, tableStyles(state.Theme), width, height, state.Focus == app.Results)
+	case state.Detail.Open && run.Status == app.Succeeded && len(run.Result.Rows) == 0:
+		message = "None"
 	case run.Status == app.Failed:
 		return padLines(style(state.Theme, theme.Error), cleanLines(run.Problem), width)
 	case run.Status == app.Succeeded && len(run.Result.Columns) > 0:
@@ -38,6 +44,19 @@ func drawResults(state app.State, width, height int) string {
 		message = count(int(run.Result.Affected), "row") + " affected"
 	}
 	return padLines(lipgloss.NewStyle(), message, width)
+}
+
+func drawText(run app.Run, look tableLook, width, height int, focused bool) string {
+	text := app.TextLines(run, width)
+	var lines []string
+	for y := run.Top; y < min(run.Top+height, len(text)); y++ {
+		s := look.text
+		if focused && y == run.Row {
+			s = look.cursor
+		}
+		lines = append(lines, s.Render(fit(strings.Repeat(" ", grid.Pad)+text[y], width)))
+	}
+	return strings.Join(lines, "\n")
 }
 
 func cleanLines(text string) string {
@@ -142,6 +161,13 @@ func cell(text string, width int, right bool) string {
 func resultsSummary(state app.State) string {
 	run := state.Run
 	var parts []string
+	if state.Detail.Open {
+		parts = append(parts, grid.Clean(state.Detail.Title))
+		if state.Detail.Run.Status == app.Failed {
+			parts = append(parts, "failed")
+		}
+		return strings.Join(parts, "  ")
+	}
 	switch {
 	case run.Status == app.Failed:
 		parts = append(parts, "failed")

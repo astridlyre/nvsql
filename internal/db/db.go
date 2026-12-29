@@ -39,9 +39,19 @@ type Lister interface {
 	Schema(ctx context.Context) (Schema, error)
 }
 
+// Inspector is a Session that can say more about one table or view. It is
+// optional. Like Schema, its methods don't wait for a running query.
+type Inspector interface {
+	// Indexes has one row per index, and whatever columns suit the database.
+	Indexes(ctx context.Context, table Table) (Result, error)
+	// Definition returns the statement that creates it.
+	Definition(ctx context.Context, table Table) (string, error)
+}
+
 // Schema is what a database contains, as far as names go.
 type Schema struct {
 	Current string // the namespace that names without one belong to
+	Others  string // a heading for the other namespaces, if there can be any
 	Tables  []Table
 }
 

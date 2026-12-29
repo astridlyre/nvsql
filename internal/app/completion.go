@@ -22,6 +22,13 @@ func schemaLoaded(state State, event SchemaLoaded) State {
 	return state
 }
 
+func schemaFailed(state State, event SchemaFailed) State {
+	if state.Connection.awaits(event.Connection, Connected) {
+		state.Notice = "Could not list the tables: " + event.Problem
+	}
+	return state
+}
+
 // reloadSchema loads the names again if the last statement may have changed
 // them.
 func reloadSchema(state State) []Effect {

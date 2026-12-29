@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	driver "zombiezen.com/go/sqlite"
-
 	"flat9.dev/nvsql/internal/db"
 )
 
@@ -39,29 +37,22 @@ var (
 // namespace is what SQLite calls the file that was opened.
 const namespace = "main"
 
-// Schema implements db.Lister. It opens the file once more, because a
-// connection can do only one thing at a time.
+// Schema implements db.Lister.
 func (s *session) Schema(ctx context.Context) (db.Schema, error) {
-	if err := ctx.Err(); err != nil {
-		return db.Schema{}, err
-	}
-	conn, err := driver.OpenConn(s.path, driver.OpenReadOnly)
+	other, err := s.aside(ctx)
 	if err != nil {
 		return db.Schema{}, err
 	}
-	other := &session{conn: conn}
 	defer func() { _ = other.Close() }()
 
-	all := db.Limit{Rows: 100_000, Bytes: 64 << 20}
-	tables, err := other.Run(ctx, "select name, type = 'view' from sqlite_schema where type in ('table', 'view') and name not like 'sqlite\\_%' escape '\\' order by name", all)
+	tables, err := other.Run(ctx, "select name, type = 'view' from sqlite_schema where type in ('table', 'view') and name not like 'sqlite\\_%' escape '\\' order by name", everything)
 	if err != nil {
 		return db.Schema{}, err
 	}
 	schema := db.Schema{Current: namespace}
 	for _, row := range tables.Rows {
 		table := db.Table{Namespace: namespace, Name: row[0].Text, View: row[1].Text == "1"}
-		text := "'" + strings.ReplaceAll(table.Name, "'", "''") + "'"
-		columns, err := other.Run(ctx, fmt.Sprintf("select name, lower(type) from pragma_table_info(%s)", text), all)
+		columns, err := other.Run(ctx, fmt.Sprintf("select name, lower(type) from pragma_table_info(%s)", literal(table.Name)), everything)
 		if ctx.Err() != nil {
 			return db.Schema{}, ctx.Err()
 		}

@@ -1,8 +1,8 @@
-                   │
- No connections    │
- yet. Add one to   │
- ~/.config/nvsql/c │
- onfig.toml, see   │
- nvsql --help.     │
-                   │
+                       │
+ No connections yet.   │
+ Add one to            │
+ ~/.config/nvsql/confi │
+ g.toml, see nvsql --  │
+ help.                 │
+                       │
  no connection   enter restart   ctrl+q quit                      ctrl+w ? keys

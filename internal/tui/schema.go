@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -26,9 +27,39 @@ func (s *shell) loadSchema(effect app.LoadSchema) tea.Cmd {
 		schema, err := lister.Schema(ctx)
 		if err != nil {
 			s.config.Logger.Warn("loading the schema failed", "error", err)
-			return nil
+			if errors.Is(ctx.Err(), context.Canceled) { // nobody waits for it
+				return nil
+			}
+			return app.SchemaFailed{Connection: effect.Connection, Problem: err.Error()}
 		}
 		return app.SchemaLoaded{Connection: effect.Connection, Schema: schema}
+	}
+}
+
+func (s *shell) inspectTable(effect app.InspectTable) tea.Cmd {
+	inspector, ok := s.sessions[effect.Connection].(db.Inspector)
+	if !ok {
+		return func() tea.Msg {
+			return app.InspectionFailed{ID: effect.ID, Problem: "nvsql can't look this up in this kind of database"}
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), schemaTimeout)
+	s.stopInspecting() // only the last question matters
+	s.stopInspecting = cancel
+	return func() tea.Msg {
+		defer cancel()
+		answer := app.TableInspected{ID: effect.ID}
+		var err error
+		switch effect.Aspect {
+		case app.Indexes:
+			answer.Result, err = inspector.Indexes(ctx, effect.Table)
+		case app.Definition:
+			answer.Text, err = inspector.Definition(ctx, effect.Table)
+		}
+		if err != nil { // not logged, as it may quote the statement
+			return app.InspectionFailed{ID: effect.ID, Problem: err.Error()}
+		}
+		return answer
 	}
 }
 

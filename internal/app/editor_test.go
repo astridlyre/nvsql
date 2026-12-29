@@ -110,7 +110,7 @@ func TestEditorSizeFollowsTheLayout(t *testing.T) {
 					t.Fatalf("after %#v: told size %v twice", event, told)
 				}
 				told = effect.Size
-			case Exit, SendKeys, PasteText, FindPassword, OpenConnection, CloseConnection, OpenQueries, RunQuery, CancelQuery, LoadSchema, OfferCompletions:
+			case Exit, SendKeys, PasteText, FindPassword, OpenConnection, CloseConnection, OpenQueries, RunQuery, CancelQuery, LoadSchema, InspectTable, OfferCompletions:
 			}
 		}
 		for _, r := range Layout(state) {
@@ -165,7 +165,7 @@ func TestEditorExit(t *testing.T) {
 	}{
 		{name: "keys go nowhere", keys: "d d"},
 		{name: "ctrl+w still moves, whatever the old splits were", keys: "ctrl+w h ctrl+w l"},
-		{name: "enter starts it again at the right size", keys: "enter", want: []Effect{StartEditor{Size: Size{Width: 57, Height: 22}}}},
+		{name: "enter starts it again at the right size", keys: "enter", want: []Effect{StartEditor{Size: Size{Width: 53, Height: 22}}}},
 		{name: "ctrl+q quits", keys: "ctrl+q", want: []Effect{Exit{}}},
 		{name: "ctrl+q quits from the sidebar", keys: "ctrl+w h ctrl+q", want: []Effect{Exit{}}},
 		{name: "colon in the sidebar has nowhere to go", keys: "ctrl+w h :"},
@@ -180,7 +180,7 @@ func TestEditorExit(t *testing.T) {
 
 	t.Run("restarting forgets the old screen", func(t *testing.T) {
 		restarted, _ := play(crashed, keys("enter"))
-		want := Editor{Status: EditorRunning, Size: Size{Width: 57, Height: 22}}
+		want := Editor{Status: EditorRunning, Size: Size{Width: 53, Height: 22}}
 		if !reflect.DeepEqual(restarted.Editor, want) {
 			t.Errorf("editor = %+v, want %+v", restarted.Editor, want)
 		}
