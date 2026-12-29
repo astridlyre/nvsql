@@ -78,16 +78,20 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 	}
 	s := suggester{
 		syntax: syntax, schema: schema, statement: statement, typed: typed,
-		upper:  len(first.parts) > 0 && first.parts[0] != "" && first.parts[0] == strings.ToUpper(first.parts[0]),
-		closed: typed.open && isClosed(text[cursor:], before[typed.lastStart], syntax),
+		upper:    len(first.parts) > 0 && first.parts[0] != "" && first.parts[0] == strings.ToUpper(first.parts[0]),
+		sameLine: !strings.HasSuffix(strings.TrimRight(before, " \t\r"), "\n"),
+		closed:   typed.open && isClosed(text[cursor:], before[typed.lastStart], syntax),
 	}
 	if len(next) > 0 {
 		s.phrase(next)
 	} else {
 		s.suggest()
 	}
-	if len(right) == 0 { // otherwise it is filled in already
-		s.snippets(left, strings.HasPrefix(strings.TrimLeft(text[cursor:], " \t"), ";"))
+	// What is on the next lines may be another statement, still without its
+	// semicolon. But when the line goes on, the snippet is filled in already.
+	line, _, _ := strings.Cut(after, "\n")
+	if rest, _ := read(line, syntax); len(rest) == 0 {
+		s.snippets(paragraph(before, left), strings.HasPrefix(strings.TrimLeft(text[cursor:], " \t"), ";"))
 	}
 	return Completions{Replace: len(before) - typed.lastStart, Items: s.items}
 }
@@ -110,6 +114,7 @@ type suggester struct {
 	statement statement
 	typed     item // the name under the cursor, up to the cursor
 	upper     bool // the statement is written in capitals
+	sameLine  bool // as whatever comes before the cursor
 	closed    bool // the name under the cursor is in quotes, both of them
 	items     []Item
 }

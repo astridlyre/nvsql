@@ -18,22 +18,50 @@ const maxLabel = 40
 // field is anything in a snippet that isn't SQL yet.
 var field = regexp.MustCompile(`<\w+>`)
 
+// blankLine separates statements for people, if not for databases.
+var blankLine = regexp.MustCompile(`\n[ \t\r]*\n`)
+
+// paragraph returns the items after the last blank line of the text they are from.
+func paragraph(text string, items []item) []item {
+	start := 0
+	if places := blankLine.FindAllStringIndex(text, -1); len(places) > 0 {
+		start = places[len(places)-1][1]
+	}
+	first := slices.IndexFunc(items, func(it item) bool { return it.end > start })
+	if first < 0 {
+		return nil
+	}
+	return items[first:]
+}
+
 // snippets suggests pieces of SQL that go on from the items before the cursor.
 // ended says that there is a semicolon already.
 func (s *suggester) snippets(before []item, ended bool) {
-	if s.typed.quoted {
-		return
+	if !s.typed.quoted {
+		s.snippetsFor(before, s.typed, false, ended)
 	}
-	path, typed := s.typed.parts[:len(s.typed.parts)-1], s.typed.parts[len(s.typed.parts)-1]
+	// After a space the name is finished, and only the rest is missing.
+	if n := len(before); n > 0 && before[n-1].parts != nil && len(s.typed.parts) == 1 && s.typed.parts[0] == "" && s.sameLine {
+		s.snippetsFor(before[:n-1], before[n-1], true, ended)
+	}
+}
+
+// snippetsFor suggests the snippets that start with a name. If that is
+// finished, they leave it out.
+func (s *suggester) snippetsFor(before []item, name item, finished, ended bool) {
+	path, typed := name.parts[:len(name.parts)-1], name.parts[len(name.parts)-1]
 	namespace := s.schema.Current
 	if len(path) > 0 {
 		namespace = path[len(path)-1]
 	}
 	for _, snippet := range s.syntax.Snippets {
+		next := following(before, snippet.After)
 		if ended {
 			snippet.Text = strings.TrimSuffix(snippet.Text, ";")
 		}
-		next := following(before, snippet.After)
+		if finished {
+			snippet.Text = strings.TrimSpace(field.ReplaceAllStringFunc(snippet.Text, withoutName))
+		}
 		if slices.Contains(next, "<new>") {
 			s.fill(snippet, db.Table{Name: typed})
 		}
@@ -41,11 +69,22 @@ func (s *suggester) snippets(before []item, ended bool) {
 			continue
 		}
 		for _, table := range s.schema.Tables {
-			if !table.View && len(s.items) < MaxItems && s.fits(table.Name) && strings.EqualFold(table.Namespace, namespace) {
+			fits := s.fits(table.Name)
+			if finished {
+				fits = strings.EqualFold(table.Name, typed)
+			}
+			if !table.View && len(s.items) < MaxItems && fits && strings.EqualFold(table.Namespace, namespace) {
 				s.fill(snippet, table)
 			}
 		}
 	}
+}
+
+func withoutName(field string) string {
+	if field == "<table>" || field == "<new>" {
+		return ""
+	}
+	return field
 }
 
 // fill suggests a snippet with the names of a table filled in.
@@ -97,12 +136,16 @@ func (s *suggester) fill(snippet sqltext.Snippet, table db.Table) {
 	}
 	write(s.cased(snippet.Text[at:]))
 
+	match := table.Name
+	if !isSlot(snippet.Text) { // the name is there already
+		match = strings.Fields(shown.String())[0]
+	}
 	label, _, more := strings.Cut(shown.String(), "\n")
 	label = shorten(label, maxLabel)
 	if more {
 		label = strings.TrimSuffix(label, "…") + " …"
 	}
-	s.add(Item{Kind: Snippet, Label: grid.Clean(label), Match: cmp.Or(table.Name, "name"), Insert: inserted.String() + "$0"})
+	s.add(Item{Kind: Snippet, Label: grid.Clean(label), Match: cmp.Or(match, "name"), Insert: inserted.String() + "$0"})
 }
 
 func (s *suggester) cased(text string) string {

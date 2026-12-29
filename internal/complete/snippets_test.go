@@ -37,6 +37,17 @@ func TestSnippets(t *testing.T) {
 		{"the semicolon is there", "insert into us|;", "users (name, `e-mail`) …", strings.Replace(users, ";$0", "$0", 1)},
 		{"another statement follows", "insert into us|;\nselect 1", "users (name, `e-mail`) …", strings.Replace(users, ";$0", "$0", 1)},
 
+		{"a query below", "insert into us|\n\nselect * from orders", "users (name, `e-mail`) …", users},
+		{"a query right below", "insert into us|\nselect 1", "users (name, `e-mail`) …", users},
+		{"an unfinished query above", "select 1\n\ninsert into us|", "users (name, `e-mail`) …", users},
+		{"after a space", "insert into users |", "(name, `e-mail`) …", strings.TrimPrefix(users, "users ")},
+		{"after a space, elsewhere", "insert into logs.events |", "(at) …", "(at)\nvalues (${1:<at>});$0"},
+		{"after a space, update", "update users |", "set <column> = <value> …", "set ${1:<column>} = ${2:<value>}\nwhere ${3:<condition>};$0"},
+		{"after a space, create", "create table fresh |", "( …", "(\n  id int,\n  ${1:<column>} ${2:<type>}\n);$0"},
+		{"after a space, all of it", "insert into users | above\n;", "", ""},
+		{"after a space, half a name", "insert into us |", "", ""},
+		{"on the next line", "insert into users\n|", "", ""},
+
 		{"the rest is there", "insert into us| (name) values (1)", "", ""},
 		{"nothing to give", "insert into id|", "", ""},
 		{"columns not known", "insert into unk|", "", ""},
@@ -61,6 +72,13 @@ func TestSnippets(t *testing.T) {
 		}
 		if len(found) != 1 || found[0].Insert != tt.want || found[0].Label != tt.label {
 			t.Errorf("%s: %s\ngot  %+q\nwant %q, %q", tt.name, tt.text, found, tt.label, tt.want)
+		}
+	}
+	// Neovim shows the match in the text while a snippet is selected.
+	for text, want := range map[string]string{"insert into us": "users", "insert into users ": "(name,", "update users ": "set"} {
+		items := At(text, len(text), filling, known).Items
+		if last := items[len(items)-1]; last.Kind != Snippet || last.Match != want {
+			t.Errorf("%q: %+v, want the match %q", text, last, want)
 		}
 	}
 	// The plain names come first: ctrl+y must go on doing what it did.

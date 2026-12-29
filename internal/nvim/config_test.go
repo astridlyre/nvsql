@@ -164,3 +164,38 @@ func TestUndoOutlivesNeovim(t *testing.T) {
 	second.Input("<C-r>")
 	saved(second, "select 1;\nselect 2;\n")
 }
+
+// ctrl+j and ctrl+k go through the fields of a snippet, also while the menu is
+// open. Elsewhere they are Vim's own keys.
+func TestKeysForFields(t *testing.T) {
+	s := typing(t, builtIn, func(text string) (int, []Suggestion) {
+		before, _, _ := strings.Cut(text, "|")
+		word := before[strings.LastIndexAny(before, " (<\n")+1:]
+		switch {
+		case word != "" && strings.HasPrefix("users", word):
+			return len(word), []Suggestion{{Label: "users …", Match: "users", Insert: "users (${1:<a>}, ${2:<b>});$0", Kind: "snippet"}}
+		case word == "n":
+			return 1, []Suggestion{{Label: "now", Match: "now", Insert: "now", Kind: "function"}}
+		}
+		return 0, nil
+	})
+	press := func(keys ...string) {
+		for _, key := range keys {
+			s.Input(key)
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	s.Input("insert into u")
+	s.sees("snippet")
+	press("<C-y>")
+	s.hasText("insert into users (<a>, <b>);")
+	press("1", "<C-k>", "0")              // there is nothing before the first field
+	press("<C-j>", "<C-k>", "<C-j>", "2") // through fields that stay as they are
+	s.hasText("insert into users (10, 2);")
+	press("<C-k>", "n")
+	s.sees("function")
+	press("<C-j>", "3", "<C-j>", " -- done")
+	s.hasText("insert into users (n, 3); -- done")
+	press("<C-j>", "<C-k>e:")
+	s.hasText("insert into users (n, 3); -- done\në")
+}

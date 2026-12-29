@@ -151,6 +151,16 @@ vim.keymap.set('i', '<CR>', function()
   return vim.fn.pumvisible() == 1 and '<C-x><C-z><CR>' or '<CR>'
 end, { expr = true })
 
+-- ctrl+j and ctrl+k go to the next and the previous field of a snippet, as Tab
+-- and shift+Tab do. Without a snippet they are Vim's own keys.
+for key, direction in pairs({ ['<C-j>'] = 1, ['<C-k>'] = -1 }) do
+  vim.keymap.set({ 'i', 's' }, key, function()
+    if not vim.snippet.active() then return key end
+    if not vim.snippet.active({ direction = direction }) then return '' end
+    return ('<Cmd>lua vim.snippet.jump(%d)<CR>'):format(direction)
+  end, { expr = true })
+end
+
 -- Vim's own SQL support: MySQL instead of Oracle, and no mappings that start
 -- with ctrl+c, which would make it slow to leave insert mode.
 vim.g.sql_type_default = 'mysql'
