@@ -8,6 +8,11 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 
 ## [Unreleased]
 
+### Added
+
+- `g d` also works in the results of your own queries (MySQL): on a value of a foreign
+  key it goes to the row that the value refers to, whatever the column is called there.
+
 ## [0.2.1] - 2026-12-29
 
 0.2.0 was tagged without these notes and never released, so this has all that is new

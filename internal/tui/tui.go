@@ -223,6 +223,12 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.CancelExplain:
 		s.log(effect)
 		s.cancel(plans, effect.ID)
+	case app.Trace:
+		s.log(effect)
+		return s.trace(effect)
+	case app.CancelTrace:
+		s.log(effect)
+		s.cancel(traces, effect.ID)
 	case app.CountRows:
 		s.log(effect)
 		return s.countRows(effect)

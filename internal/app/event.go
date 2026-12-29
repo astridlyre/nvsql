@@ -121,6 +121,20 @@ type ExplainFailed struct {
 	ConnectionLost bool
 }
 
+// Traced answers Trace, with an origin for each column.
+type Traced struct {
+	ID      int
+	Origins []db.Origin
+}
+
+// TraceFailed reports that we can't tell where the columns are from.
+type TraceFailed struct {
+	ID             int
+	Problem        string
+	Cancelled      bool
+	ConnectionLost bool
+}
+
 // QueryFinished reports the result of a query.
 type QueryFinished struct {
 	ID          int
@@ -296,6 +310,8 @@ func (SchemaFailed) isEvent()         {}
 func (Inspected) isEvent()            {}
 func (Explained) isEvent()            {}
 func (ExplainFailed) isEvent()        {}
+func (Traced) isEvent()               {}
+func (TraceFailed) isEvent()          {}
 func (InspectionFailed) isEvent()     {}
 func (CompletionRequested) isEvent()  {}
 func (DescriptionRequested) isEvent() {}

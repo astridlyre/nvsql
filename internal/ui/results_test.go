@@ -97,6 +97,7 @@ func TestLoadersAreDrawn(t *testing.T) {
 		{"rows", app.LoadingRows, func(s *app.State) { s.Run = app.Run{Status: app.Running} }, results, " Running, ctrl+c cancels"},
 		{"cancelling", app.LoadingRows, func(s *app.State) { s.Run = app.Run{Status: app.Cancelling} }, results, " Cancelling"},
 		{"exporting", app.LoadingExport, func(*app.State) {}, func(s app.State) string { return resultsHeading(s, 80) }, " exporting, ctrl+c cancels"},
+		{"origins", app.LoadingOrigins, func(*app.State) {}, func(s app.State) string { return resultsHeading(s, 80) }, " looking for its table, ctrl+c cancels"},
 		{"indexes", app.LoadingDetail, func(s *app.State) { s.Detail = app.Detail{Open: true, Run: app.Run{Status: app.Running}} }, results, " Loading"},
 		{"a plan", app.LoadingDetail, func(s *app.State) {
 			s.Detail = app.Detail{Open: true, Run: app.Run{ID: 7, Status: app.Running}}

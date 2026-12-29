@@ -98,6 +98,10 @@ func handle(state State, event Event) (State, []Effect) {
 		return explained(state, event), nil
 	case ExplainFailed:
 		return explainFailed(state, event)
+	case Traced:
+		return traced(state, event)
+	case TraceFailed:
+		return traceFailed(state, event)
 	case CompletionRequested:
 		return state, offerCompletions(state, event)
 	case DescriptionRequested:
@@ -238,7 +242,7 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 // forEditor says whether Neovim gets the keys, though they may be bound.
 func forEditor(state State, action keymap.Action) bool {
 	return action == "" ||
-		action == keymap.CancelQuery && !state.Run.active() && !state.Planning.Active && !state.Exporting.Active && !trying(state.Connection) ||
+		action == keymap.CancelQuery && !stoppable(state) && !trying(state.Connection) ||
 		slices.Contains(state.Editor.Splits, splitDirections[action])
 }
 
@@ -295,10 +299,14 @@ func KeyContext(state State) keymap.Context {
 		if state.Run.active() {
 			return keymap.Waiting
 		}
-		if _, reason := jumpFrom(state); reason == "" {
+		_, reason := jumpFrom(state)
+		leads, above := reason == "" || mayRefer(state), state.Run.Title != "" || inBatch(state)
+		switch {
+		case leads && above:
 			return keymap.Referring
-		}
-		if state.Run.Title != "" || inBatch(state) {
+		case leads:
+			return keymap.Leading
+		case above:
 			return keymap.Looking
 		}
 		return keymap.Grid
@@ -374,6 +382,8 @@ func act(state State, action keymap.Action) (State, []Effect) {
 			return stopPlanning(state)
 		case state.Exporting.Active:
 			return state, []Effect{CancelExport{ID: state.Exporting.ID}}
+		case state.Tracing.Active:
+			return state, []Effect{CancelTrace{ID: state.Tracing.ID}}
 		}
 		return giveUp(state)
 	case keymap.ConfirmRun:

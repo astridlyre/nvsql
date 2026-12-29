@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -25,11 +26,12 @@ const (
 
 // Run is the last query and what came of it.
 type Run struct {
-	ID         int       // tells the answers to different queries apart
-	Title      string    // of a look into a table; empty for what the user ran
-	Table      db.Object // the one these are rows of, if that is known
-	Profile    string    // the connection it ran on
-	Connection int       // its ID
+	ID         int         // tells the answers to different queries apart
+	Title      string      // of a look into a table; empty for what the user ran
+	Table      db.Object   // the one these are rows of, if that is known
+	Origins    []db.Origin // of each column, once we have asked
+	Profile    string      // the connection it ran on
+	Connection int         // its ID
 	Statement  string
 	Place      Place // of the statement
 	Status     RunStatus
@@ -94,15 +96,33 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	return run(state, statement, place)
 }
 
+// use is something that may be using a session.
+type use struct {
+	active     bool
+	connection int
+	says       string
+}
+
+func uses(state State) []use {
+	return []use{
+		{state.Run.active(), state.Connection.ID, "A query is still running."},
+		{state.Planning.Active, state.Planning.Connection, "A plan is still being made."},
+		{state.Exporting.Active, state.Exporting.Connection, "An export is still running."},
+		{state.Tracing.Active, state.Tracing.Connection, "Still finding out where these columns are from."},
+	}
+}
+
+// stoppable says whether there is something for ctrl+c to stop.
+func stoppable(state State) bool {
+	return slices.ContainsFunc(uses(state), func(u use) bool { return u.active })
+}
+
 // occupied says what keeps the session from running something, or "".
 func occupied(state State) string {
-	switch {
-	case state.Run.active():
-		return "A query is still running. ctrl+c cancels it."
-	case state.Planning.Active && state.Planning.Connection == state.Connection.ID:
-		return "A plan is still being made. ctrl+c cancels it."
-	case state.Exporting.Active && state.Exporting.Connection == state.Connection.ID:
-		return "An export is still running. ctrl+c cancels it."
+	for _, use := range uses(state) {
+		if use.active && use.connection == state.Connection.ID {
+			return use.says + " ctrl+c cancels it."
+		}
 	}
 	return ""
 }
@@ -143,6 +163,9 @@ func run(state State, statement string, place Place) (State, []Effect) {
 func start(state State, statement string, place Place, limit db.Limit) (State, []Effect) {
 	state.ResultsHidden, state.Detail.Open = false, false
 	state.Runs++
+	if reshapes(statement, currentProfile(state).Syntax) {
+		state.Moved = state.Runs
+	}
 	state.Run = Run{ID: state.Runs, Profile: currentProfile(state).Name, Connection: state.Connection.ID, Statement: statement, Place: place, Status: Running}
 	return state, []Effect{RunQuery{ID: state.Run.ID, Connection: state.Connection.ID, Statement: statement, Limit: limit}}
 }

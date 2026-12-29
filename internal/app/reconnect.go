@@ -18,6 +18,7 @@ type Next struct {
 	Node      Node
 	Enter     bool // and to go to what it shows
 	Jump      Jump
+	Trace     Cell // to jump from, once we know where it is from
 }
 
 // heartbeat is the time between two checks of an idle connection.
@@ -30,8 +31,7 @@ var retries = []time.Duration{0, time.Second, 3 * time.Second, 10 * time.Second,
 // busy says whether something uses the session, which then finds out by itself
 // that the connection is gone.
 func busy(state State) bool {
-	return state.Run.active() || state.Planning.Active && state.Planning.Connection == state.Connection.ID ||
-		state.Exporting.Active && state.Exporting.Connection == state.Connection.ID
+	return occupied(state) != ""
 }
 
 func checkConnection(state State, id int) []Effect {
@@ -132,6 +132,8 @@ func reopened(state State, next Next) (State, []Effect) {
 		if now, _ := jumpFrom(state); state.Focus == Results && now == next.Jump { // still at that value
 			return jumpToRow(state)
 		}
+	case next.Trace != (Cell{}) && at(state, next.Trace):
+		return jumpToRow(state)
 	case next.Aspect != "" && state.Focus == Sidebar && state.Selected == next.Node:
 		return inspect(state, next.Aspect, next.Enter)
 	}

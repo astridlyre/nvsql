@@ -20,6 +20,7 @@ const (
 	plans    slot = "plan"
 	exports  slot = "export"
 	counting slot = "count" // gives way to all others
+	traces   slot = "trace"
 	checking slot = "check" // whether a connection works; over in a moment
 )
 
@@ -154,6 +155,30 @@ func (s *shell) explain(effect app.Explain) tea.Cmd {
 			}
 		}
 		return app.Explained{ID: effect.ID, Steps: steps, Took: took}
+	}
+}
+
+func (s *shell) trace(effect app.Trace) tea.Cmd {
+	tracer, ok := s.sessions[effect.Connection].(db.Tracer)
+	if !ok {
+		return func() tea.Msg {
+			return app.TraceFailed{ID: effect.ID, Problem: "this database doesn't say"}
+		}
+	}
+	ctx, wait, end := s.begin(traces, effect.ID, effect.Connection)
+	return func() tea.Msg {
+		defer end()
+		wait()
+		begin := time.Now()
+		origins, err := tracer.Trace(ctx, effect.Statement, effect.Columns)
+		s.config.Logger.Info("trace ended", "took", time.Since(begin), "failed", err != nil)
+		if err != nil { // not logged, as it may quote the statement
+			return app.TraceFailed{
+				ID: effect.ID, Problem: err.Error(),
+				Cancelled: errors.Is(err, context.Canceled), ConnectionLost: errors.Is(err, db.ErrSessionLost),
+			}
+		}
+		return app.Traced{ID: effect.ID, Origins: origins}
 	}
 }
 

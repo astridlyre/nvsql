@@ -309,3 +309,35 @@ func TestSeveralStatements(t *testing.T) {
 	term.typeKeys("\x1b")
 	term.waitFor("3 statements")
 }
+
+// From a value in a result of one's own to the row it refers to, and back.
+func TestJumpingEndToEnd(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys("iselect 7" + esc)
+	term.wait("normal mode", func(s string) bool { return strings.Contains(s, "select 7") && strings.Contains(s, "enter run") })
+	term.typeKeys("\r")
+	term.waitFor("mine")
+	term.typeKeys(ctrlW + "j")
+	term.waitFor("enter whole row")
+	term.typeKeys("gd")
+	term.waitFor("hello") // the row of the other table
+	term.wait("the statement that finds it", fake.saw("run select * from main.locked where id = 7"))
+	term.typeKeys(esc)
+	term.waitFor("mine")
+
+	term.typeKeys(ctrlW + "kcc" + "select 7 slowly" + esc)
+	term.wait("normal mode", func(s string) bool { return strings.Contains(s, "slowly") && strings.Contains(s, "enter run") })
+	term.typeKeys("\r")
+	term.wait("the second result", fake.saw("run select 7 slowly"))
+	term.waitFor("mine")
+	term.typeKeys(ctrlW + "j")
+	term.waitFor("enter whole row")
+	term.typeKeys("gd")
+	term.waitFor("looking for its table")
+	term.typeKeys("\x03")
+	term.waitFor("Cancelled.")
+	if strings.Contains(term.logs.String(), "locked") {
+		t.Errorf("the log names a table:\n%s", term.logs)
+	}
+}

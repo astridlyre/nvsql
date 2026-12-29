@@ -178,6 +178,18 @@ type Explain struct {
 // it was too late.
 type CancelExplain struct{ ID int }
 
+// Trace asks which tables the columns of a result are from. The answer is Traced
+// or TraceFailed.
+type Trace struct {
+	ID         int
+	Connection int
+	Statement  string
+	Columns    int
+}
+
+// CancelTrace stops that. The answer still comes.
+type CancelTrace struct{ ID int }
+
 // CountRows counts the rows of a result that wasn't read to its end. It gives way
 // to anything else in the session. The answer is RowsCounted, or nothing if it
 // can't tell in time.
@@ -243,6 +255,8 @@ func (PutText) isEffect()          {}
 func (Inspect) isEffect()          {}
 func (Explain) isEffect()          {}
 func (CancelExplain) isEffect()    {}
+func (Trace) isEffect()            {}
+func (CancelTrace) isEffect()      {}
 func (OfferCompletions) isEffect() {}
 func (OfferDescription) isEffect() {}
 func (OpenQueries) isEffect()      {}

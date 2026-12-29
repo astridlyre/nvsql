@@ -79,9 +79,21 @@ to that table, and on a trigger opens its definition. `esc` leads back to the si
 
 ## From a value to its row
 
-In the rows of a table, opened with `p`, `g d` on a value of a foreign key shows the row
-it refers to. From there you can go on, and each `esc` leads one step back. The status
-line shows `g d` where it leads somewhere.
+`g d` on a value of a foreign key shows the row it refers to. It works in the rows of a
+table, opened with `p`, and in the results of your own queries. From there you can go on,
+and each `esc` leads one step back. The status line shows `g d` where it leads somewhere;
+in your own results that is a guess by name until you press it.
+
+In your own results, nvsql asks MySQL which table a column is really from, so joins,
+`group by` and other names are no problem. MySQL may work out parts of the query to
+answer, but nvsql doesn't run it again. When it can't be sure, it says so and goes nowhere:
+
+- The value was worked out, such as a sum, or is from a `union`.
+- The key has several columns, and not all of them are in the result.
+- The query calls a function that nvsql doesn't know, which may change something.
+- You have used `create`, `alter`, `drop`, `rename` or `use` since. Run the query again first.
+
+SQLite can't tell yet, so there `g d` only works in the rows of a table.
 
 ## Query plans
 

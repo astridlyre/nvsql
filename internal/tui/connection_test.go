@@ -43,7 +43,7 @@ func (f *fakeDB) saw(event string) func(string) bool {
 }
 
 func (f *fakeDB) Describe() db.Description {
-	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Browse: "select * from <table>", Reading: map[string][]string{"many": nil, "slowly": nil, "select": nil}, Explained: []string{"select"}, Measured: []string{"select"}}}
+	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Browse: "select * from <table>", Reading: map[string][]string{"many": nil, "slowly": nil, "select": nil}, Explained: []string{"select"}, Measured: []string{"select"}, Traced: []string{"select"}}}
 }
 
 func (f *fakeDB) Open(ctx context.Context, target db.Target) (db.Session, error) {
@@ -106,6 +106,9 @@ func (s fakeSession) Run(ctx context.Context, statement string, _ db.Limit) (db.
 	case "gone":
 		return db.Result{}, errors.Join(errors.New("server has gone"), db.ErrSessionLost)
 	}
+	if strings.HasPrefix(statement, "select 7") {
+		return db.Result{Columns: []string{"mine"}, Rows: [][]db.Value{{{Kind: db.Number, Text: "7"}}}}, nil
+	}
 	result := db.Result{Columns: []string{"greeting"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "hello"}}}}
 	result.Truncated = statement == "many" || statement == "slowly"
 	return result, nil
@@ -127,6 +130,18 @@ func (s fakeSession) Explain(ctx context.Context, statement string) ([]db.Step, 
 		return nil, ctx.Err()
 	}
 	return []db.Step{{Text: "Table scan on " + strings.TrimPrefix(statement, "select ")}}, nil
+}
+
+// Trace says that all is from a foreign key, but for "select 7 slowly" only once it is cancelled.
+func (s fakeSession) Trace(ctx context.Context, statement string, columns int) ([]db.Origin, error) {
+	s.db.record("trace " + statement)
+	if statement == "select 7 slowly" {
+		<-ctx.Done()
+		time.Sleep(50 * time.Millisecond)
+		s.db.record("stopped " + s.name)
+		return nil, ctx.Err()
+	}
+	return slices.Repeat([]db.Origin{{Namespace: "main", Table: "customers", Column: "lock", Source: "c"}}, columns), nil
 }
 
 func (s fakeSession) Measure(_ context.Context, statement string) ([]db.Step, error) {

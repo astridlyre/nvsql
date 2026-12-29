@@ -138,6 +138,28 @@ type Measurer interface {
 	Measure(ctx context.Context, statement string) ([]Step, error)
 }
 
+// Tracer is a Session that can say where the columns of a result are from. It is
+// optional.
+type Tracer interface {
+	// Trace gives an Origin for each column of the rows that a statement gives, of
+	// which there are that many. An Origin that isn't certain is left empty.
+	//
+	// Like Explain, it needs the session to itself and can be stopped, and a
+	// database may work out parts of the statement for it. So it is only for one
+	// that does no harm when it runs again.
+	Trace(ctx context.Context, statement string, columns int) ([]Origin, error)
+}
+
+// Origin is the column of a table that the values in a column of a result were
+// taken from, unchanged, or of a view if that is as far as one can tell. It is
+// empty if they were worked out, or if that isn't certain.
+type Origin struct {
+	Namespace, Table, Column string
+	// Source is the same for all columns that are from the same row of the table,
+	// which may be in a statement more than once. Empty if that isn't certain.
+	Source string
+}
+
 // Transactor is a Session that knows whether a transaction is open. It is
 // optional.
 type Transactor interface {

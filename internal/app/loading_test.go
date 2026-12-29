@@ -242,3 +242,11 @@ func TestNoClockWhenIdle(t *testing.T) {
 		t.Error("an answer starts the clock")
 	}
 }
+
+// Loads returns the ID under which something loads, or 0.
+func Loads(state State, load Load) int {
+	if id, loading := loads[load](state); loading {
+		return id
+	}
+	return 0
+}

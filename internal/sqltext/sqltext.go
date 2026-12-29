@@ -47,6 +47,11 @@ type Syntax struct {
 	Explained []string
 	// Measured are those that can also run to see how the plan works out.
 	Measured []string
+	// Traced are those whose columns can be followed back to a table.
+	Traced []string
+	// Familiar are the other functions that change nothing, and words that can
+	// stand before a bracket. They are not suggested.
+	Familiar []string
 }
 
 // Snippet is a piece of SQL to fill in.

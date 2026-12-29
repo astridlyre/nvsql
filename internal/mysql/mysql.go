@@ -29,6 +29,7 @@ var syntax = sqltext.Syntax{
 	DelimiterCommand: true,
 	Keywords:         keywords,
 	Functions:        functions,
+	Familiar:         familiar,
 	Phrases:          phrases,
 	Snippets:         snippets,
 	Reshaping:        reshaping,
@@ -38,6 +39,7 @@ var syntax = sqltext.Syntax{
 	Bytes:            "x'<hex>'",
 	Explained:        explained,
 	Measured:         measured,
+	Traced:           traced,
 }
 
 // Adapter implements db.Adapter for MySQL 8 and later.
