@@ -176,12 +176,12 @@ func TestQueriesFileFollowsTheConnection(t *testing.T) {
 	start := connected()
 	start.QueryDir = "/data"
 	state, effects := play(start, keys("ctrl+w h j enter"))
-	if len(effects) < 2 || !reflect.DeepEqual(effects[1], OpenQueries{Path: "/data/a%2Fb.sql"}) {
+	if len(effects) < 2 || !reflect.DeepEqual(effects[1], OpenQueries{Path: "/data/a%2Fb.sql", Adapter: "file"}) {
 		t.Errorf("effects = %#v", effects)
 	}
 	// A restarted Neovim knows nothing about it any more.
 	_, effects = play(state, append([]Event{EditorExited{Problem: "crash"}}, keys("ctrl+w l enter")...))
-	want := []Effect{StartEditor{Size: state.Editor.Size}, OpenQueries{Path: "/data/a%2Fb.sql"}}
+	want := []Effect{StartEditor{Size: state.Editor.Size}, OpenQueries{Path: "/data/a%2Fb.sql", Adapter: "file"}}
 	if !reflect.DeepEqual(effects, want) {
 		t.Errorf("effects = %#v\nwant %#v", effects, want)
 	}

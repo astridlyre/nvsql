@@ -171,7 +171,8 @@ local function show(path)
   end
 end
 
-local function open(path)
+local function open(path, adapter)
+  vim.g.nvsql_adapter = adapter or vim.g.nvsql_adapter -- for FileType autocommands
   queries, opening = path, true
   local ok, problem = pcall(show, path)
   opening = false

@@ -167,6 +167,12 @@ Neovim's own keys work in the query pane, so `:qa` quits as well.
 - Brackets and quotes come in pairs. Typing the closing one goes over it,
   backspace removes an empty pair, and Enter between brackets opens a line. After
   a letter, before a word or inside a string you get only what you type.
+- `gq` formats SQL if [sql-formatter](https://github.com/sql-formatter-org/sql-formatter)
+  is installed (`npm install -g sql-formatter`): `gqip` does the paragraph under the
+  cursor. If it can't, your text stays as it is. Its settings go into
+  `~/.config/nvsql/sql-formatter.json`. Without that file, a `.sql-formatter.json` in
+  the folder you start nvsql from, or above it, counts. `language` is ignored in
+  both: that depends on the connection.
 - Undo works across restarts. So what you delete from your queries stays on disk,
   in `~/.local/state/nvim/undo`.
 - `K` on a table, an alias or a column shows its columns and types. Press `K` again

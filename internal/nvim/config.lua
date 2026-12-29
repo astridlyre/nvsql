@@ -104,7 +104,69 @@ o.expandtab = true
 o.shiftwidth = 2
 o.softtabstop = 2
 o.autoindent = true
+-- The settings of sql-formatter come from ~/.config/nvsql/sql-formatter.json, or
+-- else from a .sql-formatter.json in this folder or above it. Only the language
+-- is that of the connection, whatever they say.
+local function formatter()
+  local language = ({ mysql = 'mysql', sqlite = 'sqlite' })[vim.g.nvsql_adapter]
+  local command = 'sql-formatter -l ' .. (language or 'sql')
+  local home = vim.env.XDG_CONFIG_HOME or ''
+  local file = (home:find('^/') and home or vim.env.HOME .. '/.config') .. '/nvsql/sql-formatter.json'
+  if vim.fn.filereadable(file) == 0 then
+    file = vim.fs.find('.sql-formatter.json', { upward = true })[1]
+  end
+  if not file then
+    return command
+  end
+  local ok, settings = pcall(function() return vim.json.decode(table.concat(vim.fn.readfile(file), '\n')) end)
+  if not ok or type(settings) ~= 'table' then
+    return command .. ' -c ' .. vim.fn.shellescape(file) -- it says what is wrong
+  end
+  settings.language = language or settings.language
+  return command .. ' -c ' .. vim.fn.shellescape(vim.json.encode(settings))
+end
+
 vim.api.nvim_create_autocmd('FileType', {
   pattern = 'sql',
-  callback = function() vim.bo.commentstring = '-- %s' end,
+  callback = function()
+    vim.bo.commentstring = '-- %s'
+    if vim.fn.executable('sql-formatter') == 1 then
+      vim.bo.formatprg = formatter()
+      vim.bo.formatexpr = 'v:lua.nvsql_format()'
+    end
+  end,
 })
+
+-- gq formats with formatprg. By itself, Neovim would replace the text with the
+-- error message when that fails.
+function _G.nvsql_format()
+  if vim.fn.mode():find('^[iR]') or not vim.bo.modifiable then
+    return 1 -- leaves it to Neovim
+  end
+  local function refuse(reason)
+    local message = 'Not formatted: ' .. reason
+    vim.schedule(function() -- on one line, or Neovim asks for Enter
+      while vim.fn.strdisplaywidth(message) > vim.v.echospace and message ~= '' do
+        message = vim.fn.strcharpart(message, 0, vim.fn.strchars(message) - 1)
+      end
+      vim.notify(message, vim.log.levels.WARN)
+    end)
+    return 0
+  end
+
+  local first, last = vim.v.lnum - 1, vim.v.lnum - 1 + vim.v.count
+  local lines = vim.api.nvim_buf_get_lines(0, first, last, true)
+  for _, line in ipairs(lines) do -- sql-formatter would take // apart
+    if line:lower():find('^%s*delimiter%s') or line:find('//%s*$') or line:find('%$%$%s*$') then
+      return refuse('it has a delimiter of its own')
+    end
+  end
+  local command = { vim.o.shell, vim.o.shellcmdflag, vim.bo.formatprg }
+  local result = vim.system(command, { stdin = table.concat(lines, '\n'), text = true }):wait(3000)
+  local text = vim.trim(result.stdout or '')
+  if result.code ~= 0 or text == '' then
+    return refuse((result.stderr or ''):match('Error: ([^\n]+)') or 'the formatter failed')
+  end
+  vim.api.nvim_buf_set_lines(0, first, last, true, vim.split(text, '\n'))
+  return 0
+end

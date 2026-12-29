@@ -48,7 +48,7 @@ func TestBuiltInConfig(t *testing.T) {
 		t.Errorf("status line, tildes or intro still there:\n%s", first)
 	}
 
-	s.OpenQueries(filepath.Join(t.TempDir(), "x.sql"))
+	s.OpenQueries(filepath.Join(t.TempDir(), "x.sql"), "mysql")
 	s.Input("iselect 'abc' -- note<Esc>")
 	for text, want := range map[string]screen.Style{
 		"select": {Foreground: screen.Color{Set: true, Palette: true, Index: 5}},
@@ -146,7 +146,7 @@ func TestUndoOutlivesNeovim(t *testing.T) {
 		s.waitForUnlocked(want, func() bool { return read(path) == want }, &[]string{})
 	}
 	first := start(t, builtIn)
-	first.OpenQueries(path)
+	first.OpenQueries(path, "mysql")
 	first.Input("iselect 1;<Esc>")
 	saved(first, "select 1;\n")
 	first.Input("oselect 2;<Esc>")
@@ -156,11 +156,11 @@ func TestUndoOutlivesNeovim(t *testing.T) {
 	}
 
 	second := start(t, builtIn)
-	second.OpenQueries(path)
+	second.OpenQueries(path, "mysql")
 	second.Input("u")
 	saved(second, "select 1;\n")
-	second.OpenQueries(filepath.Join(t.TempDir(), "other.sql"))
-	second.OpenQueries(path)
+	second.OpenQueries(filepath.Join(t.TempDir(), "other.sql"), "mysql")
+	second.OpenQueries(path, "mysql")
 	second.Input("<C-r>")
 	saved(second, "select 1;\nselect 2;\n")
 }

@@ -181,7 +181,7 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 		s.editor.Describe(effect.ID, effect.Text)
 	case app.OpenQueries:
 		s.log(effect)
-		s.editor.OpenQueries(effect.Path)
+		s.editor.OpenQueries(effect.Path, effect.Adapter)
 	case app.RunQuery:
 		s.log(effect)
 		return s.runQuery(effect)

@@ -85,7 +85,7 @@ Create a package only when a test needs it.
 - `queries.lua` decides what Enter means: only Neovim knows whether it is in the command-line window. It sends the text; `app` picks the statement and runs it.
 - Keys overtake other requests. Send a request that later keys depend on with `finish`, not `notify`.
 
-- `setup.lua` runs before Neovim reads any config, so that a config can use `vim.g.nvsql`, `require('nvsql.theme')` and `require('nvsql.config')`. These are public: `docs/neovim.md` promises them.
+- `setup.lua` runs before Neovim reads any config, so that a config can use `vim.g.nvsql`, `require('nvsql.theme')` and `require('nvsql.config')`. These are public, like `vim.g.nvsql_adapter`, which `queries.lua` sets: `docs/neovim.md` promises them.
 - Neovim reports each style twice, exact and for a palette. `nvsql_colors` says which one to draw.
 
 ### Completion
@@ -96,6 +96,7 @@ Create a package only when a test needs it.
 - `K` is a hover request to the same server; `complete.Describe` answers from the names we have loaded, so it also works while the connection is gone.
 - The menu opens by itself, so suggest nothing where no name can follow. The first one is selected for `ctrl+y`, but Enter must stay a new line.
 - Names come from `db.Lister`, which is optional and must not wait for a running query. `Schema.Partial` means that there were too many to load them all, and the sidebar says so. They load on connect, on `ctrl+l` in the sidebar, and after the statements in `Syntax.Reshaping`.
+- `gq` runs `formatprg` through `nvsql_format`, which changes the text only if the program succeeds. sql-formatter breaks `DELIMITER` without saying so, so such text is refused.
 - The built-in config closes brackets and quotes itself, so the text after the cursor often has the other half already. Whoever types that half too must get exactly what they typed; `TestPairsAddNothingToCompleteSQL` checks it with random text.
 - Test the menu at a human pace too. While a menu is open Neovim takes other paths than for a burst of keys.
 

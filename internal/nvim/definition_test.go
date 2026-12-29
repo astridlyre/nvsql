@@ -101,19 +101,19 @@ func TestDefinitionInTheLastTab(t *testing.T) {
 func TestDefinitionMakesWayForQueries(t *testing.T) {
 	s := start(t, command)
 	dir := t.TempDir()
-	s.OpenQueries(filepath.Join(dir, "a.sql"))
+	s.OpenQueries(filepath.Join(dir, "a.sql"), "mysql")
 	s.Input("ifrom a<Esc>")
 	for _, leave := range []string{"", "gt"} {
 		s.ShowDefinition("people", people)
 		s.isReading(true)
 		s.Input(leave)
-		s.OpenQueries(filepath.Join(dir, "b.sql"))
+		s.OpenQueries(filepath.Join(dir, "b.sql"), "mysql")
 		s.waitForUnlocked("the other file", func() bool { return s.buffer() == "" }, &[]string{})
 		s.isReading(false)
 		if s.tabs() != 1 {
 			t.Errorf("%d tabs", s.tabs())
 		}
-		s.OpenQueries(filepath.Join(dir, "a.sql"))
+		s.OpenQueries(filepath.Join(dir, "a.sql"), "mysql")
 		s.waitForUnlocked("the first file", func() bool { return s.buffer() == "from a" }, &[]string{})
 	}
 }
@@ -150,7 +150,7 @@ func TestDefinitionClosedByTheUser(t *testing.T) {
 	s.isReading(true)
 	s.Input("gt")
 	s.isReading(false)
-	s.OpenQueries(filepath.Join(t.TempDir(), "x.sql"))
+	s.OpenQueries(filepath.Join(t.TempDir(), "x.sql"), "mysql")
 	s.waitForUnlocked("the queries", func() bool { return s.tabs() == 1 }, &[]string{})
 	closed(4)
 }
@@ -175,7 +175,7 @@ func TestLeavingADefinitionForAFile(t *testing.T) {
 func TestClosingTheLastTab(t *testing.T) {
 	s := start(t, command)
 	path := filepath.Join(t.TempDir(), "work.sql")
-	s.OpenQueries(path)
+	s.OpenQueries(path, "mysql")
 	s.ShowDefinition("people", people)
 	s.isReading(true)
 	s.Input(":tabonly<CR>q")

@@ -25,7 +25,7 @@ func TestNothingBreaksTheQueries(t *testing.T) {
 			s := start(t, command)
 			dir := t.TempDir()
 			path := filepath.Join(dir, "work.sql")
-			s.OpenQueries(path)
+			s.OpenQueries(path, "mysql")
 			var done []string
 			t.Cleanup(func() {
 				if t.Failed() {
@@ -39,7 +39,7 @@ func TestNothingBreaksTheQueries(t *testing.T) {
 				case "SHOW":
 					s.ShowDefinition("people", people)
 				case "QUERIES":
-					s.OpenQueries(path)
+					s.OpenQueries(path, "mysql")
 				case "q-key":
 					var reading bool
 					if s.lua("return vim.bo.buftype == 'nofile' and vim.bo.filetype == 'sql'", &reading); reading {

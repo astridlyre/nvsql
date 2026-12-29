@@ -163,6 +163,7 @@ func openQueries(state State) []Effect {
 	if state.QueryDir == "" || state.Connection.ID == 0 || state.Editor.Status != EditorRunning {
 		return nil
 	}
-	name := url.PathEscape(currentProfile(state).Name) + ".sql" // a name may contain slashes
-	return []Effect{OpenQueries{Path: filepath.Join(state.QueryDir, name)}}
+	profile := currentProfile(state)
+	name := url.PathEscape(profile.Name) + ".sql" // a name may contain slashes
+	return []Effect{OpenQueries{Path: filepath.Join(state.QueryDir, name), Adapter: profile.Adapter}}
 }

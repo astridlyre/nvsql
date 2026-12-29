@@ -26,7 +26,7 @@ func typing(t *testing.T, command []string, answer func(text string) (int, []Sug
 			}
 		}
 	}()
-	s.OpenQueries(filepath.Join(t.TempDir(), "x.sql"))
+	s.OpenQueries(filepath.Join(t.TempDir(), "x.sql"), "mysql")
 	// Keys that arrive before the server is attached open no menu.
 	attached := func() bool {
 		var clients string

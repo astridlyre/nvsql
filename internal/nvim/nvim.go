@@ -186,9 +186,10 @@ func (e *Editor) Paste(text string) {
 	e.finish("nvim_paste", text, true, -1)
 }
 
-// OpenQueries shows a file with queries, which is saved as the user types.
-func (e *Editor) OpenQueries(path string) {
-	e.finish("nvim_exec_lua", "require('nvsql').open(...)", []any{path})
+// OpenQueries shows a file with queries, which is saved as the user types. The
+// adapter says which database they are for.
+func (e *Editor) OpenQueries(path, adapter string) {
+	e.finish("nvim_exec_lua", "require('nvsql').open(...)", []any{path, adapter})
 }
 
 // ShowDefinition shows a statement in a tab of its own, the same one each time.

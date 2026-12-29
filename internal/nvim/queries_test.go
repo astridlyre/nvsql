@@ -79,7 +79,7 @@ func TestQueriesAreSaved(t *testing.T) {
 
 	// What was typed before connecting is not lost.
 	s.Input("iselect 0;<Esc>")
-	s.OpenQueries(first)
+	s.OpenQueries(first, "mysql")
 	saved(first, "select 0;\n")
 	s.Input("Goselect 1;<Esc>")
 	saved(first, "select 0;\nselect 1;\n")
@@ -89,9 +89,9 @@ func TestQueriesAreSaved(t *testing.T) {
 		t.Errorf("directory: %v, %v", info, err)
 	}
 
-	s.OpenQueries(second)
+	s.OpenQueries(second, "mysql")
 	s.waitForUnlocked("an empty file", func() bool { return s.buffer() == "" }, &[]string{})
-	s.OpenQueries(first)
+	s.OpenQueries(first, "mysql")
 	s.waitForUnlocked("the first file again", func() bool { return s.buffer() == "select 1;" }, &[]string{})
 	var filetype string
 	if s.lua("return vim.bo.filetype", &filetype); filetype != "sql" {
@@ -110,7 +110,7 @@ func TestQueriesAreSaved(t *testing.T) {
 func TestSavedQueriesDoNotHoldUpQuitting(t *testing.T) {
 	s := start(t, command)
 	path := filepath.Join(t.TempDir(), "x.sql")
-	s.OpenQueries(path)
+	s.OpenQueries(path, "mysql")
 	s.Input(`iselect 1;<C-\><C-n>:qa<CR>`)
 	select {
 	case err := <-s.exited:
@@ -128,7 +128,7 @@ func TestOtherFilesAreLeftAlone(t *testing.T) {
 	dir := t.TempDir()
 	mine := filepath.Join(dir, "mine.sql")
 	s.Input(":e " + mine + "<CR>imine<Esc>")
-	s.OpenQueries(filepath.Join(dir, "work.sql"))
+	s.OpenQueries(filepath.Join(dir, "work.sql"), "mysql")
 	s.Input("A!<Esc>")
 	s.waitForUnlocked("the edit", func() bool { return s.buffer() == "mine!" }, &[]string{})
 	if read(mine) != "" {
@@ -153,7 +153,7 @@ func TestQueriesComeBack(t *testing.T) {
 			t.Parallel()
 			s := start(t, command)
 			path := filepath.Join(t.TempDir(), "work.sql")
-			s.OpenQueries(path)
+			s.OpenQueries(path, "mysql")
 			s.Input("iselect 1;<Esc>")
 			s.waitForUnlocked("the first query", func() bool { return read(path) == "select 1;\n" }, &[]string{})
 			s.Input(keys)
@@ -175,7 +175,7 @@ func TestTypingAheadOfTheQueries(t *testing.T) {
 	for _, closing := range []string{":bd<CR>", ":bw<CR>", ":e other.sql<CR>:%bd<CR>", ":bd<CR>:bd<CR>"} {
 		s := start(t, command)
 		path := filepath.Join(t.TempDir(), "work.sql")
-		s.OpenQueries(path)
+		s.OpenQueries(path, "mysql")
 		s.Input("iselect 1;<Esc>" + closing + "iselect 2;<CR>select 3")
 		s.waitForUnlocked("the queries", func() bool { return s.name() == path }, &[]string{})
 		s.Input(";<Esc>")
@@ -192,7 +192,7 @@ func TestQueriesComeAfterOtherFiles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "work.sql")
 	s.Input(":e mine.sql<CR>")
 	s.waitForUnlocked("the file", func() bool { return strings.HasSuffix(s.name(), "mine.sql") }, &[]string{})
-	s.OpenQueries(path)
+	s.OpenQueries(path, "mysql")
 	if !strings.HasSuffix(s.name(), "mine.sql") {
 		t.Fatalf("replaced by %s", s.name())
 	}
@@ -204,7 +204,7 @@ func TestQueriesComeAfterOtherFiles(t *testing.T) {
 func TestNotesStay(t *testing.T) {
 	s := start(t, command)
 	path := filepath.Join(t.TempDir(), "work.sql")
-	s.OpenQueries(path)
+	s.OpenQueries(path, "mysql")
 	s.Input(":enew<CR>inotes<Esc>:bd work.sql<CR>")
 	s.waitForUnlocked("the notes", func() bool { return s.buffer() == "notes" }, &[]string{})
 	time.Sleep(50 * time.Millisecond)
@@ -217,7 +217,7 @@ func TestNotesStay(t *testing.T) {
 func TestNewBuffersStay(t *testing.T) {
 	s := start(t, command)
 	path := filepath.Join(t.TempDir(), "work.sql")
-	s.OpenQueries(path)
+	s.OpenQueries(path, "mysql")
 	s.Input(":enew<CR>")
 	s.waitForUnlocked("the new buffer", func() bool { return s.name() == "" }, &[]string{})
 	s.Input("inotes<Esc>:e other.sql | bd<CR>")
@@ -288,10 +288,10 @@ func TestSwitchingClosesTheOldQueries(t *testing.T) {
 			s := start(t, command)
 			dir := t.TempDir()
 			first, second := filepath.Join(dir, "first.sql"), filepath.Join(dir, "second.sql")
-			s.OpenQueries(first)
+			s.OpenQueries(first, "mysql")
 			s.waitForUnlocked("the first file", func() bool { return s.name() == first }, &[]string{})
 			s.Input(tt.keys)
-			s.OpenQueries(second)
+			s.OpenQueries(second, "mysql")
 			s.waitForUnlocked("the second file alone", func() bool { return s.buffers() == "second.sql" }, &[]string{})
 			if got := read(first); got != tt.want {
 				t.Errorf("saved %q, want %q", got, tt.want)
@@ -308,10 +308,10 @@ func TestSwitchingReachesEveryWindow(t *testing.T) {
 	s := start(t, command)
 	dir := t.TempDir()
 	first, second := filepath.Join(dir, "first.sql"), filepath.Join(dir, "second.sql")
-	s.OpenQueries(first)
+	s.OpenQueries(first, "mysql")
 	s.Input("iselect 1;<Esc>:vs<CR>:tab split<CR>:sp mine.sql<CR>")
 	s.waitForUnlocked("my file", func() bool { return strings.HasSuffix(s.name(), "mine.sql") }, &[]string{})
-	s.OpenQueries(second)
+	s.OpenQueries(second, "mysql")
 	s.waitForUnlocked("the change", func() bool { return !strings.Contains(s.buffers(), "first.sql") }, &[]string{})
 	var windows string
 	s.lua(`local names = {}
@@ -330,12 +330,12 @@ func TestSwitchingKeepsBothVersions(t *testing.T) {
 	s := start(t, command)
 	dir := t.TempDir()
 	first, second := filepath.Join(dir, "first.sql"), filepath.Join(dir, "second.sql")
-	s.OpenQueries(first)
+	s.OpenQueries(first, "mysql")
 	s.Input("iselect 1;<Esc>")
 	s.waitForUnlocked("the query", func() bool { return read(first) == "select 1;\n" }, &[]string{})
 	s.changeElsewhere(first, "theirs\n")
 	s.Input("omine<Esc>")
-	s.OpenQueries(second)
+	s.OpenQueries(second, "mysql")
 	s.waitForUnlocked("the second file alone", func() bool { return s.buffers() == "second.sql" }, &[]string{})
 	copies, _ := filepath.Glob(filepath.Join(dir, "first.unsaved-*.sql"))
 	if read(first) != "theirs\n" || len(copies) != 1 || read(copies[0]) != "select 1;\nmine\n" {
@@ -351,10 +351,10 @@ func TestComingBackToTheSamePlace(t *testing.T) {
 	s := start(t, command)
 	dir := t.TempDir()
 	first := filepath.Join(dir, "first.sql")
-	s.OpenQueries(first)
+	s.OpenQueries(first, "mysql")
 	s.Input("ione<CR>two<CR>three<Esc>kl")
-	s.OpenQueries(filepath.Join(dir, "second.sql"))
-	s.OpenQueries(first)
+	s.OpenQueries(filepath.Join(dir, "second.sql"), "mysql")
+	s.OpenQueries(first, "mysql")
 	s.waitForUnlocked("the first file", func() bool { return s.name() == first && s.buffer() == "one\ntwo\nthree" }, &[]string{})
 	var line int
 	if s.lua("return vim.fn.line('.')", &line); line != 2 {
@@ -372,13 +372,13 @@ func TestWarningsNeverAskForEnter(t *testing.T) {
 			s.Resize(width, 10)
 			dir := t.TempDir()
 			first := filepath.Join(dir, "first.sql")
-			s.OpenQueries(first)
+			s.OpenQueries(first, "mysql")
 			s.Input("iselect 1;<Esc>")
 			s.waitForUnlocked("the query", func() bool { return read(first) == "select 1;\n" }, &[]string{})
 			s.changeElsewhere(first, "theirs\n")
 			s.Input("omine<Esc>")
 			s.waitFor("the first warning", func() bool { return strings.Contains(strings.Join(rows(s.screen), "\n"), "Not s") })
-			s.OpenQueries(filepath.Join(dir, "second.sql"))
+			s.OpenQueries(filepath.Join(dir, "second.sql"), "mysql")
 			s.waitFor("the second warning", func() bool { return strings.Contains(strings.Join(rows(s.screen), "\n"), "Kept as") })
 			s.waitForUnlocked("the second file alone", func() bool { return s.buffers() == "second.sql" }, &[]string{})
 		})

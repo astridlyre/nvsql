@@ -59,7 +59,7 @@ type CloseConnection struct{ ID int }
 
 // OpenQueries shows a file with queries in Neovim, unless the user is busy with
 // another file.
-type OpenQueries struct{ Path string }
+type OpenQueries struct{ Path, Adapter string }
 
 // RunQuery runs a statement. The answer is QueryFinished or QueryFailed.
 type RunQuery struct {
