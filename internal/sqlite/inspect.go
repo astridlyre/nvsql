@@ -28,28 +28,6 @@ func (s *session) aside(ctx context.Context) (*session, error) {
 
 func literal(text string) string { return "'" + strings.ReplaceAll(text, "'", "''") + "'" }
 
-// listIndexes shows the statement as well, for the conditions and expressions
-// that have no name.
-const listIndexes = `
-	select l.name,
-	  (select group_concat(coalesce(x.name, '(expression)') || iif(x."desc", ' desc', ''), ', ' order by x.seqno)
-	   from pragma_index_xinfo(l.name) x where x.key) as columns,
-	  iif(l."unique", 'yes', 'no') as "unique",
-	  case l.origin when 'c' then 'create index' when 'u' then 'unique constraint' else 'primary key' end as origin,
-	  (select sql from sqlite_schema where type = 'index' and name = l.name) as statement
-	from pragma_index_list(%s) l
-	order by l.origin <> 'pk', l.name`
-
-// Indexes implements db.Inspector.
-func (s *session) Indexes(ctx context.Context, table db.Object) (db.Result, error) {
-	other, err := s.aside(ctx)
-	if err != nil {
-		return db.Result{}, err
-	}
-	defer func() { _ = other.Close() }()
-	return other.Run(ctx, fmt.Sprintf(listIndexes, literal(table.Name)), everything)
-}
-
 // Definition implements db.Inspector.
 func (s *session) Definition(ctx context.Context, object db.Object) (string, error) {
 	other, err := s.aside(ctx)

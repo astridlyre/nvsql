@@ -149,7 +149,7 @@ These get you started:
 |                   | `ctrl+c`                     | cancel the running query or plan                     |
 | Sidebar           | `enter`                      | connect, or open and close                           |
 |                   | `p`                          | show a table's first rows; `esc` goes back           |
-|                   | `i`                          | show a table's indexes                               |
+|                   | `i`                          | show its indexes, relations and triggers; see below  |
 |                   | `s`                          | show how something was created; `q` closes it        |
 |                   | `ctrl+l`                     | load the names again                                 |
 |                   | `ctrl+c`                     | stop connecting                                      |
@@ -211,6 +211,13 @@ are far apart, the database planned with wrong numbers. Both are for one loop,
 while `ms` is the time of all loops, with that of the steps below. The time in the
 heading is that of the whole statement. Statements that may change something are
 refused, and SQLite can't do this.
+
+### Relations between tables
+
+`i` on a table in the sidebar shows its indexes, the tables it refers to, those that
+refer to it, and its triggers. The focus stays in the sidebar; go to the list with
+`ctrl+w l` and `ctrl+w j`. There, `enter` on a relation goes on to that table, and on
+a trigger it opens its definition. `esc` leads back.
 
 ### In the editor
 

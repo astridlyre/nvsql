@@ -52,6 +52,7 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("schema", subject.listsSchema)
 	t.Run("filled columns", subject.knowsFilledColumns)
 	t.Run("inspecting", subject.inspectsTables)
+	t.Run("relations", subject.knowsRelations)
 	t.Run("explaining", subject.explains)
 	t.Run("measuring", subject.measures)
 	t.Run("objects", subject.findsObjects)

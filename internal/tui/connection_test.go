@@ -169,8 +169,15 @@ func (s fakeSession) Schema(context.Context) (db.Schema, error) {
 	return db.Schema{Current: "main", Tables: []db.Table{{Namespace: "main", Name: "customers", Columns: []db.Column{{Name: "email", Type: "text"}}}, {Namespace: "main", Name: "locked"}}}, nil
 }
 
-func (s fakeSession) Indexes(ctx context.Context, _ db.Object) (db.Result, error) {
-	return db.Result{Columns: []string{"name"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "by_email"}}}}, ctx.Err()
+func (s fakeSession) About(ctx context.Context, table db.Object) (db.About, error) {
+	if table.Name == "locked" {
+		return db.About{Indexes: []db.Index{{Name: "of_locked"}}}, ctx.Err()
+	}
+	return db.About{
+		Indexes:  []db.Index{{Name: "by_email"}},
+		RefersTo: []db.Reference{{Other: db.Object{Namespace: "main", Kind: db.BaseTable, Name: "locked"}, From: []string{"lock"}, To: []string{"id"}}},
+		Triggers: []db.TableTrigger{{Object: db.Object{Namespace: "main", Kind: db.Trigger, Name: "keep_log"}, When: "after insert"}},
+	}, ctx.Err()
 }
 
 func (s fakeSession) Definition(_ context.Context, object db.Object) (string, error) {

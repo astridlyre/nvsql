@@ -57,6 +57,7 @@ type State struct {
 	Record     Record // of either
 	Search     Search
 	Asked      Question
+	Reader     Pane   // where the definition was opened that Neovim shows
 	Notice     string // shown until the next key press
 
 	PromptForMutations bool // ask before running what may change something

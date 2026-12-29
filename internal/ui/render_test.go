@@ -38,6 +38,7 @@ func TestRenderGolden(t *testing.T) {
 			Profiles: []config.Profile{{Name: "work"}}, Connection: app.Connection{Status: app.Connected},
 			Run: app.Run{Status: app.Succeeded, Profile: "work", Took: 1234567890, Result: people, Widths: []int{2, 4, 4}, Row: 1}}},
 		{golden: "history", state: pastState()},
+		{golden: "about", state: aboutState()},
 		{golden: "saved", state: savedState("")},
 		{golden: "saving", state: savedState("s")},
 		{golden: "deleting", state: savedState("D")},
@@ -208,7 +209,7 @@ func TestStatusLine(t *testing.T) {
 		{"query", working(app.Query), " work   enter run", "ctrl+w ? keys"},
 		{"sidebar", working(app.Sidebar), " work   enter open, close   ctrl+l refresh names", "ctrl+w ? keys"},
 		{"another connection", base(func(s *app.State) { s.Focus, s.Selected.Profile = app.Sidebar, 1 }), " work   enter connect", "ctrl+w ? keys"},
-		{"a table", treeState(), " work   enter open, close   p first rows   i indexes   s create table", "ctrl+w ? keys"},
+		{"a table", treeState(), " work   enter open, close   p first rows   i about   s create table", "ctrl+w ? keys"},
 		{"reading", base(func(s *app.State) { s.Focus, s.Editor.Reading = app.Query, true }), " work   q close", "ctrl+w ? keys"},
 		{"typing", base(func(s *app.State) { s.Focus, s.Editor.Screen.Mode = app.Query, "insert" }), " work", ""},
 		{"after ctrl+w", base(func(s *app.State) { s.PendingKeys = "ctrl+w" }), " work   h j k l move   p back   o zoom   q hide   ? all keys", "ctrl+w"},
@@ -350,5 +351,20 @@ func savedState(key string) app.State {
 	if key != "" {
 		state, _ = app.Update(state, app.KeyPressed{Key: key, Text: key})
 	}
+	return state
+}
+
+// aboutState shows what there is to know about a table.
+func aboutState() app.State {
+	table := func(name string) db.Object { return db.Object{Namespace: "shop", Kind: db.BaseTable, Name: name} }
+	state := app.State{Width: 110, Height: 16, Focus: app.Sidebar, ResultsHidden: true, Connection: app.Connection{ID: 1, Status: app.Connected}, Profiles: []config.Profile{{Name: "work"}},
+		Schema: db.Schema{Current: "shop", Tables: []db.Table{{Namespace: "shop", Name: "orders"}}}, Selected: app.Node{Namespace: "shop", Group: "Tables", Name: "orders"}}
+	state, _ = app.Update(state, app.KeyPressed{Key: "i", Text: "i"})
+	state, _ = app.Update(state, app.Inspected{ID: 1, About: db.About{
+		Indexes:    []db.Index{{Name: "PRIMARY", Columns: []string{"id"}, Details: []string{"unique", "btree"}}, {Name: "by_customer", Columns: []string{"customer_id", "at desc"}, Details: []string{"btree", "invisible"}}},
+		RefersTo:   []db.Reference{{Name: "fk_customer", Other: table("customers"), From: []string{"customer_id"}, To: []string{"id"}, Details: []string{"on delete cascade"}}},
+		ReferredBy: []db.Reference{{Name: "fk_order", Other: table("order_items"), From: []string{"shop_id", "order_id"}, To: []string{"shop_id", "id"}}},
+		Triggers:   []db.TableTrigger{{Object: db.Object{Namespace: "shop", Kind: db.Trigger, Name: "keep_log"}, When: "after insert"}},
+	}})
 	return state
 }

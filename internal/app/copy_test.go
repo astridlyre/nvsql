@@ -63,7 +63,7 @@ func TestCopyTakesTheSelectedOne(t *testing.T) {
 		t.Errorf("effects %v, want %q", effects, want)
 	}
 	// What covers the result is what counts.
-	state, _ = play(state, append(keys("ctrl+w h j j i"), Inspected{ID: 1, Result: db.Result{Columns: []string{"name"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "by_email"}}}}}))
+	state, _ = play(state, append(keys("ctrl+w h j j i"), Inspected{ID: 1, About: db.About{Indexes: []db.Index{{Name: "by_email"}}}}))
 	if _, effects := play(state, keys("ctrl+w l ctrl+w j y c")); !reflect.DeepEqual(effects, []Effect{Copy{What: "name", Text: "by_email"}}) {
 		t.Errorf("in the indexes: %v", effects)
 	}

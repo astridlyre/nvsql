@@ -83,10 +83,10 @@ func TestExportNeverAsksAnotherDatabase(t *testing.T) {
 }
 
 func TestExportOfWhatCoversTheResult(t *testing.T) {
-	state, _ := play(browsing(), append(keys("ctrl+w h j j i"), Inspected{ID: 1, Result: table(1, 1)}))
+	state, _ := play(browsing(), append(keys("ctrl+w h j j i"), Inspected{ID: 1, About: indexed(1)}))
 	state, _ = play(state, append(keys("ctrl+w l ctrl+w j e j x"), keys("enter")...))
 	_, effects := play(state, []Event{FileChecked{ID: state.Saving.Asked}})
-	if len(effects) != 1 || !reflect.DeepEqual(effects[0].(Export).Result, table(1, 1)) {
+	if exported := effects[0].(Export).Result; len(effects) != 1 || len(exported.Rows) != 1 || !reflect.DeepEqual(exported, Shown(state).Result) {
 		t.Errorf("%#v", effects)
 	}
 	for name, state := range map[string]State{"nothing": having("select 1", false), "no rows": having("select 1", false)} {

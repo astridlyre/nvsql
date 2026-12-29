@@ -177,7 +177,7 @@ func TestInspectingInsteadOfAPlan(t *testing.T) {
 	for _, effect := range effects {
 		cancelled = cancelled || reflect.DeepEqual(effect, CancelExplain{ID: 1})
 	}
-	if !cancelled || state.Detail.Title != "customers  indexes" {
+	if !cancelled || state.Detail.Title != "customers  about" {
 		t.Errorf("cancelled %v, detail %+v", cancelled, state.Detail)
 	}
 	state, _ = play(state, []Event{Explained{ID: 1, Steps: steps}})

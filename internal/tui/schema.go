@@ -53,8 +53,8 @@ func (s *shell) inspect(effect app.Inspect) tea.Cmd {
 		answer := app.Inspected{ID: effect.ID}
 		var err error
 		switch effect.Aspect {
-		case app.Indexes:
-			answer.Result, err = inspector.Indexes(ctx, effect.Object)
+		case app.About:
+			answer.About, err = inspector.About(ctx, effect.Object)
 		case app.Definition:
 			answer.Text, err = inspector.Definition(ctx, effect.Object)
 		case app.Rows: // a query, which goes through RunQuery

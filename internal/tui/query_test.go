@@ -138,7 +138,21 @@ func TestBrowsingTables(t *testing.T) {
 		return strings.Contains(s, "create table customers") && strings.Contains(s, "q close")
 	})
 	term.typeKeys("q")
-	term.wait("the sidebar again", func(s string) bool { return strings.Contains(s, "wait") && strings.Contains(s, "i indexes") })
+	term.wait("the sidebar again", func(s string) bool { return strings.Contains(s, "wait") && strings.Contains(s, "i about") })
+
+	// From row to row: to a trigger and back, then to another table.
+	term.typeKeys("i")
+	term.waitFor("keep_log")
+	term.typeKeys(ctrlW + "l" + ctrlW + "jG")
+	term.waitFor("enter go there")
+	term.typeKeys("\r")
+	term.waitFor("create trigger keep_log")
+	term.waitFor("q close")
+	term.typeKeys("q")
+	term.waitFor("enter go there")
+	term.typeKeys("k\r")
+	term.waitFor("of_locked")
+	term.waitFor("─ locked  about")
 
 	if strings.Contains(term.logs.String(), "customers") {
 		t.Errorf("the log names a table:\n%s", term.logs)

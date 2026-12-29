@@ -421,33 +421,22 @@ func (s Subject) inspectsTables(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	begin := time.Now()
 
-	indexes, err := inspector.Indexes(timeout(t), table.Object())
+	about, err := inspector.About(timeout(t), table.Object())
 	if err != nil {
-		t.Fatalf("Indexes: %v", err)
+		t.Fatalf("About: %v", err)
 	}
-	about, unique := "", 0
-	for _, row := range indexes.Rows {
-		if len(row) != len(indexes.Columns) {
-			t.Fatalf("%d values for %d columns", len(row), len(indexes.Columns))
-		}
-		text := ""
-		for _, value := range row {
-			text += value.Text + "|"
-		}
-		if strings.Contains(text, view+"_ba") {
-			about = text
-		} else if strings.Contains(text, "|c|") {
+	ordered, unique := false, 0
+	for _, index := range about.Indexes {
+		ordered = ordered || index.Name == view+"_ba" && slices.Equal(index.Columns, []string{"b desc", "a"}) && !slices.Contains(index.Details, "unique")
+		if slices.Equal(index.Columns, []string{"c"}) && slices.Contains(index.Details, "unique") {
 			unique++
 		}
 	}
-	if !strings.Contains(about, "|b desc, a|") {
-		t.Errorf("the index doesn't show its columns in order: %q", about)
+	if !ordered || unique != 1 {
+		t.Errorf("indexes: %+v", about.Indexes)
 	}
-	if unique != 1 {
-		t.Errorf("%d indexes on the unique column: %+v", unique, indexes)
-	}
-	if of, err := inspector.Indexes(timeout(t), find(view).Object()); err != nil || len(of.Rows) != 0 {
-		t.Errorf("indexes of a view: %+v, %v", of, err)
+	if of, err := inspector.About(timeout(t), find(view).Object()); err != nil || !reflect.DeepEqual(of, db.About{}) {
+		t.Errorf("about a view: %+v, %v", of, err)
 	}
 
 	definition, err := inspector.Definition(timeout(t), table.Object())
@@ -478,8 +467,8 @@ func (s Subject) inspectsTables(t *testing.T) {
 	if _, err := inspector.Definition(cancelled, table.Object()); err == nil {
 		t.Error("Definition ignores a cancelled context")
 	}
-	if _, err := inspector.Indexes(cancelled, table.Object()); err == nil {
-		t.Error("Indexes ignores a cancelled context")
+	if _, err := inspector.About(cancelled, table.Object()); err == nil {
+		t.Error("About ignores a cancelled context")
 	}
 }
 

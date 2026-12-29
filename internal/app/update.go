@@ -105,6 +105,9 @@ func handle(state State, event Event) (State, []Effect) {
 	case EditorReading:
 		state.Editor.Reading = event.Reading
 	case DefinitionClosed: // back to where it was opened, unless the user has left
+		if state.Focus == Query && state.Reader == Results && state.Detail.Open {
+			return focus(state, Results), nil
+		}
 		if state.Focus == Query {
 			return focus(state, Sidebar), nil
 		}
@@ -275,6 +278,8 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Record
 	case state.Focus == Results && state.Detail.Open && state.Detail.List != "":
 		return lists[state.Detail.List].keys
+	case state.Focus == Results && linked(state) != (db.Object{}):
+		return keymap.Linked
 	case state.Focus == Results && state.Detail.Open:
 		return keymap.Detail
 	case state.Focus == Results && state.Batch.Shown:
@@ -373,8 +378,10 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return closeNode(state), nil
 	case keymap.ShowRows:
 		return inspect(state, Rows)
-	case keymap.ShowIndexes:
-		return inspect(state, Indexes)
+	case keymap.ShowAbout:
+		return inspect(state, About)
+	case keymap.Follow:
+		return follow(state)
 	case keymap.ShowDefinition:
 		return inspect(state, Definition)
 	case keymap.OpenSearch:

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -192,5 +193,58 @@ func TestMistakes(t *testing.T) {
 	var problem *db.MistakeError
 	if !errors.As(err, &problem) || !strings.HasPrefix(problem.Mistake.Message, "UNIQUE constraint failed") {
 		t.Errorf("got %v", err)
+	}
+}
+
+// What the contract can't ask of every database.
+func TestAboutOddTables(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.db")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	session, err := Adapter{}.Open(t.Context(), file(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	for _, statement := range []string{
+		"create table Parent (a, b, primary key (b, a))",
+		"create table child (x, y, z references gone, foreign key (x, y) references PARENT)", // no columns, other letters
+		"create index part on child (x, lower(y)) where x > 0",
+		"create trigger one before update of x, y on child begin select 1; end",
+		"create trigger two before /* insert on */ delete on child begin select 1; end",
+		"create view v as select x from child",
+		"create trigger \"after\" instead of insert on v begin select 1; end",
+	} {
+		if _, err := session.Run(t.Context(), statement, everything); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	about := func(kind db.ObjectKind, name string) db.About {
+		got, err := session.(db.Inspector).About(t.Context(), db.Object{Namespace: "main", Kind: kind, Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	child := about(db.BaseTable, "child")
+	if len(child.RefersTo) != 2 || child.RefersTo[0].Other.Name != "gone" || child.RefersTo[1].Other.Name != "Parent" || !slices.Equal(child.RefersTo[1].To, []string{"b", "a"}) {
+		t.Errorf("refers to %+v", child.RefersTo)
+	}
+	if name := child.RefersTo[0].Name + child.RefersTo[1].Name; name != "" {
+		t.Errorf("made up a name: %q", name)
+	}
+	if parent := about(db.BaseTable, "Parent"); len(parent.ReferredBy) != 1 || parent.ReferredBy[0].Other.Name != "child" {
+		t.Errorf("referred to by %+v", parent.ReferredBy)
+	}
+	if index := child.Indexes; len(index) != 1 || !slices.Equal(index[0].Columns, []string{"x", "(expression)"}) || len(index[0].Details) != 1 || !strings.Contains(index[0].Details[0], "where x > 0") {
+		t.Errorf("indexes %+v", index)
+	}
+	var when []string
+	for _, trigger := range append(child.Triggers, about(db.View, "v").Triggers...) {
+		when = append(when, trigger.Object.Name+": "+trigger.When)
+	}
+	if want := []string{"one: before update of x, y", "two: before delete", "after: instead of insert"}; !slices.Equal(when, want) {
+		t.Errorf("triggers %q, want %q", when, want)
 	}
 }

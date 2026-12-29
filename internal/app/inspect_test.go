@@ -17,6 +17,9 @@ var (
 	nightly = db.Object{Namespace: "shop", Kind: db.Event, Name: "clean_up"} // of the same name
 )
 
+// indexed has as many indexes as told, and nothing else.
+func indexed(indexes int) db.About { return db.About{Indexes: make([]db.Index, indexes)} }
+
 func TestInspecting(t *testing.T) {
 	ask := func(id int, object db.Object, aspect Aspect) []Effect {
 		return []Effect{Inspect{ID: id, Connection: 1, Object: object, Aspect: aspect}}
@@ -26,9 +29,9 @@ func TestInspecting(t *testing.T) {
 		name, typed, title string
 		want               []Effect
 	}{
-		{"indexes", "j j i", "customers  indexes", ask(1, customers, Indexes)},
-		{"from a column", "j j l j j i", "customers  indexes", ask(1, customers, Indexes)},
-		{"a view", "j h j l j i", "recent  indexes", ask(1, recent, Indexes)},
+		{"indexes", "j j i", "customers  about", ask(1, customers, About)},
+		{"from a column", "j j l j j i", "customers  about", ask(1, customers, About)},
+		{"a view", "j h j l j i", "recent  about", ask(1, recent, About)},
 		{"not a procedure", "j h j j l j i", "", nil},
 		{"not a group", "j i s", "", nil},
 		{"not a connection", "i s G i s", "", nil},
@@ -52,10 +55,10 @@ func TestInspecting(t *testing.T) {
 
 func TestInspectionAnswers(t *testing.T) {
 	asked, _ := play(browsing(), keys("j j i i"))
-	if state, _ := play(asked, []Event{Inspected{ID: 1, Result: table(1, 1)}}); Shown(state).Status != Running {
+	if state, _ := play(asked, []Event{Inspected{ID: 1, About: indexed(1)}}); Shown(state).Status != Running {
 		t.Errorf("a late answer was taken: %+v", Shown(state))
 	}
-	state, _ := play(asked, []Event{Inspected{ID: 2, Result: table(2, 2)}})
+	state, _ := play(asked, []Event{Inspected{ID: 2, About: indexed(2)}})
 	if Shown(state).Status != Succeeded || len(Shown(state).Result.Rows) != 2 {
 		t.Errorf("shown %+v", Shown(state))
 	}
@@ -63,7 +66,7 @@ func TestInspectionAnswers(t *testing.T) {
 	if Shown(state).Status != Failed || Shown(state).Problem != "denied" {
 		t.Errorf("shown %+v", Shown(state))
 	}
-	state, _ = play(asked, append(keys("esc"), Inspected{ID: 2, Result: table(1, 1)}))
+	state, _ = play(asked, append(keys("esc"), Inspected{ID: 2, About: indexed(1)}))
 	if state.Detail.Open || !state.ResultsHidden {
 		t.Errorf("closed, but came back: %+v", state.Detail)
 	}
@@ -78,9 +81,9 @@ func TestDetailKeepsTheResult(t *testing.T) {
 	state, _ := play(browsing(), []Event{request, QueryFinished{ID: 1, Result: table(50, 3)}})
 	state, _ = play(state, keys("ctrl+w l ctrl+w j G l ctrl+w h"))
 	before := state.Run
-	state, _ = play(state, append(keys("j j i"), Inspected{ID: 1, Result: table(9, 2)}))
+	state, _ = play(state, append(keys("j j i"), Inspected{ID: 1, About: indexed(9)}))
 	state, _ = play(state, keys("ctrl+w l ctrl+w j j j l"))
-	if got := Shown(state); got.Row != 2 || got.Column != 1 || len(got.Result.Rows) != 9 {
+	if got := Shown(state); got.Row != 2 || got.Column != 2 || len(got.Result.Rows) != 9 {
 		t.Errorf("in the detail: %d, %d of %d", got.Row, got.Column, len(got.Result.Rows))
 	}
 	state, _ = play(state, keys("esc"))
@@ -110,7 +113,7 @@ func TestDetailAndQueries(t *testing.T) {
 }
 
 func TestClosingTheOnlyThingInTheDrawer(t *testing.T) {
-	state, _ := play(browsing(), append(keys("j j i"), Inspected{ID: 1, Result: table(1, 1)}))
+	state, _ := play(browsing(), append(keys("j j i"), Inspected{ID: 1, About: indexed(1)}))
 	state, _ = play(state, keys("ctrl+w l ctrl+w j esc"))
 	if !state.ResultsHidden || state.Focus == Results {
 		t.Errorf("an empty drawer stays: focus %s", state.Focus)
@@ -179,7 +182,7 @@ func TestLateDefinitionsAreDropped(t *testing.T) {
 	}
 	// The indexes are another question. Its answer doesn't move the focus.
 	state, _ := play(browsing(), keys("j j s i"))
-	if state, _ = play(state, []Event{Inspected{ID: 2, Result: table(2, 2)}}); len(Shown(state).Result.Rows) != 2 || state.Focus != Sidebar {
+	if state, _ = play(state, []Event{Inspected{ID: 2, About: indexed(2)}}); len(Shown(state).Result.Rows) != 2 || state.Focus != Sidebar {
 		t.Errorf("indexes: %+v, focus %s", Shown(state), state.Focus)
 	}
 }
@@ -231,5 +234,117 @@ func TestInspectingOnANarrowTerminal(t *testing.T) {
 		if _, visible := insideOf(state, Results); !visible {
 			t.Errorf("after %#v the answer is out of sight, focus %s", prepare, state.Focus)
 		}
+	}
+}
+
+// related is what there is to know about the orders.
+func related() db.About {
+	table := func(namespace, name string) db.Object {
+		return db.Object{Namespace: namespace, Kind: db.BaseTable, Name: name}
+	}
+	return db.About{
+		Indexes:    []db.Index{{Name: "PRIMARY", Columns: []string{"id"}, Details: []string{"unique", "btree"}}, {Name: "by_a", Columns: []string{"a desc", "b"}}},
+		RefersTo:   []db.Reference{{Name: "fk", Other: table("shop", "customers"), From: []string{"c1", "c2"}, To: []string{"id", "part"}, Details: []string{"on delete cascade"}}, {Other: table("mysql", "user"), From: []string{"u"}, To: []string{"Host"}}},
+		ReferredBy: []db.Reference{{Name: "self", Other: table("shop", "orders"), From: []string{"parent"}, To: []string{"id"}}, {Other: table("shop", "unlisted"), From: []string{"o"}, To: []string{"id"}}},
+		Triggers:   []db.TableTrigger{{Object: db.Object{Namespace: "shop", Kind: db.Trigger, Name: "stamp"}, When: "before insert"}},
+	}
+}
+
+// inOrders has asked about the orders, and is in the pane with the answer.
+func inOrders() State {
+	state, _ := play(browsing(), append(keys("j j j i"), Inspected{ID: 1, About: related()}))
+	state, _ = play(state, keys("ctrl+w l ctrl+w j"))
+	return state
+}
+
+func TestAboutATable(t *testing.T) {
+	var lines []string
+	for _, row := range Shown(inOrders()).Result.Rows {
+		var cells []string
+		for _, value := range row {
+			cells = append(cells, value.Text)
+		}
+		lines = append(lines, strings.Join(cells, "|"))
+	}
+	want := []string{
+		"index|PRIMARY|id|unique, btree", "index|by_a|a desc, b|",
+		"refers to|customers|c1, c2 → id, part|on delete cascade, fk", "refers to|mysql.user|u → Host|",
+		"referred to by|orders|parent → id|self", "referred to by|unlisted|o → id|",
+		"trigger|stamp||before insert",
+	}
+	if !slices.Equal(lines, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+	empty, _ := play(browsing(), append(keys("j j i"), Inspected{ID: 1}))
+	if shown := Shown(empty); shown.Status != Succeeded || len(shown.Result.Rows) != 0 {
+		t.Errorf("nothing to tell: %+v", shown)
+	}
+}
+
+func TestFollowingARelation(t *testing.T) {
+	for typed, want := range map[string]db.Object{
+		"g g j j enter":     customers,
+		"g g j j j enter":   {Namespace: "mysql", Kind: db.BaseTable, Name: "user"},
+		"g g j j j j enter": {Namespace: "shop", Kind: db.BaseTable, Name: "orders"},
+	} {
+		// Whatever is closed has to open, or the selection would be out of sight.
+		closed := inOrders()
+		closed.Opened = map[Node]bool{{Namespace: "shop", Group: "Tables"}: false}
+		state, effects := play(closed, keys(typed))
+		if got := only[Inspect](effects); len(got) != 1 || got[0] != (Inspect{ID: 2, Connection: 1, Object: want, Aspect: About}) {
+			t.Errorf("%q asks %+v", typed, got)
+		}
+		if state.Selected != (Node{Namespace: want.Namespace, Group: "Tables", Name: want.Name}) || state.Focus != Results || Shown(state).Status != Running {
+			t.Errorf("%q: selected %+v, focus %s", typed, state.Selected, state.Focus)
+		}
+		if late, _ := play(state, []Event{Inspected{ID: 1, About: related()}}); Shown(late).Status != Running {
+			t.Errorf("%q: a late answer counts", typed)
+		}
+		if back, _ := play(state, keys("esc")); back.Focus != Sidebar || back.Detail.Open {
+			t.Errorf("%q: esc leads to %s", typed, back.Focus)
+		}
+	}
+	// One that the sidebar doesn't list still has something to show.
+	state, effects := play(inOrders(), keys("G k enter"))
+	if got := only[Inspect](effects); len(got) != 1 || got[0].Object.Name != "unlisted" || !state.Detail.Open {
+		t.Errorf("unlisted: %v", effects)
+	}
+	// An index leads nowhere, so enter shows all of the row, as elsewhere.
+	if state, effects = play(inOrders(), keys("g g enter")); !InRecord(state) || len(effects) > 0 {
+		t.Errorf("an index: %v", effects)
+	}
+	dropped := inOrders()
+	dropped.Connection.Status = Dropped
+	if state, effects = play(dropped, keys("g g j j enter")); len(only[Inspect](effects)) > 0 || !state.Connection.Reopening || state.Selected != dropped.Selected {
+		t.Errorf("without a connection: %v", effects)
+	}
+}
+
+func TestFollowingATrigger(t *testing.T) {
+	asked, effects := play(inOrders(), keys("G enter"))
+	stamp := db.Object{Namespace: "shop", Kind: db.Trigger, Name: "stamp"}
+	if got := only[Inspect](effects); len(got) != 1 || got[0] != (Inspect{ID: 2, Connection: 1, Object: stamp, Aspect: Definition}) {
+		t.Fatalf("%v", effects)
+	}
+	answer := Inspected{ID: 2, Text: "create trigger"}
+	shown, effects := play(asked, []Event{answer})
+	if got := only[ShowDefinition](effects); len(got) != 1 || got[0].Name != "stamp" || shown.Focus != Query {
+		t.Fatalf("%v, focus %s", effects, shown.Focus)
+	}
+	if back, _ := play(shown, []Event{DefinitionClosed{}}); back.Focus != Results || Shown(back).Row != 6 {
+		t.Errorf("closing leads to %s, row %d", back.Focus, Shown(back).Row)
+	}
+	// Meanwhile the user may have moved on, and must keep the focus.
+	for _, typed := range []string{"k", "esc", "ctrl+w k", "k enter", "ctrl+w ?", "/"} {
+		moved, _ := play(asked, keys(typed))
+		if after, effects := play(moved, []Event{answer}); len(only[ShowDefinition](effects)) > 0 || after.Focus != moved.Focus {
+			t.Errorf("after %q: %v", typed, effects)
+		}
+	}
+	// The pane it came from may be gone by the time it closes.
+	gone := shown
+	gone.Detail.Open, gone.ResultsHidden = false, true
+	if back, _ := play(gone, []Event{DefinitionClosed{}}); back.Focus != Sidebar {
+		t.Errorf("without that pane: %s", back.Focus)
 	}
 }

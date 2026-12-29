@@ -10,7 +10,7 @@
   Outside the query          e j    export JSON       Tables
   ctrl+w o  zoom             e v    export CSV        enter/l/h  open, close
   ctrl+w q  hide                                      p          first rows
-  :         command line     Several statements       i          indexes
+  :         command line     Several statements       i          about
   ctrl+q    quit             enter  its result        s          create table
                                                       ctrl+l     refresh names
   Lists and results          History

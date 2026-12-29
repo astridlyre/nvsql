@@ -112,7 +112,7 @@ func statusItems(state app.State) []keymap.Entry {
 	}
 	run := app.Shown(state)
 	rows := len(run.Result.Rows)
-	if !slices.Contains([]keymap.Context{keymap.Grid, keymap.Looking, keymap.Overview, keymap.History, keymap.Saved, keymap.Detail, keymap.Record}, context) {
+	if !slices.Contains([]keymap.Context{keymap.Grid, keymap.Looking, keymap.Overview, keymap.History, keymap.Saved, keymap.Detail, keymap.Linked, keymap.Record}, context) {
 		return keymap.Hints(keymap.Default, context)
 	}
 	if rows == 0 {

@@ -42,11 +42,39 @@ type Lister interface {
 // Inspector is a Session that can say more about one thing in a Schema. It is
 // optional. Like Schema, its methods don't wait for a running query.
 type Inspector interface {
-	// Indexes has one row per index of a table or view, and whatever columns
-	// suit the database.
-	Indexes(ctx context.Context, table Object) (Result, error)
+	// About tells what belongs to a table or view.
+	About(ctx context.Context, table Object) (About, error)
 	// Definition returns the statement that creates it.
 	Definition(ctx context.Context, object Object) (string, error)
+}
+
+// About is what belongs to a table besides its columns.
+type About struct {
+	Indexes    []Index
+	RefersTo   []Reference // its foreign keys
+	ReferredBy []Reference // those of others, or its own, that lead to it
+	Triggers   []TableTrigger
+}
+
+// Index is a way to find rows quickly.
+type Index struct {
+	Name    string
+	Columns []string // or expressions, in order
+	Details []string // in words, such as "unique"
+}
+
+// Reference is a foreign key.
+type Reference struct {
+	Name     string   // may be empty
+	Other    Object   // the table at the other end, whichever that is
+	From, To []string // the columns that refer, and those they refer to, in pairs
+	Details  []string // only what is unusual, such as "on delete cascade"
+}
+
+// TableTrigger runs when rows of a table change.
+type TableTrigger struct {
+	Object Object
+	When   string // such as "before insert"
 }
 
 // Explainer is a Session that can say how it would carry out a statement. It is
@@ -154,6 +182,7 @@ const (
 	View      ObjectKind = "view"
 	Procedure ObjectKind = "procedure"
 	Event     ObjectKind = "event"
+	Trigger   ObjectKind = "trigger"
 )
 
 // Object names one thing in a namespace.

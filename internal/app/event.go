@@ -191,11 +191,11 @@ type SchemaFailed struct {
 	Problem    string
 }
 
-// Inspected answers Inspect, with either rows or a text.
+// Inspected answers Inspect, with either facts or a text.
 type Inspected struct {
-	ID     int
-	Result db.Result
-	Text   string
+	ID    int
+	About db.About
+	Text  string
 }
 
 // InspectionFailed reports that there is no answer to Inspect.
