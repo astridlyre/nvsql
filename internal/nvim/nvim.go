@@ -82,6 +82,8 @@ type Setup struct {
 	// Groups are the highlight groups of nvsql's theme. The built-in config
 	// uses them; the user's own may.
 	Groups map[string]map[string]any
+	// Keys are those that Neovim has to act on, in its notation, by what they do.
+	Keys map[string][]string
 }
 
 // Editor is a running Neovim. Input, Paste and Resize never block, and arrive
@@ -151,12 +153,16 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 	if groups == nil {
 		groups = map[string]map[string]any{}
 	}
+	keys := setup.Keys
+	if keys == nil {
+		keys = map[string][]string{}
+	}
 	// Neovim reads its config once a screen is attached, so this comes first.
 	e.notify("nvim_exec_lua", prepare, []any{builtInConfig, applyTheme, groups})
 	e.notify("nvim_ui_attach", setup.Width, setup.Height, map[string]any{"rgb": true, "ext_linegrid": true})
 	e.notify("nvim_exec_lua", reportSplits, []any{})
-	e.notify("nvim_exec_lua", runQueries, []any{})
-	e.notify("nvim_exec_lua", showDefinitions, []any{})
+	e.notify("nvim_exec_lua", runQueries, []any{keys})
+	e.notify("nvim_exec_lua", showDefinitions, []any{keys})
 	e.notify("nvim_exec_lua", completeNames, []any{})
 	return e, nil
 }

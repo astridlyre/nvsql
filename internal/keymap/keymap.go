@@ -121,7 +121,7 @@ const (
 	CancelSearch     Action = "cancel search"
 	FindNext         Action = "find next"
 	FindPrevious     Action = "find previous"
-	CloseTab         Action = "close tab" // carried out by Neovim
+	CloseTab         Action = "close definition" // carried out by Neovim
 	Choose           Action = "connect"
 	SwitchConnection Action = "switch connection"
 	Disconnect       Action = "disconnect"
@@ -316,6 +316,8 @@ var (
 	nodes = []Context{Branch, Table}
 	// editor is where the keys go to Neovim.
 	editor = []Context{Query, Reading}
+	// asking are the panes that ask something. Their keys never change.
+	asking = []Context{Prompt, Confirming, Abandoning, Deleting, Naming, Replacing, Titling, Searching}
 	// typing are the prompts with a cursor.
 	typing = []Context{Naming, Titling, Searching}
 	// moving is where ctrl+w moves between panes.
@@ -346,7 +348,7 @@ var Default = []Binding{
 	{In: []Context{List, Table, Routine}, Keys: []string{"X"}, Action: Disconnect, Help: "disconnect"},
 	{In: []Context{Switching, Branch}, Keys: []string{"X"}, Action: Disconnect, Help: "disconnect", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: editor},
-	{In: []Context{Query}, Keys: []string{"gK"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: editor},
+	{In: []Context{Query}, Keys: []string{"g K"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: editor},
 	{In: moving, Keys: []string{"g l"}, Action: ShowHistory, Help: "history", Inside: editor},
 	{In: moving, Keys: []string{"g s"}, Action: ShowSaved, Help: "saved", Inside: editor},
 	{In: []Context{Query}, Keys: []string{"g enter"}, Action: MeasureStatement, Help: "run and explain", Inside: editor},

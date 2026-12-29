@@ -144,9 +144,10 @@ Create a package only when a test needs it.
 
 ### Keys
 - `keymap.Change` puts the user's keys (`[keys]` in the config) in place of the default ones. Ask `app.Bindings(state)` for the keys, never `keymap.Default`, and `keymap.First` or `keymap.Short` for a key in a message.
-- Only the panels can have other keys. Prompts and questions keep theirs, or a letter would be missing from a password; `ctrl+c` always stops something, so messages may name it. `fixed` says why for each.
+- Prompts and questions keep their keys (`asking`), or a letter would be missing from a password; `ctrl+c` always stops something, so messages may name it. `fixed` says why for each.
 - A key that is taken, or hides a longer one, is a mistake that keeps nvsql from starting. Nothing is resolved silently.
 - The names of the actions are public. Renaming one breaks config files.
+- What Neovim acts on (`Inside`) gets its keys from `keymap.ForNeovim` when Neovim starts; `queries.lua` and `definition.lua` name none themselves. Such an action can't have a key that Vim needs: `belongsToVim` in `keymap/vim.go` decides, and `TestVimsKeysAreRefused` compares that with the manual and the mappings of the Neovim that is installed. If a new version adds a key, that test says so.
 - A key is written as Bubble Tea calls it; `TestWrittenKeysArrive` compares the two.
 
 ### Lists and saved queries
@@ -157,7 +158,7 @@ Create a package only when a test needs it.
 
 ### Explain
 - Keys with `K` only look, keys with `Enter` run something. Keep it that way.
-- `gK` sends the statement like Enter does, and `app/explain.go` shows the plan as a `Detail`. A `Binding` marked `Inside` is only described: Neovim must get its keys at once, or `fg` would wait for another key.
+- `g K` sends the statement like Enter does, and `app/explain.go` shows the plan as a `Detail`. A `Binding` marked `Inside` is only described: Neovim must get its keys at once, or `fg` would wait for another key.
 - `db.Explainer` is optional and uses the session, so that temporary tables count. MySQL works out some subqueries while it plans: a plan can be slow, can be cancelled, and keeps the session busy (`state.Planning`) until the answer comes, also after the user has closed it.
 - An adapter returns `db.Step`s, never the database's own text. `Syntax.Explained` lists what has a plan.
 - `g Enter` (`db.Measurer`) runs the statement, so it refuses whatever `sqltext.Changes` says may change something, whatever `prompt_for_mutations` is. Only the purpose `ToRun` runs a statement as it is: a new purpose must not fall through to running.

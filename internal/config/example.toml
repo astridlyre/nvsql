@@ -24,7 +24,7 @@
 [keys]
 # Other keys, in place of the usual ones. nvsql --example-keys lists all you can change.
 # "copy value" = "Y"
-# "disconnect" = ["X", "ctrl+x"]
+# "run statement" = ["enter", "f5"]
 
 [editor]
 # Your own Neovim config, instead of the built-in one. See docs/neovim.md.

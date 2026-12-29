@@ -213,13 +213,17 @@ func openWith(t *testing.T, fake *fakeDB, passwords fakePasswords) *terminal {
 	return openConfigured(t, fake, passwords, Config{})
 }
 
-func openConfigured(t *testing.T, fake *fakeDB, passwords fakePasswords, settings Config) *terminal {
+func openConfigured(t *testing.T, fake *fakeDB, passwords fakePasswords, settings Config, change ...func(*app.State)) *terminal {
 	t.Helper()
 	settings.Editor, settings.Adapters, settings.Passwords = neovim, []db.Adapter{fake}, passwords
 	profile := func(name, mood string) config.Profile {
 		return config.Profile{Name: name, Adapter: "fake", Password: true, Syntax: fake.Describe().Syntax, CountRows: true, Fields: map[string]string{"name": name, "mood": mood}}
 	}
-	term := open(t, app.New(profile("work", ""), profile("other", ""), profile("slow", "slow"), profile("down", "down")), settings)
+	state := app.New(profile("work", ""), profile("other", ""), profile("slow", "slow"), profile("down", "down"))
+	for _, change := range change {
+		change(&state)
+	}
+	term := open(t, state, settings)
 	term.waitFor("[No Name]")
 	term.typeKeys(ctrlW + "h")
 	term.waitFor("enter connect")

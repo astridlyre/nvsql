@@ -1,10 +1,12 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
+	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/keymap"
 )
 
@@ -39,4 +41,33 @@ func TestWrittenKeysArrive(t *testing.T) {
 			t.Errorf("%s arrives as %q, which does %q", written, key.String(), got)
 		}
 	}
+}
+
+// From the config to Neovim and back, in the real editor and outside it.
+func TestOtherKeysEndToEnd(t *testing.T) {
+	bindings, problems := keymap.Change(keymap.Default, map[string][]string{"run statement": {"space r"}, "explain statement": {"alt+e"}, "back": {"f5"}, "show whole row": {"w"}})
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	fake := &fakeDB{}
+	term := openConfigured(t, fake, fakePasswords{"work": "letmein"}, Config{}, func(state *app.State) { state.Keymap = bindings })
+	term.typeKeys("\r")
+	term.waitForConnection("work")
+	term.typeKeys(ctrlW + "l")
+	term.typeKeys("iselect secret_thing" + esc)
+	term.wait("normal mode again", func(screen string) bool { // or esc and alt+e would arrive as one
+		return strings.Contains(screen, "select secret_thing") && strings.Contains(screen, "space r run")
+	})
+	term.typeKeys("\x1be")
+	term.waitFor("Table scan on secret_thing")
+	term.typeKeys("\r")
+	if fake.saw("run select")("") {
+		t.Error("enter still runs it")
+	}
+	term.typeKeys(" r")
+	term.waitFor("hello")
+	term.typeKeys(ctrlW + "jw")
+	term.waitFor("f5 back")
+	term.typeKeys("\x1b[15~")
+	term.waitFor("w whole row")
 }

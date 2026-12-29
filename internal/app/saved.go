@@ -9,6 +9,7 @@ import (
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/grid"
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/sqltext"
 )
 
@@ -138,7 +139,7 @@ func querySaved(state State, event QuerySaved) (State, []Effect) {
 		state.Notice = "Not saved. " + event.Problem
 		return state, nil
 	}
-	state.Notice = "Saved " + event.Name + ". g s lists what is saved."
+	state.Notice = "Saved " + event.Name + ". " + keymap.First(Bindings(state), keymap.ShowSaved) + " lists what is saved."
 	if state.Detail.Open && state.Detail.List == SavedQueries { // it is out of date
 		return state, []Effect{lists[SavedQueries].load(state, state.Detail.Run.ID)}
 	}

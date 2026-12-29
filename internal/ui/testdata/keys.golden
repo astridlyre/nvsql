@@ -19,6 +19,6 @@
   g g            first      P      put its block
   G              last       s      save as             Query
   / ?            search                                enter    run
-  n/N            matches    Saved queries              gK       explain
+  n/N            matches    Saved queries              g K      explain
   ctrl+d/ctrl+u  half page  D  delete                  g enter  run and explain
  no connection   any key closes this

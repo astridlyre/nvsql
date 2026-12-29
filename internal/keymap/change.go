@@ -17,7 +17,7 @@ const (
 	stops      = "ctrl+c always stops what is going on"
 )
 
-// fixed says why some actions keep their keys, though they have them in the panels.
+// fixed says why some actions keep their keys, though they belong to no prompt.
 var fixed = map[Action]string{
 	FocusLeft:       likeNeovim,
 	FocusDown:       likeNeovim,
@@ -42,6 +42,9 @@ func Change(bindings []Binding, keys map[string][]string) ([]Binding, []error) {
 		if why := unchangeable(bindings, Action(name)); why != "" {
 			errs = []error{errors.New(why)}
 		}
+		if len(errs) == 0 && inEditor(bindings, Action(name)) {
+			errs = checkForVim(sequences, usually(bindings, Action(name)))
+		}
 		for _, err := range errs {
 			problems = append(problems, fmt.Errorf(err.Error(), name))
 		}
@@ -56,39 +59,55 @@ func Change(bindings []Binding, keys map[string][]string) ([]Binding, []error) {
 			changed = append(changed, binding)
 			continue
 		}
-		inPanels, others := split(binding.In)
-		if len(others) > 0 {
-			binding.In = others
+		ours, asked := split(binding.In)
+		if len(asked) > 0 {
+			binding.In = asked
 			changed = append(changed, binding)
 		}
-		if len(inPanels) > 0 {
-			binding.In, binding.Keys = inPanels, sequences
+		if len(ours) > 0 {
+			binding.In, binding.Keys = ours, sequences
 			changed = append(changed, binding)
 		}
 	}
 	return changed, append(problems, clashes(changed, wanted)...)
 }
 
-func split(contexts []Context) (inPanels, others []Context) {
+// split tells where keys can change from the prompts and questions.
+func split(contexts []Context) (ours, asked []Context) {
 	for _, in := range contexts {
-		if slices.Contains(panels, in) {
-			inPanels = append(inPanels, in)
+		if slices.Contains(asking, in) {
+			asked = append(asked, in)
 		} else {
-			others = append(others, in)
+			ours = append(ours, in)
 		}
 	}
-	return inPanels, others
+	return ours, asked
+}
+
+// inEditor says whether Neovim has to act on the action.
+func inEditor(bindings []Binding, action Action) bool {
+	return slices.ContainsFunc(bindings, func(b Binding) bool { return b.Action == action && len(b.Inside) > 0 })
+}
+
+// usually returns all keys an action has.
+func usually(bindings []Binding, action Action) []string {
+	var keys []string
+	for _, binding := range bindings {
+		if binding.Action == action {
+			keys = append(keys, binding.Keys...)
+		}
+	}
+	return keys
 }
 
 // unchangeable says why an action can't have other keys, or "". Its %q stands for
 // the name.
 func unchangeable(bindings []Binding, action Action) string {
-	known, inPanels, inQuery := false, false, false
+	known, movable := false, false
 	for _, binding := range bindings {
 		if binding.Action == action {
-			some, _ := split(binding.In)
-			known, inPanels = true, inPanels || len(some) > 0
-			inQuery = inQuery || len(binding.Inside) > 0
+			ours, _ := split(binding.In)
+			known, movable = true, movable || len(ours) > 0
 		}
 	}
 	switch {
@@ -96,9 +115,7 @@ func unchangeable(bindings []Binding, action Action) string {
 		return "there is no action %q; nvsql --example-keys lists them all"
 	case fixed[action] != "":
 		return "%q can't have other keys: " + fixed[action]
-	case inQuery:
-		return "%q can't have other keys yet: it works in the query pane too"
-	case !inPanels:
+	case !movable:
 		return "%q can't have other keys: it belongs to a prompt or a question"
 	}
 	return ""
@@ -214,13 +231,13 @@ func clashes(bindings []Binding, wanted map[Action][]string) []error {
 	return problems
 }
 
-// alongside lists what is bound in the panels where an action is, itself included.
+// alongside lists what is bound where an action is, itself included.
 func alongside(bindings []Binding, action Action) []use {
 	var here []Context
 	for _, binding := range bindings {
 		if binding.Action == action {
-			inPanels, _ := split(binding.In)
-			here = append(here, inPanels...)
+			ours, _ := split(binding.In)
+			here = append(here, ours...)
 		}
 	}
 	var uses []use
@@ -256,12 +273,15 @@ func changeable() []Action {
 	return actions
 }
 
-const exampleHead = `# The keys outside the query pane. Copy what you want to change into
+const exampleHead = `# The keys of nvsql. Copy what you want to change into
 # ~/.config/nvsql/config.toml, without the # in front of it.
 #
 # An action gets these keys instead of all it had. It can have several, as here,
 # and keys that follow each other have a space in between. The rest stays as it is:
 # ctrl+w, ctrl+c, the colon, and the keys in prompts and questions.
+#
+# What works in the query pane can't have Vim's own keys. Free there are, among
+# others, "f5", "alt+x", and any key after "space", "," or "\\".
 
 [keys]
 `

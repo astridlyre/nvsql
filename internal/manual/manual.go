@@ -27,8 +27,8 @@ const startups = `~/.bashrc                    source <(nvsql completion bash)
 
 const aboutKeys = `In the query pane all of Neovim's own keys work, too. The status line shows the most
 useful keys, and ctrl+w ? shows all of them. Keys with a space in between are pressed
-one after the other. The keys outside the query pane can be changed in the config
-file: nvsql --example-keys prints them all.`
+one after the other. The keys of nvsql can be changed in the config file:
+nvsql --example-keys prints them all.`
 
 const aboutConfig = `Connections and settings are in one file. Passwords never are: they go into the
 keyring of your system, or nvsql asks for them. This is what nvsql --example-config

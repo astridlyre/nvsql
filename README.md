@@ -192,7 +192,7 @@ These get you started:
 |                   | `g` `s`                      | list the queries you saved with `:NvsqlSave`         |
 |                   | `ctrl+w p`                   | go back to the pane before                           |
 | Query             | `enter`                      | run the statement under the cursor, or the selection |
-|                   | `gK`                         | show the plan of that statement, without running it  |
+|                   | `g K`                        | show the plan of that statement, without running it  |
 |                   | `g` `enter`                  | run it, and show the plan with what really happened  |
 |                   | `ctrl+c`                     | cancel the running query or plan                     |
 | Sidebar           | `enter`                      | connect, or open and close                           |
@@ -219,11 +219,12 @@ Neovim's own keys work in the query pane, so `:qa` quits as well.
 
 #### Your own keys
 
-The keys outside the query pane can be others. `nvsql --example-keys` prints them all,
-for you to copy what you want to change into the config file:
+The keys of nvsql can be others. `nvsql --example-keys` prints them all, for you to copy
+what you want to change into the config file:
 
 ```toml
 [keys]
+"run statement" = ["enter", "f5"]
 "copy value" = "Y"
 "disconnect" = "ctrl+x"
 "back" = ["esc", "backspace"]
@@ -233,6 +234,10 @@ An action gets these keys instead of all it had. If two actions would share a ke
 one key would hide a longer one, nvsql says so and doesn't start. `ctrl+w`, `ctrl+c`,
 `:` and the keys in prompts and questions always stay the same. The hints and
 `ctrl+w ?` show your keys.
+
+What works in the query pane can't have Vim's own keys, or you could no longer edit.
+Free are, for example, `f5`, `alt+x`, and any key after `space`, `,` or `\`. Keys for
+Neovim itself belong in [your Neovim config](docs/neovim.md).
 
 ### Mistakes
 
@@ -251,7 +256,7 @@ the start of the statement.
 
 ### Query plans
 
-`gK` shows how the database would carry out the statement under the cursor, or the
+`g K` shows how the database would carry out the statement under the cursor, or the
 selection. A step gets its rows from the steps that are one deeper. `rows` and
 `cost` are the database's estimates; SQLite gives none. `esc` in the results goes
 back to the last result, and `y c` copies a step that doesn't fit.

@@ -1,11 +1,13 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keymap"
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 func rebound(t *testing.T, state State, keys map[string][]string) State {
@@ -57,7 +59,7 @@ func TestAnswersStayTheSame(t *testing.T) {
 }
 
 func TestMessagesNameTheKeys(t *testing.T) {
-	keysOf := map[string][]string{"copy value": {"f2"}, "export JSON": {"f3"}, "export CSV": {"f4"}, "search": {"f5"}, "find next": {"f6"}}
+	keysOf := map[string][]string{"copy value": {"f2"}, "export JSON": {"f3"}, "export CSV": {"f4"}, "search": {"f5"}, "find next": {"f6"}, "explain statement": {"f7"}, "show saved": {"f8"}}
 	for name, tt := range map[string]struct {
 		message   func(State) string
 		want, now string
@@ -67,7 +69,23 @@ func TestMessagesNameTheKeys(t *testing.T) {
 			return s.Notice
 		}, "Nothing to look for yet. / starts a search.", "Nothing to look for yet. f5 starts a search."},
 		"more of a value": {func(s State) string { return moreOfIt(s) }, "… There is more. y c copies all of it.", "… There is more. f2 copies all of it."},
-		"the rest":        {func(s State) string { return exportsAll(s) }, "e exports all.", "f3 exports all."},
+		"a plan instead": {func(s State) string {
+			s.Profiles = slices.Clone(s.Profiles)
+			s.Profiles[0].Syntax = sqltext.Syntax{Explained: []string{"delete"}, Measured: []string{"select"}}
+			s, _ = play(s, []Event{QueryRequested{Text: "delete from t", Selected: true, For: ToMeasure}})
+			return s.Notice
+		}, "Not run: it may change something. g K shows its plan.", "Not run: it may change something. f7 shows its plan."},
+		"no measuring": {func(s State) string {
+			s.Profiles = slices.Clone(s.Profiles)
+			s.Profiles[0].Syntax = sqltext.Syntax{Explained: []string{"select"}}
+			s, _ = play(s, []Event{QueryRequested{Text: "select 1", Selected: true, For: ToMeasure}})
+			return s.Notice
+		}, "nvsql can't measure in this database. g K shows the plan.", "nvsql can't measure in this database. f7 shows the plan."},
+		"saved": {func(s State) string {
+			s, _ = play(s, []Event{QuerySaved{Name: "x"}})
+			return s.Notice
+		}, "Saved x. g s lists what is saved.", "Saved x. f8 lists what is saved."},
+		"the rest": {func(s State) string { return exportsAll(s) }, "e exports all.", "f3 exports all."},
 	} {
 		if got := tt.message(browsing()); got != tt.want {
 			t.Errorf("%s: %q", name, got)

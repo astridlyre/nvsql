@@ -206,7 +206,7 @@ func TestLettersAreNotHeldBack(t *testing.T) {
 		}
 	}
 	hints := keymap.Hints(keymap.Default, keymap.Query)
-	if len(hints) < 2 || hints[1] != (keymap.Entry{Keys: "gK", Help: "explain"}) {
+	if len(hints) < 2 || hints[1] != (keymap.Entry{Keys: "g K", Help: "explain"}) {
 		t.Errorf("hints: %+v", hints)
 	}
 }
@@ -235,7 +235,7 @@ func TestMeasuring(t *testing.T) {
 		notice string
 	}{
 		{"a query", measuring(nil), []Event{ask("select 1")}, []Effect{want}, ""},
-		{"a change", measuring(nil), []Event{ask("delete from t")}, nil, "may change something. gK shows its plan"},
+		{"a change", measuring(nil), []Event{ask("delete from t")}, nil, "may change something. g K shows its plan"},
 		{"a change, though nobody wants to be asked", measuring(func(s *State) { s.PromptForMutations = false }), []Event{ask("delete from t")}, nil, "may change something"},
 		{"a change in disguise", measuring(nil), []Event{ask("with x as (select 1) delete from t")}, nil, "may change something"},
 		{"no plan at all", measuring(nil), []Event{ask("show tables")}, nil, "SHOW has no plan"},

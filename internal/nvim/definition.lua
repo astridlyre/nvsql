@@ -1,5 +1,6 @@
 -- Shows a definition in a tab of its own, and reports whether that is the
--- current one.
+-- current one. Gets the keys for each action.
+local keys = ...
 local channel = vim.api.nvim_list_uis()[1].chan
 local group = vim.api.nvim_create_augroup('nvsql_definition', {})
 local buffer -- wiped out once no window shows it
@@ -36,10 +37,12 @@ local function show(name, text)
   vim.bo[buffer].filetype = 'sql'
   vim.bo[buffer].modifiable = false
   local tab, asked = vim.api.nvim_get_current_tabpage(), false
-  vim.keymap.set('n', 'q', function()
-    asked = true
-    vim.cmd('bwipeout')
-  end, { buffer = buffer, nowait = true, desc = 'Close the definition' })
+  for _, key in ipairs(keys['close definition'] or {}) do
+    vim.keymap.set('n', key, function()
+      asked = true
+      vim.cmd('bwipeout')
+    end, { buffer = buffer, nowait = true, desc = 'Close the definition' })
+  end
   vim.api.nvim_create_autocmd('BufWipeout', {
     group = group,
     buffer = buffer,

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/screen"
 )
 
@@ -42,6 +43,9 @@ func start(t *testing.T, command []string) *session {
 func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logger) *session {
 	t.Helper()
 	s := &session{t: t, exited: make(chan error, 1), runs: make(chan string, 10), places: make(chan [2]int, 10), asks: make(chan [2]any, 100), hovers: make(chan [2]any, 10)}
+	if setup.Keys == nil {
+		setup.Keys = keymap.ForNeovim(keymap.Default)
+	}
 	editor, err := Start(command, setup, Handlers{
 		Redraw: func(events [][]any) {
 			changes, err := screen.Decode(events)

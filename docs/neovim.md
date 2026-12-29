@@ -17,6 +17,7 @@ work: `Enter` runs a statement, each connection's queries are
 saved for you, and a table's definition opens in a tab of its own, where `q`
 closes it.
 If you have a global mapping for `Enter`, `gK`, `gl`, `gs` or `g Enter` in normal or visual mode, nvsql's wins.
+To keep yours, give nvsql other keys under `[keys]` in its config; `nvsql --example-keys` lists them.
 Mappings for a single buffer win over nvsql's.
 
 A separate, smaller config for nvsql often works best, because it starts faster

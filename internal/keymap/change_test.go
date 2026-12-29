@@ -2,6 +2,7 @@ package keymap
 
 import (
 	"math/rand/v2"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -42,7 +43,7 @@ func TestChange(t *testing.T) {
 		{Table, "ctrl+alt+d", ShowDefinition}, {Routine, "ctrl+alt+d", ShowDefinition}, {Routine, "enter", ""}, {Branch, "enter", Toggle},
 		{List, "space", OpenSearch}, {Grid, "?", OpenSearchUp}, {Table, "f5", Refresh},
 		// A password may have a Q in it.
-		{Grid, "Q", Quit}, {Grid, "ctrl+q", ""}, {Prompt, "Q", ""}, {Prompt, "ctrl+q", Quit}, {Stopped, "ctrl+q", Quit},
+		{Grid, "Q", Quit}, {Grid, "ctrl+q", ""}, {Prompt, "Q", ""}, {Prompt, "ctrl+q", Quit}, {Stopped, "Q", Quit},
 	} {
 		if got := at(got, tt.in, tt.keys); got != tt.want {
 			t.Errorf("%s in %s: %q, want %q", tt.keys, tt.in, got, tt.want)
@@ -76,7 +77,9 @@ func TestChangesThatDontWork(t *testing.T) {
 		"stopping":       {map[string][]string{"cancel query": {"f5"}}, []string{`"cancel query" can't have other keys: ctrl+c always stops what is going on`}},
 		"command line":   {map[string][]string{"open command line": {"f5"}}, []string{`"open command line" can't have other keys: it is as in Neovim`}},
 		"an answer":      {map[string][]string{"confirm run": {"f5"}}, []string{`"confirm run" can't have other keys: it belongs to a prompt or a question`}},
-		"the query":      {map[string][]string{"show history": {"f5"}}, []string{`"show history" can't have other keys yet: it works in the query pane too`}},
+		"Vim's":          {map[string][]string{"show history": {"x"}}, []string{`"show history": "x" is one of Vim's keys, and this works in the query pane too; "f5", "alt+x" and "space x" are free there`}},
+		"Vim's g":        {map[string][]string{"run statement": {"g d"}}, []string{`"run statement": "g d" is one of Vim's keys, and this works in the query pane too; "f5", "alt+x" and "space x" are free there`}},
+		"unknown to Vim": {map[string][]string{"run statement": {"meta+x"}}, []string{`"run statement": Neovim doesn't know "meta+x"`}},
 		"over ctrl+c":    {map[string][]string{"back": {"ctrl+c"}}, []string{`"back" and "cancel query" can't both be "ctrl+c"`, `"back" and "give up connecting" can't both be "ctrl+c"`}},
 		"over windows":   {map[string][]string{"back": {"ctrl+w x", ":"}}, []string{`"back" and "open command line" can't both be ":"`}},
 		"all of them":    {map[string][]string{"b": {"x"}, "a": {"x"}, "quit": {"nope"}}, []string{`there is no action "a"; nvsql --example-keys lists them all`, `there is no action "b"; nvsql --example-keys lists them all`, `"quit": there is no key "nope"; write keys like "ctrl+x", "f5" or "enter", and a space between keys that follow each other`}},
@@ -128,7 +131,7 @@ func TestAcceptedChangesWork(t *testing.T) {
 		for _, binding := range Default {
 			for _, in := range binding.In {
 				expected := binding.Keys
-				if sequences, found := wanted[string(binding.Action)]; found && slices.Contains(panels, in) {
+				if sequences, found := wanted[string(binding.Action)]; found && !slices.Contains(asking, in) {
 					expected = sequences
 				}
 				if slices.Contains(binding.Inside, in) {
@@ -141,7 +144,7 @@ func TestAcceptedChangesWork(t *testing.T) {
 				}
 			}
 		}
-		for _, in := range []Context{Prompt, Confirming, Naming, Replacing, Searching, Titling, Deleting, Abandoning, Query, Reading, Typing, Stopped} {
+		for _, in := range []Context{Prompt, Confirming, Naming, Replacing, Searching, Titling, Deleting, Abandoning, Query, Reading, Typing} {
 			for _, key := range keys {
 				if a, b := Resolve(got, in, "", key), Resolve(Default, in, "", key); a != b {
 					t.Fatalf("%v: %s in %s is %v, was %v", wanted, key, in, a, b)
@@ -216,5 +219,32 @@ func TestDescriptionsFollowTheKeys(t *testing.T) {
 	// In the sidebar x begins something else.
 	if hints := Hints(changed, Branch); !slices.Contains(hints, Entry{"x r", "refresh names"}) {
 		t.Errorf("hints: %q", hints)
+	}
+}
+
+func TestKeysInTheQueryPane(t *testing.T) {
+	usual := ForNeovim(Default)
+	want := map[string][]string{"run statement": {"<CR>"}, "measure statement": {"g<CR>"}, "explain statement": {"gK"}, "show history": {"gl"}, "show saved": {"gs"}, "close definition": {"q"}}
+	if !reflect.DeepEqual(usual, want) {
+		t.Errorf("by default: %q", usual)
+	}
+	changed, problems := Change(Default, map[string][]string{"run statement": {"ctrl+enter", "space r"}, "show history": {"f5"}, "explain statement": {", <"}, "close definition": {"q", "backspace"}, "show saved": {"g s", "alt+s"}, "restart editor": {"r"}})
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	want = map[string][]string{"run statement": {"<C-CR>", "<Space>r"}, "measure statement": {"g<CR>"}, "explain statement": {",<lt>"}, "show history": {"<F5>"}, "show saved": {"gs", "<M-s>"}, "close definition": {"q", "<BS>"}}
+	if got := ForNeovim(changed); !reflect.DeepEqual(got, want) {
+		t.Errorf("changed: %q", got)
+	}
+	for _, in := range []Context{Grid, Table, Stopped} { // the same everywhere
+		if at(changed, in, "f5") != ShowHistory || at(changed, in, "g l") != "" {
+			t.Errorf("the history in %s is on another key", in)
+		}
+	}
+	if got := Resolve(changed, Query, "", "f5"); got != (Match{}) {
+		t.Errorf("Neovim doesn't get the key: %+v", got)
+	}
+	if at(changed, Stopped, "r") != RestartEditor {
+		t.Error("r does not restart")
 	}
 }

@@ -6,6 +6,7 @@ import (
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/grid"
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/sqltext"
 )
 
@@ -23,7 +24,7 @@ const widestStep = 300
 
 // unexplainable says why a statement can't be explained, or measured, if so.
 // Measuring runs it, so that is only for what surely changes nothing.
-func unexplainable(statement string, measure bool, syntax sqltext.Syntax) (problem string) {
+func unexplainable(statement string, measure bool, syntax sqltext.Syntax, keys []keymap.Binding) (problem string) {
 	first := sqltext.FirstWord(statement, syntax)
 	switch {
 	case len(syntax.Explained) == 0:
@@ -32,16 +33,16 @@ func unexplainable(statement string, measure bool, syntax sqltext.Syntax) (probl
 		return grid.Clean(strings.ToUpper(first)) + " has no plan."
 	case !measure:
 	case len(syntax.Measured) == 0:
-		return "nvsql can't measure in this kind of database. gK shows the plan."
+		return "nvsql can't measure in this database. " + keymap.First(keys, keymap.ExplainStatement) + " shows the plan."
 	case !slices.Contains(syntax.Measured, first) || sqltext.Changes(statement, syntax):
-		return "Not run: it may change something. gK shows its plan."
+		return "Not run: it may change something. " + keymap.First(keys, keymap.ExplainStatement) + " shows its plan."
 	}
 	return ""
 }
 
 // requestPlan shows the plan of a statement, connecting again first if need be.
 func requestPlan(state State, statement string, place Place, measure bool) (State, []Effect) {
-	if problem := unexplainable(statement, measure, currentProfile(state).Syntax); problem != "" {
+	if problem := unexplainable(statement, measure, currentProfile(state).Syntax, Bindings(state)); problem != "" {
 		state.Notice = problem
 		return state, nil
 	}

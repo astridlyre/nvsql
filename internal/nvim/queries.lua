@@ -1,5 +1,6 @@
 -- Runs statements with Enter, and keeps each connection's queries in a file
--- that is saved while the user types.
+-- that is saved while the user types. Gets the keys for each action.
+local keys = ...
 local channel = vim.api.nvim_list_uis()[1].chan
 local group = vim.api.nvim_create_augroup('nvsql_queries', {})
 local stamps = {} -- by buffer: the state of the file when we last touched it
@@ -135,40 +136,50 @@ vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'TextChangedP' }, {
   end,
 })
 
-for _, map in ipairs({
-  { key = '<CR>', purpose = 'run', does = 'Run' },
-  { key = 'g<CR>', purpose = 'measure', does = 'Run and explain' },
-  { key = 'gK', purpose = 'explain', does = 'Explain' },
+-- Sets each key of an action. In windows of Neovim's own, such as the command-line
+-- window, it is Vim's key.
+local function map(mode, action, description, ours, act)
+  for _, key in ipairs(keys[action] or {}) do
+    vim.keymap.set(mode, key, function()
+      if not ours() then return key end
+      return act() or '<Ignore>' -- with nothing, Neovim waits for more and draws no changes
+    end, { expr = true, desc = description })
+  end
+end
+
+local function always() return true end
+local function editing() return vim.bo.buftype == '' end
+
+for _, kind in ipairs({
+  { action = 'run statement', purpose = 'run', does = 'Run' },
+  { action = 'measure statement', purpose = 'measure', does = 'Run and explain' },
+  { action = 'explain statement', purpose = 'explain', does = 'Explain' },
 }) do
   -- at is where the lines start in the buffer, or nil if they aren't in one piece.
   local function send(lines, cursor, selected, at)
     vim.schedule(function() -- what is about the last time
       forget()
-      if map.purpose == 'run' then
+      if kind.purpose == 'run' then
         forget_outcomes()
       end
     end)
     local buffer = at and vim.api.nvim_get_current_buf() or 0
-    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, map.purpose, buffer, at or 0)
+    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, kind.purpose, buffer, at or 0)
   end
 
-  vim.keymap.set('n', map.key, function()
-    if vim.bo.buftype ~= '' then -- the command-line window, quickfix and so on
-      return map.key
-    end
+  map('n', kind.action, kind.does .. ' the statement under the cursor', editing, function()
     local row, column = unpack(vim.api.nvim_win_get_cursor(0))
     send(vim.api.nvim_buf_get_lines(0, 0, -1, true), vim.api.nvim_buf_get_offset(0, row - 1) + column, false, 0)
-    return '<Ignore>' -- with nothing, Neovim waits for more and draws no changes
-  end, { expr = true, desc = map.does .. ' the statement under the cursor' })
+  end)
 
-  vim.keymap.set('x', map.key, function()
+  map('x', kind.action, kind.does .. ' the selection', always, function()
     local from, to, mode = vim.fn.getpos('v'), vim.fn.getpos('.'), vim.fn.mode()
     local first = (from[2] < to[2] or from[2] == to[2] and from[3] < to[3]) and from or to
     local start = vim.api.nvim_buf_get_offset(0, first[2] - 1)
     local at = ({ v = start + first[3] - 1, V = start })[mode] -- and none for a block
     send(vim.fn.getregion(from, to, { type = mode }), 0, true, at)
     return '<Esc>'
-  end, { expr = true, desc = map.does .. ' the selection' })
+  end)
 end
 
 local function stamp(buffer)
@@ -358,14 +369,10 @@ vim.api.nvim_create_autocmd('BufEnter', {
   callback = function() created = nil end,
 })
 
-for key, list in pairs({ gl = 'history', gs = 'saved queries' }) do
-  vim.keymap.set('n', key, function()
-    if vim.fn.getcmdwintype() ~= '' then
-      return key
-    end
-    vim.rpcnotify(channel, 'nvsql_show', list)
-    return '<Ignore>'
-  end, { expr = true, desc = 'Show the ' .. list })
+local function no_command_window() return vim.fn.getcmdwintype() == '' end
+
+for action, list in pairs({ ['show history'] = 'history', ['show saved'] = 'saved queries' }) do
+  map('n', action, 'Show the ' .. list, no_command_window, function() vim.rpcnotify(channel, 'nvsql_show', list) end)
 end
 
 -- Without a range it is the statement under the cursor, otherwise those lines.

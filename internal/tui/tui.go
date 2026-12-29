@@ -12,6 +12,7 @@ import (
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/nvim"
 	"flat9.dev/nvsql/internal/screen"
 	"flat9.dev/nvsql/internal/ui"
@@ -22,6 +23,7 @@ type Config struct {
 	Logger    *slog.Logger
 	Editor    []string                  // the command that runs an embedded Neovim
 	Groups    map[string]map[string]any // highlight groups for Neovim
+	Keys      map[string][]string       // those Neovim acts on, by action
 	Adapters  []db.Adapter
 	Passwords PasswordFinder
 	Clipboard Clipboard // without one the terminal is asked to copy
@@ -41,6 +43,7 @@ type PasswordFinder interface {
 // Run shows the app until the user quits or ctx is cancelled.
 func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
 	config.Groups = state.Theme.Groups()
+	config.Keys = keymap.ForNeovim(app.Bindings(state))
 	sh := &shell{config: config, started: time.Now(), cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, jobs: map[slot]*job{}, stopLoading: func() {}, stopInspecting: map[app.Aspect]context.CancelFunc{}}
 	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
 	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
@@ -246,7 +249,7 @@ func (s *shell) log(effect app.Effect) {
 }
 
 func (s *shell) startEditor(size app.Size) tea.Cmd {
-	editor, err := nvim.Start(s.config.Editor, nvim.Setup{Width: size.Width, Height: size.Height, Groups: s.config.Groups}, nvim.Handlers{
+	editor, err := nvim.Start(s.config.Editor, nvim.Setup{Width: size.Width, Height: size.Height, Groups: s.config.Groups, Keys: s.config.Keys}, nvim.Handlers{
 		Redraw: func(events [][]any) {
 			changes, err := screen.Decode(events)
 			if err != nil {
