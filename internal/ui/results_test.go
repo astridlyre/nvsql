@@ -256,3 +256,20 @@ func TestMeasuredPlan(t *testing.T) {
 		t.Errorf("summary %q", got)
 	}
 }
+
+// A note stands out, everything else stays as quiet as it was.
+func TestNotesStandOut(t *testing.T) {
+	light, _ := theme.BuiltIn("light")
+	text := func(text string) db.Value { return db.Value{Kind: db.Text, Text: text} }
+	result := db.Result{Columns: []string{"note", "step"}, Rows: [][]db.Value{{{}, text("Join")}, {text("whole table"), text("Scan")}}}
+	state := app.State{Theme: light, Focus: app.Query, Detail: app.Detail{Open: true, Run: app.Run{
+		ID: 1, Status: app.Succeeded, Result: result, Widths: grid.Widths(result), HideNull: true, Notes: "note",
+	}}}
+	plain := state
+	plain.Detail.Run.Notes = ""
+	noted, bare := strings.Split(drawResults(state, 40, 5), "\n"), strings.Split(drawResults(plain, 40, 5), "\n")
+	want := style(light, theme.Notice).Render(" whole table ")
+	if !strings.Contains(noted[2], want) || strings.Contains(bare[2], want) || noted[1] != bare[1] {
+		t.Errorf("got\n%q\nwithout notes\n%q", noted, bare)
+	}
+}

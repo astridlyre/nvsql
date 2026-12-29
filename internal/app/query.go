@@ -37,10 +37,11 @@ type Run struct {
 	Total      int   // the rows there are, if more than we read; 0 if unknown
 	Widths     []int // of the result's columns, in cells
 
-	Widest      int  // the most cells a column can take, or 0 for the usual
-	HideNull    bool // null means only that there is nothing to tell
-	Row, Column int  // the cursor
-	Top, Left   int  // the first row and column in sight
+	Widest      int    // the most cells a column can take, or 0 for the usual
+	Notes       string // the name of the column that says what to look at
+	HideNull    bool   // null means only that there is nothing to tell
+	Row, Column int    // the cursor
+	Top, Left   int    // the first row and column in sight
 }
 
 // queryLimit keeps a careless SELECT from filling the memory.

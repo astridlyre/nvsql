@@ -127,3 +127,39 @@ func TestPlansAreTrees(t *testing.T) {
 		t.Errorf("%v, %+v", err, steps)
 	}
 }
+
+func TestWhatStepsDo(t *testing.T) {
+	opened, err := Adapter{}.Open(t.Context(), file(":memory:"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = opened.Close() })
+	for _, statement := range []string{"create table t (id integer primary key, a int, b int)", "create index by_a on t (a)"} {
+		if _, err := opened.Run(t.Context(), statement, everything); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for statement, want := range map[string]string{
+		"select * from t where b = 1":          "reads table",
+		"select * from t as u order by b":      "reads table, sorts",
+		"select b, count(*) from t group by b": "reads table, stores",
+		"select distinct b from t":             "reads table, stores",
+		"select a from t":                      "reads index",
+		"select * from t where a = 1":          "",
+		"select 1":                             "",
+		"select * from json_each('[1]')":       "",
+		"with recursive s(i) as (select 1 union all select i + 1 from s) select * from s":         "",
+		"with x as (select a, count(*) c from t group by a) select * from x join t on t.id = x.c": "reads index",
+	} {
+		steps, err := opened.(db.Explainer).Explain(t.Context(), statement)
+		var got []string
+		for _, step := range steps {
+			for _, work := range step.Does {
+				got = append(got, string(work))
+			}
+		}
+		if err != nil || strings.Join(got, ", ") != want {
+			t.Errorf("%s: %q, %v, want %q\n%+v", statement, got, err, want, steps)
+		}
+	}
+}

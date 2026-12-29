@@ -165,6 +165,21 @@ selection. A step gets its rows from the steps that are one deeper. `rows` and
 `cost` are the database's estimates; SQLite gives none. `esc` in the results goes
 back to the last result, and `y c` copies a step that doesn't fit.
 
+A coloured `note` says where to look first:
+
+| Note                     | Meaning                                                           |
+| ------------------------ | ----------------------------------------------------------------- |
+| `whole table`            | reads 1,000 rows or more without an index                         |
+| `whole index`            | the same, but reads all of an index                               |
+| `big sort`               | sorts 10,000 rows or more                                         |
+| `big temporary table`    | the same, to group rows or to drop doubles                        |
+| `expected 80× too many`  | the estimate was at least 10× off; it starts at this step         |
+| `70% of the time`        | this step alone, without those below it                           |
+
+The last two need `g` `enter`. A note is a hint, not a mistake: reading a whole
+table is right if you want all of it. SQLite doesn't tell how big a table is, so
+there every scan of one gets a note.
+
 Nothing is changed. But to make a plan, MySQL may already work out small
 subqueries, so it can take a moment.
 

@@ -82,13 +82,13 @@ func padLines(s lipgloss.Style, text string, width int) string {
 
 // tableLook holds the styles of a table, so that they are made only once.
 type tableLook struct {
-	header, text, null, cursor lipgloss.Style
-	row, rowNull               lipgloss.Style // in the row of the cursor
+	header, text, null, note, cursor lipgloss.Style
+	row, rowNull                     lipgloss.Style // in the row of the cursor
 }
 
 func tableStyles(t theme.Theme) tableLook {
 	return tableLook{
-		header: style(t, theme.Header), text: lipgloss.NewStyle(), null: style(t, theme.Muted), cursor: style(t, theme.Selection),
+		header: style(t, theme.Header), text: lipgloss.NewStyle(), null: style(t, theme.Muted), cursor: style(t, theme.Selection), note: style(t, theme.Notice),
 		row: style(t, theme.Surface), rowNull: over(t, theme.Muted, theme.Surface),
 	}
 }
@@ -114,6 +114,8 @@ func drawTable(run app.Run, look tableLook, width, height int, focused bool) str
 				s = look.cursor
 			case value.Kind == db.Null:
 				s = null
+			case run.Result.Columns[x] == run.Notes:
+				s = look.note
 			}
 			shown := grid.TextUpTo(value, cmp.Or(run.Widest, grid.MaxWidth))
 			if value.Kind == db.Null && run.HideNull {

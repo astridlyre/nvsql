@@ -63,12 +63,30 @@ type Explainer interface {
 type Step struct {
 	Depth int
 	Text  string
+	Does  []Work
 	// Rows and Cost are estimates, for one time that the step is carried out.
 	// They are numbers, or null if the database doesn't tell.
 	Rows, Cost Value
 	// Measured has what really happened, if the statement ran.
 	Measured Measured
 }
+
+// Work is something in a step that can take long.
+type Work string
+
+const (
+	ReadsTable Work = "reads table" // all of it, without an index
+	ReadsIndex Work = "reads index" // all of it
+	Sorts      Work = "sorts"
+	Stores     Work = "stores" // rows in a temporary table
+	// StopsEarly is the opposite: the steps below need not give all their rows.
+	StopsEarly Work = "stops early"
+	// FindsFirst is the same, but the first step below still gives all.
+	FindsFirst Work = "finds first"
+	// Gathers needs all rows from below before it gives any, like Sorts and
+	// Stores, but is not worth a note.
+	Gathers Work = "gathers"
+)
 
 // Measured is how a step went. All are numbers, or null if there is nothing to
 // tell.

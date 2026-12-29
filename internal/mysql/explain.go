@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -82,9 +83,14 @@ func readTree(text string) []db.Step {
 			return nil
 		}
 		steps = append(steps, db.Step{
-			Depth: len(parts[1]) / treeIndent, Text: strings.TrimSpace(parts[2]), Cost: estimate(parts[3]), Rows: estimate(parts[4]),
+			Depth: len(parts[1]) / treeIndent, Text: strings.TrimSpace(parts[2]), Does: workOf(parts[2]), Cost: estimate(parts[3]), Rows: estimate(parts[4]),
 			Measured: readMeasured(parts[5], parts[6], parts[7], parts[8] != ""),
 		})
+	}
+	for i := range steps { // a subquery has a name too, but its own steps below it
+		if i+1 < len(steps) && steps[i+1].Depth > steps[i].Depth && slices.Contains(steps[i].Does, db.ReadsTable) {
+			steps[i].Does = nil
+		}
 	}
 	return steps
 }
@@ -107,6 +113,39 @@ func joinSteps(lines []string) []string {
 		steps[len(steps)-1] += " " + line
 	}
 	return steps
+}
+
+// works say what a step does, by the start of its text. Scans of something in <>
+// are of a temporary table.
+var works = []struct {
+	text *regexp.Regexp
+	work db.Work
+}{
+	{regexp.MustCompile(`^Table scan on [^<]`), db.ReadsTable},
+	{regexp.MustCompile(`^(Covering i|I)ndex scan on `), db.ReadsIndex},
+	{regexp.MustCompile(`^Sort`), db.Sorts},
+	{regexp.MustCompile(`^(Temporary table|Aggregate using temporary table|Materialize|Union materialize)`), db.Stores},
+	{regexp.MustCompile(`^(Hash$|Aggregate: )`), db.Gathers},
+	{regexp.MustCompile(`^Limit`), db.StopsEarly},
+	{regexp.MustCompile(`^Nested loop (semi|anti)join`), db.FindsFirst},
+}
+
+func workOf(text string) []db.Work {
+	for _, w := range works {
+		if w.text.MatchString(text) {
+			return []db.Work{w.work}
+		}
+	}
+	return nil
+}
+
+// extras say the same for the last column of the older table.
+var extras = []struct {
+	text string
+	work db.Work
+}{
+	{"Using temporary", db.Stores},
+	{"Using filesort", db.Sorts},
 }
 
 // readMeasured turns the time of one loop into that of all.
@@ -172,7 +211,13 @@ func readTable(result db.Result) []db.Step {
 		}
 		text = strings.Trim(text+": "+extra, ": ")
 		if text != "" {
-			steps = append(steps, db.Step{Depth: depth, Text: text, Rows: field["rows"]})
+			does := workOf(text)
+			for _, e := range extras {
+				if strings.Contains(extra, e.text) {
+					does = append(does, e.work)
+				}
+			}
+			steps = append(steps, db.Step{Depth: depth, Text: text, Does: does, Rows: field["rows"]})
 		}
 	}
 	return steps

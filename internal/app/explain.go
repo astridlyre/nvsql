@@ -90,7 +90,7 @@ func explained(state State, event Explained) State {
 			columns, run.Took = measuredColumns, event.Took
 		}
 		run.Status, run.Result = Succeeded, planTable(event.Steps, columns)
-		run.Widest, run.HideNull = widestStep, true
+		run.Widest, run.HideNull, run.Notes = widestStep, true, noteColumn
 		run.Widths = grid.WidthsUpTo(run.Result, widestStep)
 	}
 	return state
@@ -116,26 +116,38 @@ func explainFailed(state State, event ExplainFailed) (State, []Effect) {
 // planColumn is a column of a plan.
 type planColumn struct {
 	name  string
-	value func(db.Step) db.Value
+	value func(step db.Step, note string) db.Value
 }
 
 // The steps come last, because they need the most room.
 var (
 	planColumns = []planColumn{
-		{"rows", func(s db.Step) db.Value { return s.Rows }},
-		{"cost", func(s db.Step) db.Value { return s.Cost }},
+		{"rows", func(s db.Step, _ string) db.Value { return s.Rows }},
+		{"cost", func(s db.Step, _ string) db.Value { return s.Cost }},
+		{noteColumn, noted},
 		{"step", indented},
 	}
 	measuredColumns = []planColumn{
-		{"expected", func(s db.Step) db.Value { return s.Rows }},
-		{"rows", func(s db.Step) db.Value { return s.Measured.Rows }},
-		{"loops", func(s db.Step) db.Value { return s.Measured.Loops }},
-		{"ms", func(s db.Step) db.Value { return s.Measured.Millis }},
+		{"expected", func(s db.Step, _ string) db.Value { return s.Rows }},
+		{"rows", func(s db.Step, _ string) db.Value { return s.Measured.Rows }},
+		{"loops", func(s db.Step, _ string) db.Value { return s.Measured.Loops }},
+		{"ms", func(s db.Step, _ string) db.Value { return s.Measured.Millis }},
+		{noteColumn, noted},
 		{"step", indented},
 	}
 )
 
-func indented(s db.Step) db.Value {
+// noteColumn says why a step is worth a look.
+const noteColumn = "note"
+
+func noted(_ db.Step, note string) db.Value {
+	if note == "" {
+		return db.Value{}
+	}
+	return db.Value{Kind: db.Text, Text: note}
+}
+
+func indented(s db.Step, _ string) db.Value {
 	return db.Value{Kind: db.Text, Text: strings.Repeat("  ", s.Depth) + s.Text}
 }
 
@@ -143,14 +155,19 @@ func indented(s db.Step) db.Value {
 // nothing about.
 func planTable(steps []db.Step, columns []planColumn) db.Result {
 	result := db.Result{Rows: make([][]db.Value, len(steps))}
+	texts := notes(steps)
 	for _, column := range columns {
-		known := func(s db.Step) bool { return column.value(s).Kind != db.Null }
-		if !slices.ContainsFunc(steps, known) {
+		values, known := make([]db.Value, len(steps)), false
+		for i, step := range steps {
+			values[i] = column.value(step, texts[i])
+			known = known || values[i].Kind != db.Null
+		}
+		if !known {
 			continue
 		}
 		result.Columns = append(result.Columns, column.name)
-		for i, step := range steps {
-			result.Rows[i] = append(result.Rows[i], column.value(step))
+		for i, value := range values {
+			result.Rows[i] = append(result.Rows[i], value)
 		}
 	}
 	return result

@@ -38,6 +38,7 @@ func TestReadTree(t *testing.T) {
 		step(0, "", "", "Select #2 (subquery in projection; dependent)"),
 		step(1, "0", "0", "Zero rows (Impossible WHERE)"),
 	}
+	want[0].Does, want[1].Does, want[3].Does = []db.Work{db.StopsEarly}, []db.Work{db.Sorts}, []db.Work{db.ReadsTable}
 	got := readTree(tree)
 	for i := range max(len(got), len(want)) {
 		if i >= len(got) || i >= len(want) || !reflect.DeepEqual(got[i], want[i]) {
@@ -111,6 +112,7 @@ func TestReadMeasuredTree(t *testing.T) {
 	want[0].Measured = db.Measured{Rows: number("2"), Loops: number("1"), Millis: number("0.021")}
 	want[1].Measured = db.Measured{Rows: number("1500"), Loops: number("1000"), Millis: number("2.110")}
 	want[2].Measured = db.Measured{Loops: number("0")}
+	want[0].Does, want[2].Does = []db.Work{db.Sorts}, []db.Work{db.ReadsTable}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
@@ -138,6 +140,50 @@ func TestChangesAreNotMeasured(t *testing.T) {
 	} {
 		if steps, err := session.(db.Measurer).Measure(t.Context(), statement); err == nil {
 			t.Errorf("%s: %+v", statement, steps)
+		}
+	}
+}
+
+func TestWhatStepsDo(t *testing.T) {
+	tree := `-> Limit: 3 row(s)  (cost=1 rows=3)
+    -> Sort: za.n
+        -> Table scan on <temporary>  (cost=4154..4410 rows=20287)
+            -> Temporary table with deduplication  (cost=4154..4154 rows=20287)
+                -> Table scan on za  (cost=2126 rows=20287)
+    -> Nested loop semijoin  (cost=1 rows=3)
+        -> Covering index scan on za using k  (cost=2126 rows=20287)
+        -> Covering index lookup on zb using k (k=za.k)  (cost=1 rows=1)
+    -> Table scan on x  (cost=2.5..2.5 rows=0)
+        -> Union materialize with deduplication
+            -> Aggregate using temporary table
+                -> Filter: (a = '-> Table scan on t')
+                    -> Rows fetched before execution
+    -> Inner hash join (a.n = b.n)  (cost=1 rows=3)
+        -> Hash
+            -> Aggregate: count(0)  (cost=1 rows=1)
+                -> Group aggregate: count(0)  (cost=1 rows=1)
+`
+	want := [][]db.Work{{db.StopsEarly}, {db.Sorts}, nil, {db.Stores}, {db.ReadsTable}, {db.FindsFirst}, {db.ReadsIndex}, nil, nil, {db.Stores}, {db.Stores}, nil, nil, nil, {db.Gathers}, {db.Gathers}, nil}
+	for i, step := range readTree(tree) {
+		if i >= len(want) || len(step.Does) != len(want[i]) || len(want[i]) > 0 && !reflect.DeepEqual(step.Does, want[i]) {
+			t.Errorf("%s: %q", step.Text, step.Does)
+		}
+	}
+
+	text := func(text string) db.Value { return db.Value{Kind: db.Text, Text: text} }
+	columns := []string{"select_type", "table", "type", "Extra"}
+	for _, tt := range []struct {
+		row  []db.Value
+		want []db.Work
+	}{
+		{[]db.Value{text("SIMPLE"), text("t"), text("ALL"), text("Using where; Using temporary; Using filesort")}, []db.Work{db.ReadsTable, db.Stores, db.Sorts}},
+		{[]db.Value{text("SIMPLE"), text("t"), text("index"), {}}, []db.Work{db.ReadsIndex}},
+		{[]db.Value{text("SIMPLE"), text("<derived2>"), text("ALL"), {}}, nil},
+		{[]db.Value{text("SIMPLE"), text("t"), text("ref"), text("Using index")}, nil},
+	} {
+		steps := readTable(db.Result{Columns: columns, Rows: [][]db.Value{tt.row}})
+		if len(steps) != 1 || len(steps[0].Does) != len(tt.want) || len(tt.want) > 0 && !reflect.DeepEqual(steps[0].Does, tt.want) {
+			t.Errorf("%+v, want %q", steps, tt.want)
 		}
 	}
 }

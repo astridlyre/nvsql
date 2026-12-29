@@ -264,9 +264,9 @@ func TestMeasuredPlanIsATable(t *testing.T) {
 	never := db.Step{Depth: 1, Text: "Lookup", Rows: number("1"), Measured: db.Measured{Loops: number("0")}}
 	state, _ = play(state, []Event{QueryRequested{Text: "select 1", For: ToMeasure}, Explained{ID: 1, Steps: []db.Step{scan, never}, Took: 3 * time.Second}})
 	run := Shown(state)
-	want := db.Result{Columns: []string{"expected", "rows", "loops", "ms", "step"}, Rows: [][]db.Value{
-		{number("3"), number("900"), number("2"), number("1.250"), {Kind: db.Text, Text: "Scan"}},
-		{number("1"), {}, number("0"), {}, {Kind: db.Text, Text: "  Lookup"}},
+	want := db.Result{Columns: []string{"expected", "rows", "loops", "ms", "note", "step"}, Rows: [][]db.Value{
+		{number("3"), number("900"), number("2"), number("1.250"), {Kind: db.Text, Text: "expected 300× too few"}, {Kind: db.Text, Text: "Scan"}},
+		{number("1"), {}, number("0"), {}, {}, {Kind: db.Text, Text: "  Lookup"}},
 	}}
 	if !reflect.DeepEqual(run.Result, want) || run.Took != 3*time.Second || state.Detail.Title != "plan  measured" {
 		t.Errorf("%q, %v\ngot  %+v\nwant %+v", state.Detail.Title, run.Took, run.Result, want)
