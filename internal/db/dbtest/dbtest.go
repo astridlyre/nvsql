@@ -26,6 +26,9 @@ type Subject struct {
 	Objects map[db.ObjectKind]string
 	// Values are queries for a single value, and what they must give.
 	Values map[string]db.Value
+	// Filled is what follows the name in CREATE TABLE. The database gives a value
+	// to columns with names that start with "auto", and to no others.
+	Filled string
 	// Slow runs for many seconds. Endless gives more rows than anyone can read.
 	Slow, Endless string
 }
@@ -46,6 +49,7 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("streaming", subject.streams)
 	t.Run("counting", subject.counts)
 	t.Run("schema", subject.listsSchema)
+	t.Run("filled columns", subject.knowsFilledColumns)
 	t.Run("inspecting", subject.inspectsTables)
 	t.Run("objects", subject.findsObjects)
 	t.Run("reshaping", subject.knowsWhatChangesSchema)

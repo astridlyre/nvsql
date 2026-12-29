@@ -24,6 +24,7 @@ const (
 	Keyword   Kind = "keyword"
 	Procedure Kind = "procedure"
 	Event     Kind = "event"
+	Snippet   Kind = "snippet" // Insert is in the notation of language servers
 )
 
 // Completions are the suggestions for one place, the best ones first.
@@ -84,6 +85,9 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 		s.phrase(next)
 	} else {
 		s.suggest()
+	}
+	if len(right) == 0 { // otherwise it is filled in already
+		s.snippets(left, strings.HasPrefix(strings.TrimLeft(text[cursor:], " \t"), ";"))
 	}
 	return Completions{Replace: len(before) - typed.lastStart, Items: s.items}
 }

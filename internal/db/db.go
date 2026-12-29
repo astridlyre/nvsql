@@ -117,8 +117,12 @@ func (t Table) Object() Object {
 	return Object{Namespace: t.Namespace, Kind: kind, Name: t.Name}
 }
 
-// Column is a column of a table. Type is written as the database writes it.
-type Column struct{ Name, Type string }
+// Column is a column of a table.
+type Column struct {
+	Name   string
+	Type   string // as the database writes it
+	Filled bool   // by the database itself, when a row is added
+}
 
 // ErrPasswordRejected means that another password might work.
 var ErrPasswordRejected = errors.New("password rejected")

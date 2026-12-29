@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/screen"
 )
 
@@ -191,4 +192,16 @@ func TestEditorExit(t *testing.T) {
 			t.Errorf("state changed to %+v", late.Editor)
 		}
 	})
+}
+
+// In a field of a snippet the next key replaces it. Enter doesn't run anything
+// there, so the status line must not say so.
+func TestFieldsAreForTyping(t *testing.T) {
+	state := editing(t)
+	for mode, want := range map[string]keymap.Context{"visual_select": keymap.Typing, "visual": keymap.Query} {
+		state.Editor.Screen.Mode = mode
+		if got := KeyContext(state); got != want {
+			t.Errorf("%s: %v, want %v", mode, got, want)
+		}
+	}
 }

@@ -25,13 +25,24 @@ type Syntax struct {
 	// <table>". The names in Slots stand for what the user has to name. A phrase
 	// that starts with "..." can be anywhere in a statement, others only at its
 	// start.
-	Phrases []string
+	Phrases  []string
+	Snippets []Snippet
 	// Reshaping are the statements that can change which tables and columns
 	// there are, or which database is the current one.
 	Reshaping []string
 	// Reading are the statements that change nothing, by their first word or
 	// two, each with the words that make an exception of it.
 	Reading map[string][]string
+}
+
+// Snippet is a piece of SQL to fill in.
+type Snippet struct {
+	After []string // the words it follows, ending in <table> or <new>, which it replaces
+	// Text can use these: <table> or <new> is the name, <columns> are those of
+	// the table that the user has to give, and <values> a field for each. All
+	// other words in <> are fields. One left empty stays as it is written here,
+	// so that no database takes it for SQL.
+	Text string
 }
 
 // Slots are what a phrase can have in the place of a name. <new> is for a name

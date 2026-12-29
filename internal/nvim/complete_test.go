@@ -262,3 +262,37 @@ func TestDescriptionOnK(t *testing.T) {
 		})
 	}
 }
+
+// Neovim fills in snippets itself. Afterwards Tab is an ordinary key again.
+func TestSnippetsAreFilledIn(t *testing.T) {
+	snippet := Suggestion{Label: "users (name) …", Match: "users", Insert: "users (name, `odd \\}\\$1`)\nvalues (${1:<name>}, ${2:<odd>});$0", Kind: "snippet"}
+	for name, tt := range map[string]struct {
+		command []string
+		open    string
+	}{"built-in": {builtIn, ""}, "clean": {command, "<C-x><C-o>"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := typing(t, tt.command, func(text string) (int, []Suggestion) {
+				before, _, _ := strings.Cut(text, "|")
+				word := before[strings.LastIndexAny(before, " (<\n")+1:]
+				if word == "" || !strings.HasPrefix("users", word) {
+					return 0, nil
+				}
+				return len(word), []Suggestion{{Label: "users", Match: "users", Insert: "users", Kind: "table"}, snippet}
+			})
+			s.Input("insert into u")
+			s.Input(tt.open)
+			s.sees("snippet")
+			s.Input("<C-n>")
+			s.hasText("insert into users") // and not the notation of the snippet
+			s.Input("<C-y>")
+			s.hasText("insert into users (name, `odd }$1`)\nvalues (<name>, <odd>);")
+			// Neovim selects a field with keys of its own, which a burst overtakes.
+			for _, keys := range []string{"'x'", "<Tab>", "2", "<Tab>", " -- done"} {
+				s.Input(keys)
+				time.Sleep(100 * time.Millisecond)
+			}
+			s.hasText("insert into users (name, `odd }$1`)\nvalues ('x', 2); -- done")
+		})
+	}
+}

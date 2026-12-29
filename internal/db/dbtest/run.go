@@ -222,6 +222,32 @@ func (s Subject) listsSchema(t *testing.T) {
 	}
 }
 
+// knowsFilledColumns applies to adapters that list columns. Those with names that
+// start with "auto" get their value from the database.
+func (s Subject) knowsFilledColumns(t *testing.T) {
+	session := s.session(t)
+	lister, ok := session.db.(db.Lister)
+	if !ok || s.Filled == "" {
+		t.Skip("lists nothing")
+	}
+	name := fmt.Sprintf("contract_filled_%d", time.Now().UnixNano())
+	session.must("create table "+name+" "+s.Filled, plenty)
+	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop table "+name, plenty) })
+	schema, err := lister.Schema(timeout(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(schema.Tables, func(table db.Table) bool { return table.Name == name })
+	if at < 0 || len(schema.Tables[at].Columns) < 3 {
+		t.Fatalf("the table or its columns are missing: %d", at)
+	}
+	for _, column := range schema.Tables[at].Columns {
+		if column.Filled != strings.HasPrefix(column.Name, "auto") {
+			t.Errorf("%s: filled = %v", column.Name, column.Filled)
+		}
+	}
+}
+
 // inspectsTables applies to adapters that can say more about a table.
 func (s Subject) inspectsTables(t *testing.T) {
 	session := s.session(t)

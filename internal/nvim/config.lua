@@ -14,6 +14,9 @@ o.linebreak = true
 o.breakindent = true
 o.scrolloff = 2
 
+-- Undo reaches back to earlier sessions.
+o.undofile = true
+
 -- Search ignores case, unless you type a capital.
 o.ignorecase = true
 o.smartcase = true

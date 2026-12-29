@@ -9,7 +9,7 @@ local filetypes = { 'sql', 'mysql' }
 local max_lines, max_bytes = 500, 100000
 
 -- The language server protocol has fixed kinds, without tables.
-local kinds = { column = 5, table = 7, view = 8, alias = 6, database = 9, ['function'] = 3, keyword = 14, procedure = 3, event = 23 }
+local kinds = { column = 5, table = 7, view = 8, alias = 6, database = 9, ['function'] = 3, keyword = 14, procedure = 3, event = 23, snippet = 15 }
 
 -- Returns a function that passes on requests of one kind, or gives the empty
 -- answer when there is too much text.
@@ -51,6 +51,7 @@ local function answer(id, replace, suggestions)
       sortText = ('%05d'):format(i),
       textEdit = { newText = s.insert, range = range },
       kind = kinds[s.kind],
+      insertTextFormat = s.kind == 'snippet' and 2 or 1,
       detail = s.detail ~= '' and s.detail or nil,
       data = s.kind,
     }
@@ -132,7 +133,9 @@ vim.api.nvim_create_autocmd('LspAttach', {
       -- Neovim inserts the word. By itself it would pick the text to filter by
       -- when that differs from the text to insert, and lose the quotes.
       convert = function(item)
-        return { word = item.textEdit.newText, abbr = item.label, kind = item.data, menu = item.detail or '' }
+        -- It replaces the word of a snippet by itself, once that is accepted.
+        local word = item.data == 'snippet' and item.filterText or item.textEdit.newText
+        return { word = word, abbr = item.label, kind = item.data, menu = item.detail or '' }
       end,
     })
   end,

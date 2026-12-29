@@ -14,7 +14,8 @@ const maxColumns = 200_000
 const maxObjects = 50_000
 
 const listColumns = `
-	select t.table_schema, t.table_name, t.table_type like '%VIEW', c.column_name, c.column_type
+	select t.table_schema, t.table_name, t.table_type like '%VIEW', c.column_name, c.column_type,
+	  c.extra like '%auto_increment%' or c.extra like '% GENERATED%'
 	from information_schema.tables t
 	join information_schema.columns c on c.table_schema = t.table_schema and c.table_name = t.table_name
 	order by t.table_schema <> ?, t.table_schema, t.table_name, c.ordinal_position
@@ -72,7 +73,7 @@ func tables(ctx context.Context, conn *sql.Conn, current string, limit int) ([]d
 	for read := 0; rows.Next(); read++ {
 		var table db.Table
 		var column db.Column
-		if err := rows.Scan(&table.Namespace, &table.Name, &table.View, &column.Name, &column.Type); err != nil {
+		if err := rows.Scan(&table.Namespace, &table.Name, &table.View, &column.Name, &column.Type, &column.Filled); err != nil {
 			return nil, false, err
 		}
 		last := len(list) - 1

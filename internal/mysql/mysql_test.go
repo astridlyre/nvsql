@@ -63,7 +63,8 @@ func TestContract(t *testing.T) {
 	}, Objects: map[db.ObjectKind]string{
 		db.Procedure: "create procedure %s(in a int)\nbegin\n  select a;\n  select 2;\nend",
 		db.Event:     "create event %s on schedule every 1 day starts '2040-01-02 03:04:05' disable do select 1",
-	}, Slow: "select sleep(20)", Endless: "select /*+ no_bnl() */ a.help_topic_id from mysql.help_topic a, mysql.help_topic b, mysql.help_topic c, mysql.help_topic d",
+	}, Filled: "(auto_id bigint auto_increment primary key, n int not null default 3, at timestamp default current_timestamp on update current_timestamp, auto_twice int generated always as (n * 2) virtual, auto_kept int generated always as (n * 3) stored)",
+		Slow: "select sleep(20)", Endless: "select /*+ no_bnl() */ a.help_topic_id from mysql.help_topic a, mysql.help_topic b, mysql.help_topic c, mysql.help_topic d",
 		Values: map[string]db.Value{
 			"select null":                             {},
 			"select ''":                               {Kind: db.Text},
@@ -409,7 +410,7 @@ func TestPhrasesAreSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = opened.Close() }()
-	dbtest.Phrases(t, syntax, func(sql string) error {
+	parse := func(sql string) error {
 		quoted := strings.ReplaceAll(sql, "'", "''")
 		_, err := opened.Run(t.Context(), "prepare nvsql_phrase from '"+quoted+"'", db.Limit{Rows: 1, Bytes: 100})
 		var refusal *driver.MySQLError
@@ -417,5 +418,7 @@ func TestPhrasesAreSQL(t *testing.T) {
 			return err
 		}
 		return nil
-	})
+	}
+	dbtest.Phrases(t, syntax, parse)
+	dbtest.Snippets(t, syntax, parse)
 }

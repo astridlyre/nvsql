@@ -137,3 +137,30 @@ func startWith(t *testing.T, command []string, groups map[string]map[string]any)
 	t.Helper()
 	return startSession(t, command, Setup{Width: 60, Height: 12, Groups: groups}, slog.New(slog.DiscardHandler))
 }
+
+// Undo reaches back beyond a restart, and beyond another connection.
+func TestUndoOutlivesNeovim(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.sql")
+	saved := func(s *session, want string) {
+		t.Helper()
+		s.waitForUnlocked(want, func() bool { return read(path) == want }, &[]string{})
+	}
+	first := start(t, builtIn)
+	first.OpenQueries(path)
+	first.Input("iselect 1;<Esc>")
+	saved(first, "select 1;\n")
+	first.Input("oselect 2;<Esc>")
+	saved(first, "select 1;\nselect 2;\n")
+	if !first.quits() {
+		t.Fatal("does not quit")
+	}
+
+	second := start(t, builtIn)
+	second.OpenQueries(path)
+	second.Input("u")
+	saved(second, "select 1;\n")
+	second.OpenQueries(filepath.Join(t.TempDir(), "other.sql"))
+	second.OpenQueries(path)
+	second.Input("<C-r>")
+	saved(second, "select 1;\nselect 2;\n")
+}

@@ -26,6 +26,7 @@ var syntax = sqltext.Syntax{
 	Keywords:     keywords,
 	Functions:    functions,
 	Phrases:      phrases,
+	Snippets:     snippets,
 	Reshaping:    reshaping,
 	Reading:      reading,
 }

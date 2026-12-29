@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"flat9.dev/nvsql/internal/db"
@@ -42,6 +41,15 @@ var (
 // namespace is what SQLite calls the file that was opened.
 const namespace = "main"
 
+// listColumns also says which ones SQLite fills in: the generated ones, and an
+// integer that is the whole primary key, as that is the number of the row.
+const listColumns = `
+	select name, lower(type), hidden in (2, 3) or
+	  pk = 1 and lower(type) = 'integer'
+	  and (select count(*) from pragma_table_xinfo(TABLE) where pk > 0) = 1
+	  and not exists (select 1 from pragma_table_list(TABLE) where wr)
+	from pragma_table_xinfo(TABLE) where hidden <> 1`
+
 // Schema implements db.Lister.
 func (s *session) Schema(ctx context.Context) (db.Schema, error) {
 	other, err := s.aside(ctx)
@@ -57,7 +65,7 @@ func (s *session) Schema(ctx context.Context) (db.Schema, error) {
 	schema := db.Schema{Current: namespace}
 	for _, row := range tables.Rows {
 		table := db.Table{Namespace: namespace, Name: row[0].Text, View: row[1].Text == "1"}
-		columns, err := other.Run(ctx, fmt.Sprintf("select name, lower(type) from pragma_table_info(%s)", literal(table.Name)), everything)
+		columns, err := other.Run(ctx, strings.ReplaceAll(listColumns, "TABLE", literal(table.Name)), everything)
 		if ctx.Err() != nil {
 			return db.Schema{}, ctx.Err()
 		}
@@ -65,7 +73,7 @@ func (s *session) Schema(ctx context.Context) (db.Schema, error) {
 		// worth knowing.
 		if err == nil {
 			for _, column := range columns.Rows {
-				table.Columns = append(table.Columns, db.Column{Name: column[0].Text, Type: column[1].Text})
+				table.Columns = append(table.Columns, db.Column{Name: column[0].Text, Type: column[1].Text, Filled: column[2].Text == "1"})
 			}
 		}
 		schema.Tables = append(schema.Tables, table)

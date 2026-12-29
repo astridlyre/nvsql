@@ -27,6 +27,7 @@ func TestContract(t *testing.T) {
 	dbtest.Run(t, dbtest.Subject{
 		Adapter: Adapter{}, Good: file(good),
 		Broken:  map[string]db.Target{"missing file": file(missing), "a directory": file(dir), "not a database": file(text)},
+		Filled:  "(auto_id integer primary key, n int not null default 3, at text default current_timestamp, auto_twice int generated always as (n * 2))",
 		Slow:    "with recursive n(i) as (select 1 union all select i + 1 from n) select count(*) from n",
 		Endless: "with recursive n(i) as (select 1 union all select i + 1 from n) select i from n",
 		Values: map[string]db.Value{
@@ -97,7 +98,7 @@ func TestPhrasesAreSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
-	dbtest.Phrases(t, syntax, func(sql string) error {
+	parse := func(sql string) error {
 		stmt, _, err := conn.PrepareTransient(sql)
 		if err == nil {
 			return stmt.Finalize()
@@ -106,5 +107,7 @@ func TestPhrasesAreSQL(t *testing.T) {
 			return err
 		}
 		return nil // incomplete, or about names that don't exist
-	})
+	}
+	dbtest.Phrases(t, syntax, parse)
+	dbtest.Snippets(t, syntax, parse)
 }

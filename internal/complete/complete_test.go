@@ -188,13 +188,16 @@ func TestHugeSchemas(t *testing.T) {
 		}
 		huge.Tables = append(huge.Tables, table)
 	}
-	for _, text := range []string{"select c", "select * from t", "select c from table_1, table_4999"} {
+	filling := syntax
+	filling.Snippets = []sqltext.Snippet{{After: []string{"insert into <table>"}, Text: "<table> (<columns>) values (<values>)"}}
+	for _, text := range []string{"select c", "select * from t", "select c from table_1, table_4999", "insert into t"} {
 		cursor := len("select c")
 		if strings.HasSuffix(text, " t") {
+			// Snippets cost more than names.
 			cursor = len(text)
 		}
 		begin := time.Now()
-		got := At(text, cursor, syntax, huge)
+		got := At(text, cursor, filling, huge)
 		if took := time.Since(begin); took > 50*time.Millisecond {
 			t.Errorf("%q took %v", text, took)
 		}

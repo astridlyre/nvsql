@@ -28,7 +28,7 @@ var splitDirections = map[keymap.Action]string{
 // commandModes are the Neovim modes in which ctrl+w is a window command. In
 // all others it belongs to the text being typed. The empty mode is Neovim still
 // starting up, which a big config can make slow.
-var commandModes = []string{"", "normal", "visual", "visual_select"}
+var commandModes = []string{"", "normal", "visual"}
 
 // openCommandLine works from any mode: it returns to normal mode first.
 const openCommandLine = `<C-\><C-n>:`
