@@ -8,6 +8,10 @@
 # SHOW and the like.
 # prompt_for_mutations = true
 
+# Count the rows of a result that was cut off at 1,000. That runs a second query,
+# for 10 seconds at most. A connection can have its own setting.
+# count_rows = true
+
 [editor]
 # Your own Neovim config, instead of the built-in one. See docs/neovim.md.
 # config = "~/.config/nvim/init.lua"
@@ -20,6 +24,7 @@ port = 3306
 user = "app"
 database = "shop"  # optional
 tls = "preferred"  # or "true", "false", "skip-verify"
+# count_rows = false  # for this connection only
 
 # Passwords never go in this file. Store one in your keyring with:
 #   nvsql password set local

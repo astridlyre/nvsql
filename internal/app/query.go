@@ -121,7 +121,7 @@ func loseConnection(state State, problem string) (State, []Effect) {
 // only if running the statement again does no harm.
 func countRows(state State) []Effect {
 	run := state.Run
-	if !run.Result.Truncated || !sqltext.Repeatable(run.Statement, currentProfile(state).Syntax) {
+	if !run.Result.Truncated || !currentProfile(state).CountRows || !sqltext.Repeatable(run.Statement, currentProfile(state).Syntax) {
 		return nil
 	}
 	return []Effect{CountRows{

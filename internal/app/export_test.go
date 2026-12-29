@@ -274,8 +274,10 @@ func TestWhileExporting(t *testing.T) {
 }
 
 func TestCounting(t *testing.T) {
+	counts := true
 	finish := func(statement string, truncated bool) []Effect {
 		state := careful()
+		state.Profiles[0].CountRows = counts
 		state.PromptForMutations = false
 		result := table(3, 2)
 		result.Truncated = truncated
@@ -287,6 +289,10 @@ func TestCounting(t *testing.T) {
 	}
 	if got := append(append(finish("select 1", false), finish("delete 1", true)...), finish("select @n := 1", true)...); len(got) > 0 {
 		t.Errorf("counts: %#v", got)
+	}
+	counts = false
+	if got := finish("select 1", true); len(got) > 0 {
+		t.Errorf("counts although it was told not to: %#v", got)
 	}
 	state, _ := play(having("select 1", true), []Event{RowsCounted{Run: 1, Rows: 5000}})
 	if state.Run.Total != 5000 {

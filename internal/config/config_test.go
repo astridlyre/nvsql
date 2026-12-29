@@ -42,8 +42,8 @@ func TestParse(t *testing.T) {
 		PromptForMutations: true,
 		Editor:             Editor{Config: "~/init.lua"},
 		Profiles: []Profile{
-			{Name: "work db", Adapter: "server", Password: true, Fields: map[string]string{"host": "127.0.0.1", "port": "3307", "user": "me", "tls": "off"}},
-			{Name: "local", Adapter: "file", Fields: map[string]string{"path": "/tmp/x.db"}},
+			{Name: "work db", Adapter: "server", Password: true, Fields: map[string]string{"host": "127.0.0.1", "port": "3307", "user": "me", "tls": "off"}, CountRows: true},
+			{Name: "local", Adapter: "file", Fields: map[string]string{"path": "/tmp/x.db"}, CountRows: true},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -59,6 +59,30 @@ func TestPromptForMutations(t *testing.T) {
 	}
 	for _, text := range []string{`prompt_for_mutations = "no"`, "prompt_for_mutations = 0"} {
 		if _, err := Parse([]byte(text), adapters); err == nil || !strings.Contains(err.Error(), "prompt_for_mutations must be true or false") {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+}
+
+// A connection follows the top of the file unless it says otherwise.
+func TestCountRows(t *testing.T) {
+	const connection = "[[connections]]\nname = \"work\"\nadapter = \"file\"\npath = \"x\"\n"
+	for text, want := range map[string]bool{
+		connection:                                                true,
+		connection + "count_rows = false":                         false,
+		"count_rows = false\n" + connection:                       false,
+		"count_rows = false\n" + connection + "count_rows = true": true,
+		"count_rows = true\n" + connection + "count_rows = false": false,
+	} {
+		if got, err := Parse([]byte(text), adapters); err != nil || got.Profiles[0].CountRows != want {
+			t.Errorf("%q: %+v, %v", text, got.Profiles, err)
+		}
+	}
+	for text, want := range map[string]string{
+		`count_rows = "no"`:           "count_rows must be true or false",
+		connection + "count_rows = 0": `"work": count_rows must be true or false`,
+	} {
+		if _, err := Parse([]byte(text), adapters); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v", text, err)
 		}
 	}

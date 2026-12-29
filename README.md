@@ -115,8 +115,10 @@ Neovim's own keys work in the query pane, so `:qa` quits as well.
   there is no undo. nvsql asks before anything but `SELECT`, `SHOW` and the like.
   To turn that off, put `prompt_for_mutations = false` at the top of the config.
 - It shows the first 1,000 rows of a result, and counts the rest if that takes
-  less than 10 seconds. An export has all rows. To get them it runs the statement
-  again, but never one that may change something: then you get the rows you see.
+  less than 10 seconds. To turn the counting off, put `count_rows = false` at the
+  top of the config, or in a single connection.
+- An export has all rows. To get them it runs the statement again, but never one
+  that may change something: then you get the rows you see.
 - Copying uses `wl-copy`, `xclip`, `xsel` or `pbcopy`. Without one, for example
   over SSH, nvsql asks your terminal, and not every terminal allows that.
 - Your queries are in `~/.local/share/nvsql/queries`. The log, in

@@ -158,7 +158,7 @@ func openConfigured(t *testing.T, fake *fakeDB, passwords fakePasswords, setting
 	t.Helper()
 	settings.Editor, settings.Adapters, settings.Passwords = neovim, []db.Adapter{fake}, passwords
 	profile := func(name, mood string) config.Profile {
-		return config.Profile{Name: name, Adapter: "fake", Password: true, Syntax: fake.Describe().Syntax, Fields: map[string]string{"name": name, "mood": mood}}
+		return config.Profile{Name: name, Adapter: "fake", Password: true, Syntax: fake.Describe().Syntax, CountRows: true, Fields: map[string]string{"name": name, "mood": mood}}
 	}
 	term := open(t, app.New(profile("work", ""), profile("other", ""), profile("slow", "slow"), profile("down", "down")), settings)
 	term.waitFor("[No Name]")

@@ -45,6 +45,8 @@ type Profile struct {
 	Fields   map[string]string // a value for every field the adapter has
 	Password bool              // whether connecting takes a password
 	Syntax   sqltext.Syntax    // how the adapter writes SQL
+	// CountRows finds out how many rows there are if a result was cut off.
+	CountRows bool
 }
 
 // Path returns where the config file lives, following the XDG rules.
@@ -99,7 +101,6 @@ func (e Editor) Command(home string) []string {
 func Parse(text []byte, adapters []db.Description) (Config, error) {
 	var file struct {
 		Theme       any              `toml:"theme"`
-		Prompt      any              `toml:"prompt_for_mutations"`
 		Editor      map[string]any   `toml:"editor"`
 		Connections []map[string]any `toml:"connections"`
 	}
@@ -109,7 +110,7 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 	var top map[string]any
 	_ = toml.Unmarshal(text, &top) // it was fine a moment ago
 
-	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "editor", "connections")
+	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "count_rows", "editor", "connections")
 	errs = append(errs, unknownKeys("editor: ", file.Editor, "config")...)
 	editor, err := toText(file.Editor["config"])
 	if err != nil {
@@ -121,15 +122,19 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 		errs = append(errs, fmt.Errorf("theme %w", err))
 	}
 
-	prompt, isBool := file.Prompt.(bool)
-	if file.Prompt != nil && !isBool {
-		errs = append(errs, errors.New("prompt_for_mutations must be true or false"))
+	prompt, err := toBool(top, "prompt_for_mutations", true)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	var defaults Profile // for what a connection doesn't say itself
+	if defaults.CountRows, err = toBool(top, "count_rows", true); err != nil {
+		errs = append(errs, err)
 	}
 
-	config := Config{Theme: theme, PromptForMutations: prompt || file.Prompt == nil, Editor: Editor{Config: editor}}
+	config := Config{Theme: theme, PromptForMutations: prompt, Editor: Editor{Config: editor}}
 	seen := map[string]bool{}
 	for i, settings := range file.Connections {
-		profile, problems := parseProfile(settings, adapters)
+		profile, problems := parseProfile(settings, defaults, adapters)
 		label := fmt.Sprintf("connection %q", profile.Name)
 		if profile.Name == "" {
 			label = fmt.Sprintf("connection %d", i+1)
@@ -159,7 +164,7 @@ func syntaxError(err error) error {
 	return errors.New("not a valid TOML file")
 }
 
-func parseProfile(settings map[string]any, adapters []db.Description) (Profile, []error) {
+func parseProfile(settings map[string]any, defaults Profile, adapters []db.Description) (Profile, []error) {
 	var errs []error
 	text := func(key string) string {
 		value, err := toText(settings[key])
@@ -170,6 +175,10 @@ func parseProfile(settings map[string]any, adapters []db.Description) (Profile, 
 	}
 
 	profile := Profile{Name: text("name"), Adapter: text("adapter")}
+	var err error
+	if profile.CountRows, err = toBool(settings, "count_rows", defaults.CountRows); err != nil {
+		errs = append(errs, err)
+	}
 	if profile.Name == "" {
 		errs = append(errs, errors.New("name is missing"))
 	}
@@ -189,7 +198,7 @@ func parseProfile(settings map[string]any, adapters []db.Description) (Profile, 
 	adapter := adapters[i]
 	profile.Password, profile.Syntax = adapter.Password, adapter.Syntax
 
-	known := []string{"name", "adapter", "password"}
+	known := []string{"name", "adapter", "password", "count_rows"}
 	profile.Fields = make(map[string]string, len(adapter.Fields))
 	for _, field := range adapter.Fields {
 		known = append(known, field.Name)
@@ -229,6 +238,19 @@ func unknownKeys(prefix string, settings map[string]any, known ...string) []erro
 		}
 	}
 	return errs
+}
+
+// toBool reads a setting that is on or off.
+func toBool(settings map[string]any, key string, otherwise bool) (bool, error) {
+	value, found := settings[key]
+	if !found {
+		return otherwise, nil
+	}
+	on, ok := value.(bool)
+	if !ok {
+		return otherwise, fmt.Errorf("%s must be true or false", key)
+	}
+	return on, nil
 }
 
 // toText accepts the plain TOML values, so that port = 3306 and port = "3306"

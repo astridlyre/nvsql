@@ -121,7 +121,7 @@ Create a package only when a test needs it.
 - A result that was cut off runs again to get all its rows, but only on the same connection and only if `sqltext.Repeatable` says so. Otherwise the rows we have are written, and the prompt says that these are only the first.
 - `app.Saving` is the prompt. It gets every key while it is open. Any change to the name makes the shell's answers about the old one void. A file is replaced only after a `y`.
 - `files.Create` writes to a hidden file next to the target and renames it at the end, so a cancelled export leaves nothing. An export that reads from the database keeps the session busy: no query runs until it ends.
-- `CountRows` finds the total of a result that was cut off. The user didn't ask for it, so it gives way to everything else in the session, ends after `countPatience`, and fails silently.
+- `CountRows` finds the total of a result that was cut off. The user didn't ask for it, so it gives way to everything else in the session, ends after `countPatience`, and fails silently. `count_rows = false` turns it off, for all connections or for one.
 - What keeps a session busy is a `job` in `internal/tui`; closing a connection stops its jobs and waits for them.
 - `db.Streamer` and `db.Counter` are optional. `db.Collect` builds `Run` on top of a stream.
 
