@@ -52,6 +52,9 @@ func heading(state app.State, pane app.Pane, text string) string {
 // resultsHeading is a line that says how the last query went.
 func resultsHeading(state app.State, width int) string {
 	summary := resultsSummary(state)
+	if picture := loader(state, app.LoadingExport, ""); picture != "" {
+		summary = strings.TrimPrefix(summary+"  "+picture+" exporting, ctrl+c cancels", "  ")
+	}
 	if summary == "" {
 		summary = "results"
 	}

@@ -6,6 +6,7 @@ import (
 	"flat9.dev/nvsql/internal/complete"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/export"
 )
 
 // Effect describes work for the shell to do. Effects are plain data, so tests
@@ -89,9 +90,53 @@ type Copy struct {
 	Text string
 }
 
+// CountRows counts the rows of a result that wasn't read to its end. It gives way
+// to anything else in the session. The answer is RowsCounted, or nothing if it
+// can't tell in time.
+type CountRows struct {
+	Run        int
+	Connection int
+	Statement  string
+	Columns    int
+	Within     time.Duration
+}
+
+// ListFolders asks what folders there are in one. The answer is FoldersListed.
+// Paths in effects are as the user typed them.
+type ListFolders struct {
+	ID   int
+	Path string
+}
+
+// CheckFile asks whether a file can be written. The answer is FileChecked.
+type CheckFile struct {
+	ID   int
+	Path string
+}
+
+// Export writes rows to a file: those the statement gives, or the result if
+// there is no statement. The answer is ExportFinished or ExportFailed.
+type Export struct {
+	ID         int
+	Path       string
+	Replace    bool // another file may have that name
+	Format     export.Format
+	Connection int
+	Statement  string
+	Result     db.Result
+}
+
+// CancelExport stops an export. Export still gives its answer.
+type CancelExport struct{ ID int }
+
 // Tick asks for a Ticked after a while.
 type Tick struct{ After time.Duration }
 
+func (CountRows) isEffect()        {}
+func (ListFolders) isEffect()      {}
+func (CheckFile) isEffect()        {}
+func (Export) isEffect()           {}
+func (CancelExport) isEffect()     {}
 func (Tick) isEffect()             {}
 func (Copy) isEffect()             {}
 func (LoadSchema) isEffect()       {}

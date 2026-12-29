@@ -51,7 +51,9 @@ func handle(state State, event Event) (State, []Effect) {
 		return pressKey(state, event)
 	case Pasted:
 		switch {
-		case state.Keys, Asking(state):
+		case state.Keys, Asking(state), state.Saving.Exists:
+		case state.Saving.Open:
+			return typeName(state, event.Text), nil
 		case editorHasFocus(state):
 			return state, []Effect{PasteText(event)}
 		case KeyContext(state) == keymap.Prompt:
@@ -79,6 +81,18 @@ func handle(state State, event Event) (State, []Effect) {
 		if state.Focus == Query {
 			return focus(state, Sidebar), nil
 		}
+	case RowsCounted:
+		if state.Run.ID == event.Run {
+			state.Run.Total = event.Rows
+		}
+	case FoldersListed:
+		return foldersListed(state, event), nil
+	case FileChecked:
+		return fileChecked(state, event)
+	case ExportFinished:
+		return exportFinished(state, event), nil
+	case ExportFailed:
+		return exportFailed(state, event)
 	case Ticked: // fitWaits counts them
 	case Copied:
 		return copied(state, event), nil
@@ -144,6 +158,9 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 		}
 		return act(state, action)
 	}
+	if state.Saving.Open {
+		return pressNaming(state, event)
+	}
 	if state.Keys { // the page covers everything, so the key is only for closing it
 		state.Keys = false
 		return state, nil
@@ -172,7 +189,7 @@ func forEditor(state State, action keymap.Action) bool {
 	return action == "" ||
 		action == keymap.RunStatement || // it knows whether Enter means that now
 		action == keymap.CloseTab ||
-		action == keymap.CancelQuery && !state.Run.active() ||
+		action == keymap.CancelQuery && !state.Run.active() && !state.Exporting.Active ||
 		slices.Contains(state.Editor.Splits, splitDirections[action])
 }
 
@@ -197,6 +214,10 @@ func KeyContext(state State) keymap.Context {
 	switch {
 	case Asking(state):
 		return keymap.Confirming
+	case state.Saving.Exists:
+		return keymap.Replacing
+	case state.Saving.Open:
+		return keymap.Naming
 	case state.Focus == Sidebar && state.Connection.Status == AskingPassword:
 		return keymap.Prompt
 	case state.Focus == Sidebar && state.Selected.Name != "":
@@ -249,7 +270,25 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return moveColumn(state, action), nil
 	case keymap.CopyValue, keymap.CopyJSON, keymap.CopyCSV, keymap.CopyNamedCSV:
 		return copyResults(state, action)
+	case keymap.ExportJSON, keymap.ExportCSV:
+		return askForName(state, exports[action]), nil
+	case keymap.SaveFile:
+		return checkName(state)
+	case keymap.ReplaceFile:
+		return startExport(state, true)
+	case keymap.KeepFile:
+		state.Saving.Exists = false
+	case keymap.CancelSaving:
+		state.Saving = Saving{}
+	case keymap.CompleteFolder:
+		return completeFolder(state)
+	case keymap.EraseNext, keymap.EraseWord, keymap.EraseBefore,
+		keymap.CursorLeft, keymap.CursorRight, keymap.CursorStart, keymap.CursorEnd:
+		return editName(state, action), nil
 	case keymap.CancelQuery:
+		if !state.Run.active() && state.Exporting.Active {
+			return state, []Effect{CancelExport{ID: state.Exporting.ID}}
+		}
 		return cancelQuery(state)
 	case keymap.ConfirmRun:
 		return confirm(state)
@@ -280,6 +319,9 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.Cancel:
 		return cancelPassword(state), nil
 	case keymap.EraseLetter:
+		if state.Saving.Open {
+			return editName(state, action), nil
+		}
 		return eraseLetter(state), nil
 	case keymap.EraseAll:
 		state.Connection.Typed = db.Secret{}

@@ -13,7 +13,10 @@ import (
 
 // JSON writes a row as an object on one line, its columns in their order.
 func JSON(columns []string, row []db.Value) string {
-	names := distinct(columns)
+	return object(distinct(columns), row)
+}
+
+func object(names []string, row []db.Value) string {
 	fields := make([]string, len(row))
 	for i, value := range row {
 		fields[i] = quoteJSON(names[i]) + ":" + jsonValue(value)

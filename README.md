@@ -35,6 +35,7 @@ PostgreSQL is planned.
 - **Look around:** tables, views, procedures and events, with their columns,
   indexes and definitions.
 - **Copy** a value, or a row as JSON or CSV.
+- **Export** a whole result as JSON or CSV.
 - **Ask first** before a statement that may change something. You can turn that
   off.
 - **Keep passwords** in your system's keyring, never in a file.
@@ -102,6 +103,8 @@ These get you started:
 | Results           | `y c`                        | copy the value                                       |
 |                   | `y j`                        | copy the row as JSON                                 |
 |                   | `y v`                        | copy the row as CSV; `y V` adds the column names     |
+| | `e j` | export all rows as JSON |
+| | `e v` | export all rows as CSV |
 | Outside the query | `ctrl+q`                     | quit                                                 |
 
 Neovim's own keys work in the query pane, so `:qa` quits as well.
@@ -111,7 +114,9 @@ Neovim's own keys work in the query pane, so `:qa` quits as well.
 - Nothing changes in your database unless you run it, but what you run is real:
   there is no undo. nvsql asks before anything but `SELECT`, `SHOW` and the like.
   To turn that off, put `prompt_for_mutations = false` at the top of the config.
-- It shows the first 1,000 rows of a result.
+- It shows the first 1,000 rows of a result, and counts the rest if that takes
+  less than 10 seconds. An export has all rows. To get them it runs the statement
+  again, but never one that may change something: then you get the rows you see.
 - Copying uses `wl-copy`, `xclip`, `xsel` or `pbcopy`. Without one, for example
   over SSH, nvsql asks your terminal, and not every terminal allows that.
 - Your queries are in `~/.local/share/nvsql/queries`. The log, in

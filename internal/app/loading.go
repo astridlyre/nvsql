@@ -11,6 +11,7 @@ const (
 	LoadingRows       Load = "rows"
 	LoadingIndexes    Load = "indexes"
 	LoadingDefinition Load = "definition"
+	LoadingExport     Load = "export" // rows on their way to a file
 )
 
 // TickInterval is the time between two pictures of the loader.
@@ -33,6 +34,7 @@ var loads = map[Load]func(State) (id int, loading bool){
 	LoadingIndexes: func(s State) (int, bool) {
 		return s.Detail.Run.ID, s.Detail.Open && s.Detail.Run.active()
 	},
+	LoadingExport:     func(s State) (int, bool) { return s.Exporting.ID, s.Exporting.Active },
 	LoadingDefinition: func(s State) (int, bool) { return s.Asked.ID, expectsDefinition(s, s.Asked.ID) },
 }
 

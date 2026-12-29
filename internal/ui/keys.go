@@ -12,7 +12,7 @@ import (
 
 // drawKeys lists all keys, in as many columns as it takes.
 func drawKeys(state app.State, width, height int) string {
-	const margin = 2
+	const margin, gap = 2, 3
 	title, key, help := style(state.Theme, theme.Muted), lipgloss.NewStyle().Bold(true), lipgloss.NewStyle()
 
 	var columns [][]string
@@ -36,8 +36,11 @@ func drawKeys(state app.State, width, height int) string {
 	columns = append(columns, column)
 
 	lines := make([]string, height)
-	for _, column := range columns {
-		wide := 0
+	for i, column := range columns {
+		wide, space := 0, gap
+		if i == 0 {
+			space = margin
+		}
 		for _, line := range column {
 			wide = max(wide, lipgloss.Width(line))
 		}
@@ -46,7 +49,7 @@ func drawKeys(state app.State, width, height int) string {
 			if i < len(column) {
 				line = column[i]
 			}
-			lines[i] += strings.Repeat(" ", margin) + fit(line, wide+margin)
+			lines[i] += strings.Repeat(" ", space) + fit(line, wide)
 		}
 	}
 	for i := range lines {

@@ -55,6 +55,10 @@ type State struct {
 	PromptForMutations bool // ask before running what may change something
 	Confirmation       Confirmation
 
+	Saving    Saving    // the prompt for the name of a file
+	Exporting Exporting // the last export
+	Questions int       // about files so far; the number is the ID of the last
+
 	Waits   map[Load]Wait // for what is loading
 	Ticking bool          // a Tick is on its way
 }

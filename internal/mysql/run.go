@@ -27,29 +27,43 @@ var counted = []string{"insert", "update", "delete", "replace", "load"}
 
 // Run implements db.Session.
 func (s *session) Run(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
-	if err := ctx.Err(); err != nil {
-		return db.Result{}, err
-	}
 	if sqltext.FirstWord(statement, syntax) == "" {
 		return db.Result{}, errors.New("no statement")
 	}
-	// The driver cancels by dropping the connection, and with it the user's
-	// transaction and temporary tables. So don't give it our context, and ask
-	// the server to stop the statement instead.
-	hard, abandon := context.WithCancel(context.Background())
-	defer abandon()
-	release := s.killWhenCancelled(ctx, abandon)
-	result, err := s.read(hard, statement, limit)
-	release()
-
+	var result db.Result
+	err := s.stoppable(ctx, func(hard context.Context) error {
+		var err error
+		result, err = s.read(hard, statement, limit)
+		return err
+	})
 	if err != nil {
-		return db.Result{}, s.explainRun(ctx, err)
+		return db.Result{}, err
 	}
 	if ctx.Err() != nil && result.Columns != nil {
 		// Some statements, such as SELECT SLEEP(9), end early without an error.
 		return db.Result{}, ctx.Err()
 	}
 	return result, nil
+}
+
+// stoppable does something with the connection that ends when ctx does.
+//
+// The driver cancels by dropping the connection, and with it the user's
+// transaction and temporary tables. So work gets another context, and we ask
+// the server to stop the statement instead.
+func (s *session) stoppable(ctx context.Context, work func(hard context.Context) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	hard, abandon := context.WithCancel(context.Background())
+	defer abandon()
+	release := s.killWhenCancelled(ctx, abandon)
+	err := work(hard)
+	release()
+	if err != nil {
+		return s.explainRun(ctx, err)
+	}
+	return nil
 }
 
 // killWhenCancelled watches ctx until release is called. After that no KILL is
@@ -87,8 +101,7 @@ func (s *session) kill() error {
 }
 
 func (s *session) read(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
-	verb := sqltext.FirstWord(statement, syntax)
-	if slices.Contains(counted, verb) {
+	if slices.Contains(counted, sqltext.FirstWord(statement, syntax)) {
 		done, err := s.conn.ExecContext(ctx, statement)
 		if err != nil {
 			return db.Result{}, err
@@ -96,43 +109,39 @@ func (s *session) read(ctx context.Context, statement string, limit db.Limit) (d
 		affected, err := done.RowsAffected()
 		return db.Result{Affected: affected}, err
 	}
+	return db.Collect(limit, func(sink db.Sink) error { return s.stream(ctx, statement, sink) })
+}
 
+func (s *session) stream(ctx context.Context, statement string, sink db.Sink) error {
 	rows, err := s.conn.QueryContext(ctx, statement)
 	if err != nil {
-		return db.Result{}, err
+		return err
 	}
 	defer func() { _ = rows.Close() }()
 	types, err := rows.ColumnTypes()
 	if err != nil {
-		return db.Result{}, err
+		return err
 	}
-	result := db.Result{Affected: db.Unknown}
+	var names []string
 	for _, t := range types {
-		result.Columns = append(result.Columns, t.Name())
+		names = append(names, t.Name())
 	}
-	for size := 0; rows.Next(); {
-		if len(result.Rows) >= limit.Rows || size >= limit.Bytes {
-			result.Truncated = true
-			break
+	err = sink.Columns(names)
+	for err == nil && rows.Next() {
+		var row []db.Value
+		if row, err = readRow(rows, types); err == nil {
+			err = sink.Row(row)
 		}
-		row, err := readRow(rows, types)
-		if err != nil {
-			return db.Result{}, err
-		}
-		for _, value := range row {
-			size += len(value.Text)
-		}
-		result.Rows = append(result.Rows, row)
 	}
-	if err := rows.Err(); err != nil {
-		return db.Result{}, err
+	if err == nil {
+		return rows.Err()
 	}
 	// Closing reads whatever is left, which could take hours. Killing a
 	// procedure is no option, though: it may have more to do than this query.
-	if result.Truncated && verb != "call" {
+	if sqltext.FirstWord(statement, syntax) != "call" {
 		_ = s.kill()
 	}
-	return result, nil
+	return err
 }
 
 func readRow(rows *sql.Rows, types []*sql.ColumnType) ([]db.Value, error) {

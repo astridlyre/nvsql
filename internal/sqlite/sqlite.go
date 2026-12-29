@@ -94,65 +94,73 @@ func (s *session) Close() error {
 
 // Run implements db.Session.
 func (s *session) Run(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
+	var result db.Result
+	err := s.stoppable(ctx, func() error {
+		var err error
+		result, err = db.Collect(limit, func(sink db.Sink) error { return s.stream(statement, sink) })
+		if slices.Contains(counted, sqltext.FirstWord(statement, syntax)) {
+			result.Affected = int64(s.conn.Changes())
+		}
+		return err
+	})
+	if err != nil {
+		return db.Result{}, err
+	}
+	return result, nil
+}
+
+// stoppable does something with the connection that ends when ctx does.
+func (s *session) stoppable(ctx context.Context, work func() error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.conn == nil {
-		return db.Result{}, errors.Join(errClosed, db.ErrSessionLost)
+		return errors.Join(errClosed, db.ErrSessionLost)
 	}
 	if err := ctx.Err(); err != nil {
-		return db.Result{}, err
+		return err
 	}
 	s.conn.SetInterrupt(ctx.Done())
 	defer s.conn.SetInterrupt(nil)
 
-	result, err := s.read(statement, limit)
+	err := work()
 	if driver.ErrCode(err).ToPrimary() == driver.ResultInterrupt && ctx.Err() != nil {
-		return db.Result{}, ctx.Err()
+		return ctx.Err()
 	}
-	return result, err
+	return err
 }
 
-func (s *session) read(statement string, limit db.Limit) (db.Result, error) {
-	verb := sqltext.FirstWord(statement, syntax)
-	if verb == "" {
-		return db.Result{}, errors.New("no statement")
+func (s *session) stream(statement string, sink db.Sink) error {
+	if sqltext.FirstWord(statement, syntax) == "" {
+		return errors.New("no statement")
 	}
 	stmt, left, err := s.conn.PrepareTransient(statement)
 	if err != nil {
-		return db.Result{}, err
+		return err
 	}
 	defer func() { _ = stmt.Finalize() }()
 	if sqltext.FirstWord(statement[len(statement)-left:], syntax) != "" {
-		return db.Result{}, errors.New("this is more than one statement")
+		return errors.New("this is more than one statement")
 	}
 
-	result := db.Result{Affected: db.Unknown}
+	var names []string
 	for i := range stmt.ColumnCount() {
-		result.Columns = append(result.Columns, stmt.ColumnName(i))
+		names = append(names, stmt.ColumnName(i))
 	}
-	for size := 0; ; {
-		more, err := stmt.Step()
-		if err != nil {
-			return db.Result{}, err
+	if err := sink.Columns(names); err != nil {
+		return err
+	}
+	for {
+		if more, err := stmt.Step(); err != nil || !more {
+			return err
 		}
-		if !more {
-			break
-		}
-		if len(result.Rows) >= limit.Rows || size >= limit.Bytes {
-			result.Truncated = true
-			break
-		}
-		row := make([]db.Value, len(result.Columns))
+		row := make([]db.Value, len(names))
 		for i := range row {
 			row[i] = readValue(stmt, i)
-			size += len(row[i].Text)
 		}
-		result.Rows = append(result.Rows, row)
+		if err := sink.Row(row); err != nil {
+			return err
+		}
 	}
-	if slices.Contains(counted, verb) {
-		result.Affected = int64(s.conn.Changes())
-	}
-	return result, nil
 }
 
 // readValue goes by the value, because a column can hold any mix of types.

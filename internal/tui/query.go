@@ -11,12 +11,62 @@ import (
 	"flat9.dev/nvsql/internal/db"
 )
 
-// query is the one statement that may be running.
-type query struct {
+// slot is a kind of work that may take long. There is one job of each at most.
+type slot string
+
+const (
+	queries  slot = "query"
+	exports  slot = "export"
+	counting slot = "count" // gives way to all others
+)
+
+// job is work that is going on.
+type job struct {
 	id         int
-	connection int
+	connection int // whose session it uses, or 0
 	cancel     context.CancelFunc
 	done       chan struct{} // closed once the session is free again
+}
+
+// begin notes that work starts. A count in the same session is told to stop;
+// wait returns when it has. Call end when the work is over.
+func (s *shell) begin(kind slot, id, connection int) (ctx context.Context, wait, end func()) {
+	wait = s.stop(func(k slot, j *job) bool { return k == counting && j.connection == connection })
+	ctx, cancel := context.WithCancel(context.Background())
+	j := &job{id: id, connection: connection, cancel: cancel, done: make(chan struct{})}
+	s.jobs[kind] = j
+	return ctx, wait, func() {
+		cancel()
+		close(j.done)
+	}
+}
+
+// cancel tells a job to stop, if it is still the current one.
+func (s *shell) cancel(kind slot, id int) {
+	if j := s.jobs[kind]; j != nil && j.id == id {
+		j.cancel()
+	}
+}
+
+// stop tells jobs to stop. The returned function waits until they have.
+func (s *shell) stop(which func(slot, *job) bool) (wait func()) {
+	var stopped []*job
+	for k, j := range s.jobs {
+		if which(k, j) {
+			j.cancel()
+			stopped = append(stopped, j)
+		}
+	}
+	return func() {
+		for _, j := range stopped {
+			<-j.done
+		}
+	}
+}
+
+// stopSession stops all that uses a connection.
+func (s *shell) stopSession(connection int) (wait func()) {
+	return s.stop(func(_ slot, j *job) bool { return j.connection == connection })
 }
 
 func (s *shell) runQuery(effect app.RunQuery) tea.Cmd {
@@ -26,12 +76,10 @@ func (s *shell) runQuery(effect app.RunQuery) tea.Cmd {
 			return app.QueryFailed{ID: effect.ID, Problem: "the connection is closed", ConnectionLost: true}
 		}
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	q := &query{id: effect.ID, connection: effect.Connection, cancel: cancel, done: make(chan struct{})}
-	s.query = q
+	ctx, wait, end := s.begin(queries, effect.ID, effect.Connection)
 	return func() tea.Msg {
-		defer close(q.done)
-		defer cancel()
+		defer end()
+		wait()
 		begin := time.Now()
 		result, err := session.Run(ctx, effect.Statement, effect.Limit)
 		took := time.Since(begin)
@@ -47,19 +95,24 @@ func (s *shell) runQuery(effect app.RunQuery) tea.Cmd {
 	}
 }
 
-func (s *shell) cancelQuery(id int) {
-	if s.query != nil && s.query.id == id {
-		s.query.cancel()
+// countRows says nothing if it can't tell: the user didn't ask.
+func (s *shell) countRows(effect app.CountRows) tea.Cmd {
+	counter, ok := s.sessions[effect.Connection].(db.Counter)
+	if !ok {
+		return nil
 	}
-}
-
-// stopQuery cancels the query of a connection, if any. The returned function
-// waits until it has ended.
-func (s *shell) stopQuery(connection int) (wait func()) {
-	if s.query == nil || s.query.connection != connection {
-		return func() {}
+	ctx, wait, end := s.begin(counting, effect.Run, effect.Connection)
+	return func() tea.Msg {
+		defer end()
+		wait()
+		ctx, cancel := context.WithTimeout(ctx, effect.Within)
+		defer cancel()
+		begin := time.Now()
+		rows, err := counter.Count(ctx, effect.Statement, effect.Columns)
+		s.config.Logger.Info("count ended", "took", time.Since(begin), "rows", rows, "failed", err != nil)
+		if err != nil {
+			return nil
+		}
+		return app.RowsCounted{Run: effect.Run, Rows: rows}
 	}
-	s.query.cancel()
-	done := s.query.done
-	return func() { <-done }
 }

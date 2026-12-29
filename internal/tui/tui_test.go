@@ -305,10 +305,10 @@ func TestAllKeys(t *testing.T) {
 	term.typeKeys("ihello" + esc)
 	term.wait("normal mode", func(s string) bool { return strings.Contains(s, "hello") && strings.Contains(s, "enter run") })
 	term.typeKeys(ctrlW + "?")
-	term.wait("the page", func(s string) bool { return strings.Contains(s, "half a page") && !strings.Contains(s, "hello") })
+	term.wait("the page", func(s string) bool { return strings.Contains(s, "half page") && !strings.Contains(s, "hello") })
 	term.typeKeys("x")
 	term.wait("the text, without the key that closed the page", func(s string) bool {
-		return strings.Contains(s, "hello") && !strings.Contains(s, "half a page")
+		return strings.Contains(s, "hello") && !strings.Contains(s, "half page")
 	})
 }
 

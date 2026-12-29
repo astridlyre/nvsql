@@ -43,6 +43,8 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("cancelled query", subject.cancelsQueries)
 	t.Run("cancelling at any moment", subject.cancelsCleanly)
 	t.Run("errors", subject.reportsErrors)
+	t.Run("streaming", subject.streams)
+	t.Run("counting", subject.counts)
 	t.Run("schema", subject.listsSchema)
 	t.Run("inspecting", subject.inspectsTables)
 	t.Run("objects", subject.findsObjects)

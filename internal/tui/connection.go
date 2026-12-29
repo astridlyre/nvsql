@@ -81,7 +81,7 @@ func (s *shell) closeConnection(id int) tea.Cmd {
 	for _, stop := range s.stopInspecting {
 		stop()
 	}
-	wait := s.stopQuery(id)
+	wait := s.stopSession(id)
 	return func() tea.Msg {
 		wait()
 		s.closeSession(session)
@@ -105,8 +105,9 @@ func (s *shell) closeConnections() {
 		cancel()
 	}
 	var wg sync.WaitGroup
+	wg.Go(s.stopSession(0)) // an export that needs no session
 	for id, session := range s.sessions {
-		wait := s.stopQuery(id)
+		wait := s.stopSession(id)
 		wg.Go(func() {
 			wait()
 			s.closeSession(session)

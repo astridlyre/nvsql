@@ -40,6 +40,8 @@ func TestDrawResults(t *testing.T) {
 	failed.Problem = "syntax error near \x1b[2J'selec'"
 	many := people
 	many.Truncated = true
+	counted := run(app.Succeeded, many)
+	counted.Total = 48210
 	tests := []struct {
 		name          string
 		run           app.Run
@@ -49,6 +51,7 @@ func TestDrawResults(t *testing.T) {
 		{"rows", run(app.Succeeded, people), " id   name   note\n  1   日本   NULL\n 20   bob    a␊b\n  3   eve", "3 rows  12 ms  on work"},
 		{"scrolled", scrolled, " name   note\n bob    a␊b\n eve", "3 rows  12 ms  on work"},
 		{"more than the limit", run(app.Succeeded, many), " id   name   note\n  1   日本   NULL\n 20   bob    a␊b\n  3   eve", "first 3 rows  12 ms  on work"},
+		{"counted", counted, " id   name   note\n  1   日本   NULL\n 20   bob    a␊b\n  3   eve", "first 3 of 48,210 rows  12 ms  on work"},
 		{"no rows", run(app.Succeeded, db.Result{Columns: people.Columns}), " id   name   note", "0 rows  12 ms  on work"},
 		{"a change", run(app.Succeeded, db.Result{Affected: 1}), " 1 row affected", "12 ms  on work"},
 		{"unknown effect", run(app.Succeeded, db.Result{Affected: db.Unknown}), " Done", "12 ms  on work"},
@@ -88,6 +91,7 @@ func TestLoadersAreDrawn(t *testing.T) {
 	}{
 		{"rows", app.LoadingRows, func(s *app.State) { s.Run = app.Run{Status: app.Running} }, results, " Running, ctrl+c cancels"},
 		{"cancelling", app.LoadingRows, func(s *app.State) { s.Run = app.Run{Status: app.Cancelling} }, results, " Cancelling"},
+		{"exporting", app.LoadingExport, func(*app.State) {}, func(s app.State) string { return resultsHeading(s, 80) }, " exporting, ctrl+c cancels"},
 		{"indexes", app.LoadingIndexes, func(s *app.State) { s.Detail = app.Detail{Open: true, Run: app.Run{Status: app.Running}} }, results, " Loading"},
 		{"connecting", app.LoadingConnection, func(s *app.State) { s.Connection.Status = app.Connecting }, sidebar, " work"},
 		{"names", app.LoadingNames, func(*app.State) {}, sidebar, " work"},

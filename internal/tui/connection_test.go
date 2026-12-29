@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keyring"
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 // fakeDB accepts the password "letmein". A profile can ask it to be slow or
@@ -35,7 +37,9 @@ func (f *fakeDB) saw(event string) func(string) bool {
 	}
 }
 
-func (f *fakeDB) Describe() db.Description { return db.Description{Name: "fake", Password: true} }
+func (f *fakeDB) Describe() db.Description {
+	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Reading: map[string][]string{"many": nil, "slowly": nil}}}
+}
 
 func (f *fakeDB) Open(ctx context.Context, target db.Target) (db.Session, error) {
 	name := target.Fields["name"]
@@ -74,7 +78,43 @@ func (s fakeSession) Run(ctx context.Context, statement string, _ db.Limit) (db.
 	case "gone":
 		return db.Result{}, errors.Join(errors.New("server has gone"), db.ErrSessionLost)
 	}
-	return db.Result{Columns: []string{"greeting"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "hello"}}}}, nil
+	result := db.Result{Columns: []string{"greeting"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "hello"}}}}
+	result.Truncated = statement == "many" || statement == "slowly"
+	return result, nil
+}
+
+// Stream gives "many" 5,000 rows; "slowly" goes on until it is cancelled.
+func (s fakeSession) Stream(ctx context.Context, statement string, sink db.Sink) error {
+	s.db.record("stream " + statement)
+	if err := sink.Columns([]string{"n"}); err != nil {
+		return err
+	}
+	for i := 0; i < 5000 || statement == "slowly"; i++ {
+		if statement == "slowly" {
+			time.Sleep(time.Millisecond)
+		}
+		if ctx.Err() != nil {
+			time.Sleep(50 * time.Millisecond)
+			s.db.record("stopped " + s.name)
+			return ctx.Err()
+		}
+		if err := sink.Row([]db.Value{{Kind: db.Number, Text: strconv.Itoa(i)}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Count knows "many"; all else takes until it is cancelled.
+func (s fakeSession) Count(ctx context.Context, statement string, _ int) (int, error) {
+	s.db.record("count " + statement)
+	if statement == "many" {
+		return 5000, nil
+	}
+	<-ctx.Done()
+	time.Sleep(50 * time.Millisecond)
+	s.db.record("counted no more")
+	return 0, ctx.Err()
 }
 
 func (s fakeSession) Schema(context.Context) (db.Schema, error) {
@@ -118,7 +158,7 @@ func openConfigured(t *testing.T, fake *fakeDB, passwords fakePasswords, setting
 	t.Helper()
 	settings.Editor, settings.Adapters, settings.Passwords = neovim, []db.Adapter{fake}, passwords
 	profile := func(name, mood string) config.Profile {
-		return config.Profile{Name: name, Adapter: "fake", Password: true, Fields: map[string]string{"name": name, "mood": mood}}
+		return config.Profile{Name: name, Adapter: "fake", Password: true, Syntax: fake.Describe().Syntax, Fields: map[string]string{"name": name, "mood": mood}}
 	}
 	term := open(t, app.New(profile("work", ""), profile("other", ""), profile("slow", "slow"), profile("down", "down")), settings)
 	term.waitFor("[No Name]")

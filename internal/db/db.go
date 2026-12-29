@@ -49,6 +49,30 @@ type Inspector interface {
 	Definition(ctx context.Context, object Object) (string, error)
 }
 
+// Streamer is a Session that can hand over a result of any size. It is
+// optional.
+type Streamer interface {
+	// Stream runs a statement like Run, but passes on every row and keeps none.
+	// An error from the sink stops the statement, keeps the session, and is
+	// returned.
+	Stream(ctx context.Context, statement string, sink Sink) error
+}
+
+// Sink takes a result piece by piece: the columns once, then each row.
+type Sink struct {
+	Columns func(names []string) error
+	Row     func(values []Value) error
+}
+
+// Counter is a Session that can count the rows of a result without fetching
+// them. It is optional.
+type Counter interface {
+	// Count runs in the session, so it sees what Run would see. The statement
+	// gives rows with that many columns. An error may only mean that this kind
+	// of statement can't be counted. Cancelling works as it does for Run.
+	Count(ctx context.Context, statement string, columns int) (int, error)
+}
+
 // Schema is what a database contains, as far as names go.
 type Schema struct {
 	Current string // the namespace that names without one belong to

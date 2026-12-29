@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -41,7 +40,7 @@ func drawResults(state app.State, width, height int) string {
 	case run.Status == app.Succeeded && run.Result.Affected == db.Unknown:
 		message = "Done"
 	case run.Status == app.Succeeded:
-		message = count(int(run.Result.Affected), "row") + " affected"
+		message = grid.Count(int(run.Result.Affected), "row") + " affected"
 	}
 	return padLines(lipgloss.NewStyle(), message, width)
 }
@@ -168,8 +167,11 @@ func resultsSummary(state app.State) string {
 	case run.Status == app.Failed:
 		parts = append(parts, "failed")
 	case run.Status == app.Succeeded && len(run.Result.Columns) > 0:
-		rows := count(len(run.Result.Rows), "row")
-		if run.Result.Truncated {
+		rows := grid.Count(len(run.Result.Rows), "row")
+		switch {
+		case run.Total > len(run.Result.Rows):
+			rows = "first " + grid.Digits(len(run.Result.Rows)) + " of " + grid.Count(run.Total, "row")
+		case run.Result.Truncated:
 			rows = "first " + rows
 		}
 		parts = append(parts, rows)
@@ -185,23 +187,6 @@ func resultsSummary(state app.State) string {
 		parts = append(parts, "on "+grid.Clean(run.Profile))
 	}
 	return strings.Join(parts, "  ")
-}
-
-// count writes 1 row, 2 rows, 1,000 rows.
-func count(n int, noun string) string {
-	if n != 1 {
-		noun += "s"
-	}
-	return digits(n) + " " + noun
-}
-
-// digits writes 1,000.
-func digits(n int) string {
-	text := strconv.Itoa(n)
-	for i := len(text) - 3; i > 0; i -= 3 {
-		text = text[:i] + "," + text[i:]
-	}
-	return text
 }
 
 // duration writes a time with the precision people care about.

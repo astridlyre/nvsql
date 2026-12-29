@@ -108,7 +108,7 @@ func slicesWithout[T Effect](effects []Effect) []Effect {
 func TestResultIsKept(t *testing.T) {
 	result := table(3, 2)
 	state, _ := play(connected(), []Event{request, QueryFinished{ID: 1, Result: result, Took: time.Second}})
-	want := Run{ID: 1, Profile: "local", Statement: "select 2", Status: Succeeded, Took: time.Second, Result: result, Widths: []int{9, 9}}
+	want := Run{ID: 1, Profile: "local", Connection: 1, Statement: "select 2", Status: Succeeded, Took: time.Second, Result: result, Widths: []int{9, 9}}
 	if !reflect.DeepEqual(state.Run, want) {
 		t.Errorf("run = %+v\nwant %+v", state.Run, want)
 	}

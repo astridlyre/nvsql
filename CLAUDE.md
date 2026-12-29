@@ -57,6 +57,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/sqlite` | shell | Database adapter for SQLite; thin for now |
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
 | `internal/clipboard` | shell | Puts text on the desktop's clipboard |
+| `internal/files` | shell | Lists folders, writes files that are complete or not there |
 | `internal/logfile` | shell | Opens the log file |
 | `internal/app` | pure | State, events, effects, `Update`, pane layout |
 | `internal/cli` | pure | Options table, argument parsing, usage text |
@@ -65,7 +66,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/db` | pure | What we need from any database; `dbtest` is the contract suite |
 | `internal/sqltext` | pure | Splits SQL into tokens, finds the statement under the cursor |
 | `internal/grid` | pure | Measures, scrolls and cleans tables of values |
-| `internal/export` | pure | Writes rows as JSON and CSV |
+| `internal/export` | pure | Writes rows, and files of them, as JSON and CSV |
 | `internal/theme` | pure | Parses the theme, holds the built-in ones; its table of roles colours the panes and Neovim |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
 | `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
@@ -114,6 +115,15 @@ Create a package only when a test needs it.
 - `y` in the results starts a copy, and the key after it says of what. Only `y copy` is a hint (`families` in the keymap); the choices show after `y`. Each kind is a binding plus a row in `copies` in `app/copy.go`, which turns a `Run` into text. Copy whole values (`grid.Whole`), never what fits on the screen.
 - `internal/clipboard` has the table of programs, such as `wl-copy`. Without one, for example over SSH, the terminal is asked (OSC 52). It never answers, so the message must not claim success.
 - Never log what is copied. Copies run one after the other, so that the last one wins.
+
+### Exporting
+- `e` in the results starts an export. A format is a binding, a row in `exports` in `app/export.go` and one in `export.Layouts`, which writes a file row by row. Never hold all rows of a big result in memory.
+- A result that was cut off runs again to get all its rows, but only on the same connection and only if `sqltext.Repeatable` says so. Otherwise the rows we have are written, and the prompt says that these are only the first.
+- `app.Saving` is the prompt. It gets every key while it is open. Any change to the name makes the shell's answers about the old one void. A file is replaced only after a `y`.
+- `files.Create` writes to a hidden file next to the target and renames it at the end, so a cancelled export leaves nothing. An export that reads from the database keeps the session busy: no query runs until it ends.
+- `CountRows` finds the total of a result that was cut off. The user didn't ask for it, so it gives way to everything else in the session, ends after `countPatience`, and fails silently.
+- What keeps a session busy is a `job` in `internal/tui`; closing a connection stops its jobs and waits for them.
+- `db.Streamer` and `db.Counter` are optional. `db.Collect` builds `Run` on top of a stream.
 
 ### Sidebar and details
 - `app.Tree` computes the lines of the sidebar from the state. A line is known by its `Node`, its place in the tree, never by its number, so that the selection survives a reload. If it is gone, its parent is selected.

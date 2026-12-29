@@ -1,24 +1,24 @@
 
-  Everywhere                    Results                       Procedures, events
-  ctrl+w h/j/k/l  move          h/l  left, right              s  definition
-  ctrl+w p        back          0/$  first, last column
-  ctrl+w ?        all keys      y c  copy value               Query
-                                y j  copy row as JSON         enter   run
-  Outside the query             y v  copy row as CSV          ctrl+c  cancel
-  ctrl+w o  zoom                y V  copy CSV + names
-  ctrl+w q  hide                                              Definition
-  :         command line        While a query runs            q  close
-  ctrl+q    quit                ctrl+c  cancel
+  Everywhere                 Results                 Tables
+  ctrl+c          cancel     h/l  left, right        enter/l/h  open, close
+  ctrl+w h/j/k/l  move       0/$  first, last        i          indexes
+  ctrl+w p        back       y c  copy value         s          create table
+  ctrl+w ?        all keys   y j  copy row as JSON   esc        back to results
+                             y v  copy row as CSV    ctrl+l     refresh names
+  Outside the query          y V  copy CSV + names
+  ctrl+w o  zoom             e j  export JSON        Procedures, events
+  ctrl+w q  hide             e v  export CSV         s  definition
+  :         command line
+  ctrl+q    quit             While a query runs      Query
+                             ctrl+c  cancel          enter  run
+  Lists and results
+  j/k            down, up    Connections             Definition
+  g g            first       enter   connect         q  close
+  G              last        ctrl+l  refresh names
+  ctrl+d/ctrl+u  half page
 
-  Lists and results             Connections
-  j/k            down, up       enter   connect
-  g g            first          ctrl+l  refresh names
-  G              last
-  ctrl+d/ctrl+u  half a page    Tables
-                                enter/l/h  open, close
-                                i          indexes
-                                s          create table
-                                esc        back to results
-                                ctrl+l     refresh names
+
+
+
 
  no connection   any key closes this

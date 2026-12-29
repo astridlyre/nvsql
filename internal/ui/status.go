@@ -36,20 +36,14 @@ var connectionLabels = map[app.ConnectionStatus]struct {
 func statusBar(state app.State) string {
 	t := state.Theme
 	surface := style(t, theme.Surface)
-	label := connectionLabel(state)
-	room := state.Width - lipgloss.Width(label)
-
-	right := statusRight(state)
-	if room < len(right)+4 {
-		right = ""
-	}
-	room = max(room-lipgloss.Width(right)-4, 0) // two spaces before, and one around the right
-
+	label, right, room := statusFrame(state)
 	left := joinFitting(state, statusItems(state), room)
-	if app.Asking(state) {
+	switch {
+	case app.Asking(state):
 		left = question(state, left, room)
-	}
-	if state.Notice != "" && state.PendingKeys == "" {
+	case state.Saving.Open:
+		left, _ = namePrompt(state, room)
+	case state.Notice != "" && state.PendingKeys == "":
 		left = over(t, theme.Notice, theme.Surface).Render(ansi.Truncate(" "+grid.Clean(state.Notice)+" ", room, "…"))
 	}
 	gap := max(room-lipgloss.Width(left), 0)
@@ -90,10 +84,10 @@ func statusItems(state app.State) []keymap.Entry {
 		return keymap.Hints(keymap.Default, context)
 	}
 	if rows == 0 {
-		useful := slices.DeleteFunc(slices.Clone(keymap.Default), func(b keymap.Binding) bool { return app.Copies(b.Action) })
+		useful := slices.DeleteFunc(slices.Clone(keymap.Default), func(b keymap.Binding) bool { return app.NeedsRows(b.Action) })
 		return keymap.Hints(useful, context)
 	}
-	place := keymap.Entry{Help: fmt.Sprintf("row %s of %s", digits(run.Row+1), digits(rows))}
+	place := keymap.Entry{Help: fmt.Sprintf("row %s of %s", grid.Digits(run.Row+1), grid.Digits(rows))}
 	return append([]keymap.Entry{place}, keymap.Hints(keymap.Default, context)...)
 }
 
@@ -136,4 +130,99 @@ func joinFitting(state app.State, items []keymap.Entry, width int) string {
 		joined.WriteString(help.Render(gap) + key.Render(item.Keys) + help.Render(text))
 	}
 	return joined.String()
+}
+
+// statusFrame returns what is at both ends of the status line, and the room
+// between them.
+func statusFrame(state app.State) (label, right string, room int) {
+	label, right = connectionLabel(state), statusRight(state)
+	room = state.Width - lipgloss.Width(label)
+	if room < len(right)+4 {
+		right = ""
+	}
+	return label, right, max(room-lipgloss.Width(right)-4, 0) // two spaces before, and one around the right
+}
+
+// nameRoom is what a prompt leaves for the name at least, if there is any way.
+const nameRoom = 12
+
+// namePrompt asks for the name of a file. The cursor is a cell in it, or
+// negative if there is none.
+func namePrompt(state app.State, room int) (text string, cursor int) {
+	saving := state.Saving
+	notice, surface := over(state.Theme, theme.Notice, theme.Surface), style(state.Theme, theme.Surface)
+	if saving.Exists {
+		keys := joinFitting(state, statusItems(state), room)
+		space := max(room-lipgloss.Width(keys)-len(between+" Replace ? "), 0)
+		name := lastCells(grid.Clean(saving.Name.Text), space)
+		return notice.Render(" Replace "+name+"? ") + surface.Render(between) + keys, -1
+	}
+
+	question := " Export " + exportedRows(state) + " as " + strings.ToUpper(string(saving.Format)) + " to "
+	news := saving.Problem
+	if len(saving.Folders) > 0 {
+		news = grid.Clean(strings.Join(saving.Folders, "/  ") + "/")
+	}
+	news = ansi.Truncate(grid.Clean(news), room/3, "…")
+	reserved := 0
+	if news != "" {
+		reserved = lipgloss.Width(between + news)
+	}
+	if room-lipgloss.Width(question+" ")-reserved < nameRoom {
+		question = ""
+	}
+	if room-reserved < nameRoom {
+		news, reserved = "", 0
+	}
+	if question != "" {
+		text = notice.Render(question) + surface.Render(" ")
+	}
+
+	// What is around the cursor stays in sight, and it has a cell of its own at
+	// the end. Of what comes after it, the file's ending matters most.
+	space := max(room-lipgloss.Width(text)-reserved-1, 0)
+	before, after := grid.Clean(saving.Name.Text[:saving.Name.Cursor]), grid.Clean(saving.Name.Text[saving.Name.Cursor:])
+	before = lastCells(before, space-min(lipgloss.Width(after), space/2))
+	after = ansi.Truncate(after, space+1-lipgloss.Width(before), "")
+	cursor = lipgloss.Width(text + before)
+	text += surface.Render(before + after)
+	if news != "" {
+		return text + surface.Render(between+news), cursor
+	}
+	keys := joinFitting(state, statusItems(state), room-lipgloss.Width(text)-len(between))
+	if keys == "" {
+		return text, cursor
+	}
+	return text + surface.Render(between) + keys, cursor
+}
+
+// lastCells crops a text from the left, and shows that it did.
+func lastCells(text string, width int) string {
+	extra := lipgloss.Width(text) - width
+	if extra <= 0 {
+		return text
+	}
+	if width < 1 {
+		return ""
+	}
+	cropped := ansi.TruncateLeft(text, extra+1, "")
+	if lipgloss.Width(cropped) >= width { // half of a wide letter
+		cropped = ansi.TruncateLeft(text, extra+2, "")
+	}
+	return "…" + cropped
+}
+
+// exportedRows says how many rows the file is going to have.
+func exportedRows(state app.State) string {
+	source := state.Saving.Source
+	switch rows := grid.Count(len(source.Result.Rows), "row"); {
+	case source.Statement != "" && source.Run == state.Run.ID && state.Run.Total > 0:
+		return grid.Count(state.Run.Total, "row")
+	case source.Statement != "":
+		return "all rows"
+	case source.Result.Truncated:
+		return "only the first " + rows
+	default:
+		return rows
+	}
 }

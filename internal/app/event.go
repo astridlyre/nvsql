@@ -129,9 +129,46 @@ type Copied struct {
 // CopyFailed reports that the clipboard is as it was.
 type CopyFailed struct{ Problem string }
 
+// RowsCounted reports how many rows a query has in all.
+type RowsCounted struct{ Run, Rows int }
+
+// FoldersListed answers ListFolders. Problem is empty if it worked.
+type FoldersListed struct {
+	ID      int
+	Names   []string
+	Problem string
+}
+
+// FileChecked answers CheckFile. Problem is empty if the file can be written.
+type FileChecked struct {
+	ID      int
+	Exists  bool
+	Problem string
+}
+
+// ExportFinished reports that the file is complete. Path is its full path.
+type ExportFinished struct {
+	ID   int
+	Rows int
+	Path string
+}
+
+// ExportFailed reports that there is no new file.
+type ExportFailed struct {
+	ID             int
+	Problem        string
+	Cancelled      bool
+	ConnectionLost bool
+}
+
 // Ticked reports that the time of a Tick is over.
 type Ticked struct{}
 
+func (RowsCounted) isEvent()         {}
+func (FoldersListed) isEvent()       {}
+func (FileChecked) isEvent()         {}
+func (ExportFinished) isEvent()      {}
+func (ExportFailed) isEvent()        {}
 func (Ticked) isEvent()              {}
 func (Copied) isEvent()              {}
 func (CopyFailed) isEvent()          {}

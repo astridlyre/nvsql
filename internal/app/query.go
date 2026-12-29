@@ -26,14 +26,16 @@ const (
 
 // Run is the last query and what came of it.
 type Run struct {
-	ID        int    // tells the answers to different queries apart
-	Profile   string // the connection it ran on
-	Statement string
-	Status    RunStatus
-	Problem   string
-	Took      time.Duration
-	Result    db.Result
-	Widths    []int // of the result's columns, in cells
+	ID         int    // tells the answers to different queries apart
+	Profile    string // the connection it ran on
+	Connection int    // its ID
+	Statement  string
+	Status     RunStatus
+	Problem    string
+	Took       time.Duration
+	Result     db.Result
+	Total      int   // the rows there are, if more than we read; 0 if unknown
+	Widths     []int // of the result's columns, in cells
 
 	Row, Column int // the cursor
 	Top, Left   int // the first row and column in sight
@@ -46,7 +48,7 @@ func (r Run) active() bool { return r.Status == Running || r.Status == Cancellin
 
 // requestQuery runs what the user pointed at in the editor.
 func requestQuery(state State, event QueryRequested) (State, []Effect) {
-	if Asking(state) { // the answer must not be to something else than was read
+	if Asking(state) || state.Saving.Open { // the answer must not be to something else than was read
 		return state, nil
 	}
 	statement := strings.TrimSpace(event.Text)
@@ -56,6 +58,9 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	switch {
 	case state.Run.active():
 		state.Notice = "A query is still running. ctrl+c cancels it."
+		return state, nil
+	case state.Exporting.Active && state.Exporting.Connection == state.Connection.ID:
+		state.Notice = "An export is still running. ctrl+c cancels it."
 		return state, nil
 	case state.Connection.Status != Connected:
 		state.Notice = "Not connected. Choose a connection in the sidebar."
@@ -71,7 +76,7 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 
 func run(state State, statement string) (State, []Effect) {
 	state.ResultsHidden, state.Detail.Open = false, false
-	state.Run = Run{ID: state.Run.ID + 1, Profile: currentProfile(state).Name, Statement: statement, Status: Running}
+	state.Run = Run{ID: state.Run.ID + 1, Profile: currentProfile(state).Name, Connection: state.Connection.ID, Statement: statement, Status: Running}
 	return state, []Effect{RunQuery{ID: state.Run.ID, Connection: state.Connection.ID, Statement: statement, Limit: queryLimit}}
 }
 
@@ -89,7 +94,8 @@ func queryFinished(state State, event QueryFinished) (State, []Effect) {
 	}
 	state.Run.Status, state.Run.Took = Succeeded, event.Took
 	state.Run.Result, state.Run.Widths = event.Result, grid.Widths(event.Result)
-	return reloadSchema(state)
+	state, effects := reloadSchema(state)
+	return state, append(effects, countRows(state)...)
 }
 
 func queryFailed(state State, event QueryFailed) (State, []Effect) {
@@ -103,8 +109,24 @@ func queryFailed(state State, event QueryFailed) (State, []Effect) {
 	if !event.ConnectionLost {
 		return state, nil
 	}
-	state.Connection.Status, state.Connection.Problem = ConnectionFailed, event.Problem
+	return loseConnection(state, event.Problem)
+}
+
+func loseConnection(state State, problem string) (State, []Effect) {
+	state.Connection.Status, state.Connection.Problem = ConnectionFailed, problem
 	return state, []Effect{CloseConnection{ID: state.Connection.ID}}
+}
+
+// countRows finds out how many rows there are if we haven't read them all, but
+// only if running the statement again does no harm.
+func countRows(state State) []Effect {
+	run := state.Run
+	if !run.Result.Truncated || !sqltext.Repeatable(run.Statement, currentProfile(state).Syntax) {
+		return nil
+	}
+	return []Effect{CountRows{
+		Run: run.ID, Connection: run.Connection, Statement: run.Statement, Columns: len(run.Result.Columns), Within: countPatience,
+	}}
 }
 
 // columnMoves says where each action moves the cursor. The result may lie

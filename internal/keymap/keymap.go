@@ -30,6 +30,12 @@ const (
 	// Confirming is any pane while we ask whether to run a statement. Every key
 	// that isn't bound here means no.
 	Confirming Context = "confirming"
+	// Naming is any pane while we ask for the name of a file. It takes every key
+	// that types something.
+	Naming Context = "naming"
+	// Replacing is any pane while we ask whether to replace a file. Every key
+	// that isn't bound here means no.
+	Replacing Context = "replacing"
 	// Query is the query pane while Neovim is ready for commands.
 	Query Context = "query"
 	// Reading is the query pane in a tab that only shows something.
@@ -86,6 +92,20 @@ const (
 	CancelQuery     Action = "cancel query"
 	ConfirmRun      Action = "confirm run"
 	DeclineRun      Action = "decline run"
+	ExportJSON      Action = "export JSON"
+	ExportCSV       Action = "export CSV"
+	SaveFile        Action = "save file"
+	ReplaceFile     Action = "replace file"
+	KeepFile        Action = "keep file"
+	CancelSaving    Action = "cancel saving"
+	CompleteFolder  Action = "complete folder"
+	EraseNext       Action = "erase next letter"
+	EraseWord       Action = "erase word"
+	EraseBefore     Action = "erase before"
+	CursorLeft      Action = "cursor left"
+	CursorRight     Action = "cursor right"
+	CursorStart     Action = "cursor to start"
+	CursorEnd       Action = "cursor to end"
 	Quit            Action = "quit"
 )
 
@@ -111,7 +131,7 @@ type Section struct {
 
 // families name the first keys whose bindings all do the same to something else.
 // A hint shows only the family; the rest follows once its key is typed.
-var families = map[string]string{"y": "copy"}
+var families = map[string]string{"y": "copy", "e": "export"}
 
 // Next describes what can follow the keys typed so far: "h j k l", "move".
 func Next(bindings []Binding, in Context, pending string) []Entry {
@@ -226,30 +246,45 @@ var Default = []Binding{
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true},
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
-	{In: []Context{Query, Reading, Detail}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query, Reading, Grid, Detail}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
 	{In: []Context{Prompt}, Keys: []string{"ctrl+u", "ctrl+w"}, Action: EraseAll, Help: "erase all"},
 	{In: []Context{Confirming}, Keys: []string{"y"}, Action: ConfirmRun, Help: "run", Hint: true},
 	{In: []Context{Confirming}, Keys: []string{"n", "esc", "ctrl+c"}, Action: DeclineRun, Help: "cancel", Hint: true},
+	{In: []Context{Naming}, Keys: []string{"enter"}, Action: SaveFile, Help: "export", Hint: true},
+	{In: []Context{Naming}, Keys: []string{"tab"}, Action: CompleteFolder, Help: "folders", Hint: true},
+	{In: []Context{Naming}, Keys: []string{"esc", "ctrl+c"}, Action: CancelSaving, Help: "cancel", Hint: true},
+	{In: []Context{Naming}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
+	{In: []Context{Naming}, Keys: []string{"delete"}, Action: EraseNext, Help: "erase"},
+	{In: []Context{Naming}, Keys: []string{"ctrl+w"}, Action: EraseWord, Help: "erase word"},
+	{In: []Context{Naming}, Keys: []string{"ctrl+u"}, Action: EraseBefore, Help: "erase all"},
+	{In: []Context{Naming}, Keys: []string{"left"}, Action: CursorLeft, Help: "move"},
+	{In: []Context{Naming}, Keys: []string{"right"}, Action: CursorRight, Help: "move"},
+	{In: []Context{Naming}, Keys: []string{"home", "ctrl+b"}, Action: CursorStart, Help: "move"},
+	{In: []Context{Naming}, Keys: []string{"end", "ctrl+e"}, Action: CursorEnd, Help: "move"},
+	{In: []Context{Replacing}, Keys: []string{"y"}, Action: ReplaceFile, Help: "replace", Hint: true},
+	{In: []Context{Replacing}, Keys: []string{"n", "esc", "ctrl+c"}, Action: KeepFile, Help: "another name", Hint: true},
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart", Hint: true},
 	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
 
 	{In: tables, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},
 	{In: tables, Keys: []string{"l", "right"}, Action: NextColumn, Help: "left, right"},
-	{In: tables, Keys: []string{"0", "^"}, Action: FirstColumn, Help: "first, last column"},
-	{In: tables, Keys: []string{"$"}, Action: LastColumn, Help: "first, last column"},
+	{In: tables, Keys: []string{"0", "^"}, Action: FirstColumn, Help: "first, last"},
+	{In: tables, Keys: []string{"$"}, Action: LastColumn, Help: "first, last"},
 	{In: tables, Keys: []string{"y c"}, Action: CopyValue, Help: "copy value", Hint: true},
 	{In: tables, Keys: []string{"y j"}, Action: CopyJSON, Help: "copy row as JSON"},
 	{In: tables, Keys: []string{"y v"}, Action: CopyCSV, Help: "copy row as CSV"},
 	{In: tables, Keys: []string{"y V"}, Action: CopyNamedCSV, Help: "copy CSV + names"},
+	{In: tables, Keys: []string{"e j"}, Action: ExportJSON, Help: "export JSON", Hint: true},
+	{In: tables, Keys: []string{"e v"}, Action: ExportCSV, Help: "export CSV"},
 	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext, Help: "down, up"},
 	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
 	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},
 	{In: lists, Keys: []string{"G", "end"}, Action: SelectLast, Help: "last"},
-	{In: lists, Keys: []string{"ctrl+d"}, Action: SelectPageDown, Help: "half a page"},
-	{In: lists, Keys: []string{"ctrl+u"}, Action: SelectPageUp, Help: "half a page"},
+	{In: lists, Keys: []string{"ctrl+d"}, Action: SelectPageDown, Help: "half page"},
+	{In: lists, Keys: []string{"ctrl+u"}, Action: SelectPageUp, Help: "half page"},
 
 	{In: moving, Keys: []string{"ctrl+w h", "ctrl+w ctrl+h", "ctrl+w left"}, Action: FocusLeft, Help: "move"},
 	{In: moving, Keys: []string{"ctrl+w j", "ctrl+w ctrl+j", "ctrl+w down"}, Action: FocusDown, Help: "move"},

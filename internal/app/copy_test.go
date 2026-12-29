@@ -136,7 +136,7 @@ func TestCopiesAreBound(t *testing.T) {
 		}
 		delete(bound, action)
 	}
-	if hints := keymap.Hints(keymap.Default, keymap.Grid); len(hints) != 1 || hints[0] != (keymap.Entry{Keys: "y", Help: "copy"}) {
+	if hints := keymap.Hints(keymap.Default, keymap.Grid); len(hints) != 2 || hints[0] != (keymap.Entry{Keys: "y", Help: "copy"}) || hints[1] != (keymap.Entry{Keys: "e", Help: "export"}) {
 		t.Errorf("hints %q", hints) // the choices show after y
 	}
 	if len(bound) > 0 {

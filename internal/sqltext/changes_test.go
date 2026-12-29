@@ -54,3 +54,45 @@ func TestOneLine(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatable(t *testing.T) {
+	syntax := Syntax{
+		Quotes:  []Quote{{Open: '\'', Close: '\''}},
+		Reading: map[string][]string{"select": {"into"}},
+	}
+	for statement, want := range map[string]bool{
+		"select * from users":            true,
+		"select ':='":                    true,
+		"select a : = b":                 true, // nonsense, but no assignment
+		"delete from users":              false,
+		"select 1 into outfile 'x'":      false,
+		"select @n := @n + 1 from users": false, // it would go on counting
+		"select @n:=0":                   false,
+		"":                               false,
+	} {
+		if got := Repeatable(statement, syntax); got != want {
+			t.Errorf("%q: %v", statement, got)
+		}
+	}
+}
+
+func TestBare(t *testing.T) {
+	syntax := Syntax{
+		Quotes:       []Quote{{Open: '\'', Close: '\''}},
+		LineComments: []LineComment{{Start: "--"}},
+	}
+	for statement, want := range map[string]string{
+		"select 1":                      "select 1",
+		"select 1 ; \n":                 "select 1",
+		"select 1 -- one\n; -- two":     "select 1",
+		"select 1 /* a; */ ;;":          "select 1",
+		"-- first\nselect 1 -- x\n, 2;": "-- first\nselect 1 -- x\n, 2",
+		"select ';'":                    "select ';'",
+		"select ' ;-- '  ":              "select ' ;-- '",
+		" ; ":                           "",
+	} {
+		if got := Bare(statement, syntax); got != want {
+			t.Errorf("%q: %q, want %q", statement, got, want)
+		}
+	}
+}
