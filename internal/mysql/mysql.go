@@ -32,6 +32,7 @@ var syntax = sqltext.Syntax{
 	Snippets:         snippets,
 	Reshaping:        reshaping,
 	Reading:          reading,
+	Explained:        explained,
 }
 
 // Adapter implements db.Adapter for MySQL 8 and later.

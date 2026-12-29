@@ -114,6 +114,12 @@ Create a package only when a test needs it.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
 - Each connection has a file of queries that saves itself. Switching closes the old file in every window, or its statements would run on the new connection; what can't be saved goes to a copy next to it. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
 
+### Explain
+- `ge` sends the statement like Enter does, and `app/explain.go` shows the plan as a `Detail`. A `Binding` marked `Inside` is only described: Neovim must get its keys at once, or `fg` would wait for another key.
+- `db.Explainer` is optional and uses the session, so that temporary tables count. MySQL works out some subqueries while it plans: a plan can be slow, can be cancelled, and keeps the session busy (`state.Planning`) until the answer comes, also after the user has closed it.
+- An adapter returns `db.Step`s, never the database's own text. `Syntax.Explained` lists what has a plan.
+- MySQL has a tree for reading, but not for most changes; those use the older table.
+
 ### Loading
 - Whatever makes the user wait gets a row in `loads` in `app/loading.go`; `ui` asks `app.Loader` for the picture. Everything loading needs an answer, or the loader turns forever.
 - It shows after 200 ms, so that quick answers don't flicker. `Tick` runs only while something loads: an idle app draws nothing.

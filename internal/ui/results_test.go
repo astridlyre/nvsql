@@ -11,6 +11,7 @@ import (
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/grid"
 	"flat9.dev/nvsql/internal/theme"
 )
 
@@ -92,7 +93,11 @@ func TestLoadersAreDrawn(t *testing.T) {
 		{"rows", app.LoadingRows, func(s *app.State) { s.Run = app.Run{Status: app.Running} }, results, " Running, ctrl+c cancels"},
 		{"cancelling", app.LoadingRows, func(s *app.State) { s.Run = app.Run{Status: app.Cancelling} }, results, " Cancelling"},
 		{"exporting", app.LoadingExport, func(*app.State) {}, func(s app.State) string { return resultsHeading(s, 80) }, " exporting, ctrl+c cancels"},
-		{"indexes", app.LoadingIndexes, func(s *app.State) { s.Detail = app.Detail{Open: true, Run: app.Run{Status: app.Running}} }, results, " Loading"},
+		{"indexes", app.LoadingDetail, func(s *app.State) { s.Detail = app.Detail{Open: true, Run: app.Run{Status: app.Running}} }, results, " Loading"},
+		{"a plan", app.LoadingDetail, func(s *app.State) {
+			s.Detail = app.Detail{Open: true, Run: app.Run{ID: 7, Status: app.Running}}
+			s.Planning = app.Planning{ID: 7, Active: true}
+		}, results, " Planning, ctrl+c cancels"},
 		{"connecting", app.LoadingConnection, func(s *app.State) { s.Connection.Status = app.Connecting }, sidebar, " work"},
 		{"names", app.LoadingNames, func(*app.State) {}, sidebar, " work"},
 		{"a definition", app.LoadingDefinition, func(s *app.State) { s.Asked.Node = s.Selected }, sidebar, " customers"},
@@ -225,5 +230,16 @@ func TestDetailTakesThePlaceOfTheResult(t *testing.T) {
 	state.Detail.Run = app.Run{Status: app.Failed, Problem: "denied"}
 	if got := resultsSummary(state); got != "customers  indexes  failed" {
 		t.Errorf("summary %q", got)
+	}
+}
+
+// The text of a step is longer than a value may be elsewhere.
+func TestStepsAreShownWhole(t *testing.T) {
+	text := "    Index lookup on orders using by_customer (customer_id=customers.id)"
+	result := db.Result{Columns: []string{"step"}, Rows: [][]db.Value{{{Kind: db.Text, Text: text}}}}
+	run := app.Run{ID: 1, Status: app.Succeeded, Result: result, Widest: 300, Widths: grid.WidthsUpTo(result, 300)}
+	state := app.State{Detail: app.Detail{Open: true, Run: run}}
+	if got := ansi.Strip(drawResults(state, 100, 5)); !strings.Contains(got, text) {
+		t.Errorf("got\n%s", got)
 	}
 }

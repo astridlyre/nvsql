@@ -9,7 +9,7 @@ const (
 	LoadingConnection Load = "connection"
 	LoadingNames      Load = "names" // of tables and so on
 	LoadingRows       Load = "rows"
-	LoadingIndexes    Load = "indexes"
+	LoadingDetail     Load = "detail" // indexes or a plan
 	LoadingDefinition Load = "definition"
 	LoadingExport     Load = "export" // rows on their way to a file
 )
@@ -31,7 +31,7 @@ var loads = map[Load]func(State) (id int, loading bool){
 	},
 	LoadingNames: func(s State) (int, bool) { return s.Connection.ID, s.Listing && s.Connection.Status == Connected },
 	LoadingRows:  func(s State) (int, bool) { return s.Run.ID, s.Run.active() },
-	LoadingIndexes: func(s State) (int, bool) {
+	LoadingDetail: func(s State) (int, bool) {
 		return s.Detail.Run.ID, s.Detail.Open && s.Detail.Run.active()
 	},
 	LoadingExport:     func(s State) (int, bool) { return s.Exporting.ID, s.Exporting.Active },

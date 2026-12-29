@@ -47,6 +47,23 @@ func TestEnterRuns(t *testing.T) {
 	}
 }
 
+func TestExplainKeys(t *testing.T) {
+	s := start(t, command)
+	s.Input("iselect 1;<CR>select 2;<Esc>")
+	for _, step := range []struct{ name, keys, want string }{
+		{"under the cursor", "1G0ge", "explain 0 false select 1;\nselect 2;"},
+		{"a selection", "2GVge", "explain 0 true select 2;"},
+	} {
+		s.Input(step.keys)
+		if got := s.asked(step.name); got != step.want {
+			t.Errorf("%s: got %q, want %q", step.name, got, step.want)
+		}
+		s.waitFor("normal mode after "+step.name, func() bool { return s.screen.Mode == "normal" })
+	}
+	s.Input("ggwdge") // still a motion after an operator
+	s.waitForUnlocked("the deleted text", func() bool { return s.buffer() == "selec;\nselect 2;" }, &[]string{})
+}
+
 // Enter has other jobs, which must keep working.
 func TestEnterElsewhere(t *testing.T) {
 	s := start(t, command)

@@ -20,25 +20,28 @@ local function warn(text)
   end)
 end
 
-local function run(text, cursor, selected)
-  vim.rpcnotify(channel, 'nvsql_run', text, cursor, selected)
-end
-
-vim.keymap.set('n', '<CR>', function()
-  if vim.bo.buftype ~= '' then -- the command-line window, quickfix and so on
-    return '<CR>'
+for _, map in ipairs({
+  { key = '<CR>', explain = false, does = 'Run' },
+  { key = 'ge', explain = true, does = 'Explain' },
+}) do
+  local function send(lines, cursor, selected)
+    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, map.explain)
   end
-  local row, column = unpack(vim.api.nvim_win_get_cursor(0))
-  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, true)
-  run(table.concat(lines, '\n'), vim.api.nvim_buf_get_offset(0, row - 1) + column, false)
-  return ''
-end, { expr = true, desc = 'Run the statement under the cursor' })
 
-vim.keymap.set('x', '<CR>', function()
-  local lines = vim.fn.getregion(vim.fn.getpos('v'), vim.fn.getpos('.'), { type = vim.fn.mode() })
-  run(table.concat(lines, '\n'), 0, true)
-  return '<Esc>'
-end, { expr = true, desc = 'Run the selection' })
+  vim.keymap.set('n', map.key, function()
+    if vim.bo.buftype ~= '' then -- the command-line window, quickfix and so on
+      return map.key
+    end
+    local row, column = unpack(vim.api.nvim_win_get_cursor(0))
+    send(vim.api.nvim_buf_get_lines(0, 0, -1, true), vim.api.nvim_buf_get_offset(0, row - 1) + column, false)
+    return ''
+  end, { expr = true, desc = map.does .. ' the statement under the cursor' })
+
+  vim.keymap.set('x', map.key, function()
+    send(vim.fn.getregion(vim.fn.getpos('v'), vim.fn.getpos('.'), { type = vim.fn.mode() }), 0, true)
+    return '<Esc>'
+  end, { expr = true, desc = map.does .. ' the selection' })
+end
 
 local function stamp(buffer)
   local file = vim.uv.fs_stat(vim.api.nvim_buf_get_name(buffer))

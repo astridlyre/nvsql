@@ -56,7 +56,9 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 			defer s.mu.Unlock()
 			s.splits = strings.Join(directions, "")
 		},
-		Run:      func(text string, cursor int, selected bool) { s.runs <- fmt.Sprint(cursor, selected, " ", text) },
+		Run: func(text string, cursor int, selected, explain bool) {
+			s.runs <- strings.Repeat("explain ", map[bool]int{true: 1}[explain]) + fmt.Sprint(cursor, selected, " ", text)
+		},
 		Hover:    func(id int, text string, cursor int) { s.hovers <- [2]any{id, text[:cursor] + "|" + text[cursor:]} },
 		Complete: func(id int, text string, cursor int) { s.asks <- [2]any{id, text[:cursor] + "|" + text[cursor:]} },
 		Exit:     func(err error) { s.exited <- err },

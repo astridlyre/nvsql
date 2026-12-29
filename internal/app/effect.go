@@ -107,6 +107,18 @@ type Copy struct {
 	Text string
 }
 
+// Explain asks how the database would carry out a statement. The answer is
+// Explained or ExplainFailed.
+type Explain struct {
+	ID         int
+	Connection int
+	Statement  string
+}
+
+// CancelExplain stops that. The answer is still ExplainFailed, or Explained if
+// it was too late.
+type CancelExplain struct{ ID int }
+
 // CountRows counts the rows of a result that wasn't read to its end. It gives way
 // to anything else in the session. The answer is RowsCounted, or nothing if it
 // can't tell in time.
@@ -161,6 +173,8 @@ func (Copy) isEffect()             {}
 func (LoadSchema) isEffect()       {}
 func (ShowDefinition) isEffect()   {}
 func (Inspect) isEffect()          {}
+func (Explain) isEffect()          {}
+func (CancelExplain) isEffect()    {}
 func (OfferCompletions) isEffect() {}
 func (OfferDescription) isEffect() {}
 func (OpenQueries) isEffect()      {}

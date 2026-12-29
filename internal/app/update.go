@@ -73,6 +73,10 @@ func handle(state State, event Event) (State, []Effect) {
 		return inspected(state, event)
 	case InspectionFailed:
 		return inspectionFailed(state, event), nil
+	case Explained:
+		return explained(state, event), nil
+	case ExplainFailed:
+		return explainFailed(state, event)
 	case CompletionRequested:
 		return state, offerCompletions(state, event)
 	case DescriptionRequested:
@@ -197,9 +201,7 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 // forEditor says whether Neovim gets the keys, though they may be bound.
 func forEditor(state State, action keymap.Action) bool {
 	return action == "" ||
-		action == keymap.RunStatement || // it knows whether Enter means that now
-		action == keymap.CloseTab ||
-		action == keymap.CancelQuery && !state.Run.active() && !state.Exporting.Active && !trying(state.Connection) ||
+		action == keymap.CancelQuery && !state.Run.active() && !state.Planning.Active && !state.Exporting.Active && !trying(state.Connection) ||
 		slices.Contains(state.Editor.Splits, splitDirections[action])
 }
 
@@ -296,19 +298,20 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		keymap.CursorLeft, keymap.CursorRight, keymap.CursorStart, keymap.CursorEnd:
 		return editName(state, action), nil
 	case keymap.CancelQuery:
-		if !state.Run.active() && state.Exporting.Active {
+		switch {
+		case state.Run.active():
+			return cancelQuery(state)
+		case state.Planning.Active:
+			return stopPlanning(state)
+		case state.Exporting.Active:
 			return state, []Effect{CancelExport{ID: state.Exporting.ID}}
 		}
-		if !state.Run.active() {
-			return giveUp(state)
-		}
-		return cancelQuery(state)
+		return giveUp(state)
 	case keymap.ConfirmRun:
 		return confirm(state)
 	case keymap.DeclineRun:
 		return decline(state), nil
-	case keymap.RunStatement: // Neovim answers with QueryRequested
-	case keymap.CloseTab: // Neovim does it
+	case keymap.RunStatement, keymap.ExplainStatement, keymap.CloseTab: // Neovim acts on these
 	case keymap.ShowKeys:
 		state.Keys = true
 	case keymap.GiveUp:
@@ -331,7 +334,7 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.ShowDefinition:
 		return inspect(state, Definition)
 	case keymap.CloseDetail:
-		return closeDetail(state), nil
+		return closeDetail(state)
 	case keymap.Submit:
 		return submitPassword(state)
 	case keymap.Cancel:

@@ -111,3 +111,19 @@ func TestPhrasesAreSQL(t *testing.T) {
 	dbtest.Phrases(t, syntax, parse)
 	dbtest.Snippets(t, syntax, parse)
 }
+
+func TestPlansAreTrees(t *testing.T) {
+	session, err := Adapter{}.Open(t.Context(), file(":memory:"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	steps, err := session.(db.Explainer).Explain(t.Context(), "select 1 union select 2")
+	deepest := 0
+	for _, step := range steps {
+		deepest = max(deepest, step.Depth)
+	}
+	if err != nil || len(steps) < 3 || steps[0].Depth != 0 || deepest != 2 {
+		t.Errorf("%v, %+v", err, steps)
+	}
+}

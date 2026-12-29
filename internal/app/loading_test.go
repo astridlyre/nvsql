@@ -23,7 +23,7 @@ func ticks(state State, limit int) (State, int) {
 
 func loaders(state State) []Load {
 	var shown []Load
-	for _, load := range []Load{LoadingConnection, LoadingNames, LoadingRows, LoadingIndexes, LoadingDefinition} {
+	for _, load := range []Load{LoadingConnection, LoadingNames, LoadingRows, LoadingDetail, LoadingDefinition} {
 		if _, ok := Loader(state, load); ok {
 			shown = append(shown, load)
 		}
@@ -53,9 +53,9 @@ func TestLoaders(t *testing.T) {
 		{"another list", from(keys("ctrl+l")...), []Load{LoadingNames}, []Event{listed, SchemaFailed{Connection: 1}}},
 		{"a query", from(request), []Load{LoadingRows}, []Event{QueryFinished{ID: 1}, QueryFailed{ID: 1}, QueryFailed{ID: 1, ConnectionLost: true}}},
 		{"cancelling", from(append([]Event{request}, keys("ctrl+w l ctrl+c")...)...), []Load{LoadingRows}, []Event{QueryFailed{ID: 1, Cancelled: true}}},
-		{"indexes", from(keys("j j i")...), []Load{LoadingIndexes}, []Event{Inspected{ID: 1}, InspectionFailed{ID: 1}, keys("esc")[0]}},
+		{"indexes", from(keys("j j i")...), []Load{LoadingDetail}, []Event{Inspected{ID: 1}, InspectionFailed{ID: 1}, keys("esc")[0]}},
 		{"a definition", from(keys("j j s")...), []Load{LoadingDefinition}, []Event{Inspected{ID: 1}, InspectionFailed{ID: 1}, keys("j")[0]}},
-		{"two at once", from(append(keys("j j i"), keys("ctrl+l")...)...), []Load{LoadingNames, LoadingIndexes}, nil},
+		{"two at once", from(append(keys("j j i"), keys("ctrl+l")...)...), []Load{LoadingNames, LoadingDetail}, nil},
 	} {
 		if !tt.state.Ticking {
 			t.Errorf("%s: no clock", tt.name)

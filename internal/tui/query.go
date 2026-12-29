@@ -16,6 +16,7 @@ type slot string
 
 const (
 	queries  slot = "query"
+	plans    slot = "plan"
 	exports  slot = "export"
 	counting slot = "count" // gives way to all others
 	checking slot = "check" // whether a connection works; over in a moment
@@ -115,6 +116,30 @@ func (s *shell) runQuery(effect app.RunQuery) tea.Cmd {
 			}
 		}
 		return app.QueryFinished{ID: effect.ID, Result: result, Took: took}
+	}
+}
+
+func (s *shell) explain(effect app.Explain) tea.Cmd {
+	explainer, ok := s.sessions[effect.Connection].(db.Explainer)
+	if !ok {
+		return func() tea.Msg {
+			return app.ExplainFailed{ID: effect.ID, Problem: "nvsql can't explain statements here"}
+		}
+	}
+	ctx, wait, end := s.begin(plans, effect.ID, effect.Connection)
+	return func() tea.Msg {
+		defer end()
+		wait()
+		begin := time.Now()
+		steps, err := explainer.Explain(ctx, effect.Statement)
+		s.config.Logger.Info("plan ended", "took", time.Since(begin), "steps", len(steps), "failed", err != nil)
+		if err != nil { // not logged, as it may quote the statement
+			return app.ExplainFailed{
+				ID: effect.ID, Problem: err.Error(),
+				Cancelled: errors.Is(err, context.Canceled), ConnectionLost: errors.Is(err, db.ErrSessionLost),
+			}
+		}
+		return app.Explained{ID: effect.ID, Steps: steps}
 	}
 }
 

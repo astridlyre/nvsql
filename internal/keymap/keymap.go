@@ -51,63 +51,64 @@ const (
 type Action string
 
 const (
-	FocusLeft       Action = "focus left"
-	FocusDown       Action = "focus down"
-	FocusUp         Action = "focus up"
-	FocusRight      Action = "focus right"
-	FocusPrevious   Action = "focus previous"
-	ToggleZoom      Action = "toggle zoom"
-	HidePane        Action = "hide pane"
-	OpenCommandLine Action = "open command line"
-	RestartEditor   Action = "restart editor"
-	SelectNext      Action = "select next"
-	SelectPrevious  Action = "select previous"
-	SelectFirst     Action = "select first"
-	SelectLast      Action = "select last"
-	SelectPageDown  Action = "select page down"
-	SelectPageUp    Action = "select page up"
-	Refresh         Action = "refresh"
-	ShowKeys        Action = "show keys"
-	Toggle          Action = "toggle"
-	Open            Action = "open"
-	Close           Action = "close"
-	ShowIndexes     Action = "show indexes"
-	ShowDefinition  Action = "show definition"
-	CloseDetail     Action = "close detail"
-	CloseTab        Action = "close tab" // carried out by Neovim
-	Choose          Action = "choose"
-	Submit          Action = "submit"
-	Cancel          Action = "cancel"
-	GiveUp          Action = "give up connecting"
-	EraseLetter     Action = "erase letter"
-	EraseAll        Action = "erase all"
-	NextColumn      Action = "next column"
-	PreviousColumn  Action = "previous column"
-	FirstColumn     Action = "first column"
-	LastColumn      Action = "last column"
-	CopyValue       Action = "copy value"
-	CopyJSON        Action = "copy row as JSON"
-	CopyCSV         Action = "copy row as CSV"
-	CopyNamedCSV    Action = "copy row as CSV with names"
-	RunStatement    Action = "run statement" // carried out by Neovim
-	CancelQuery     Action = "cancel query"
-	ConfirmRun      Action = "confirm run"
-	DeclineRun      Action = "decline run"
-	ExportJSON      Action = "export JSON"
-	ExportCSV       Action = "export CSV"
-	SaveFile        Action = "save file"
-	ReplaceFile     Action = "replace file"
-	KeepFile        Action = "keep file"
-	CancelSaving    Action = "cancel saving"
-	CompleteFolder  Action = "complete folder"
-	EraseNext       Action = "erase next letter"
-	EraseWord       Action = "erase word"
-	EraseBefore     Action = "erase before"
-	CursorLeft      Action = "cursor left"
-	CursorRight     Action = "cursor right"
-	CursorStart     Action = "cursor to start"
-	CursorEnd       Action = "cursor to end"
-	Quit            Action = "quit"
+	FocusLeft        Action = "focus left"
+	FocusDown        Action = "focus down"
+	FocusUp          Action = "focus up"
+	FocusRight       Action = "focus right"
+	FocusPrevious    Action = "focus previous"
+	ToggleZoom       Action = "toggle zoom"
+	HidePane         Action = "hide pane"
+	OpenCommandLine  Action = "open command line"
+	RestartEditor    Action = "restart editor"
+	SelectNext       Action = "select next"
+	SelectPrevious   Action = "select previous"
+	SelectFirst      Action = "select first"
+	SelectLast       Action = "select last"
+	SelectPageDown   Action = "select page down"
+	SelectPageUp     Action = "select page up"
+	Refresh          Action = "refresh"
+	ShowKeys         Action = "show keys"
+	Toggle           Action = "toggle"
+	Open             Action = "open"
+	Close            Action = "close"
+	ShowIndexes      Action = "show indexes"
+	ShowDefinition   Action = "show definition"
+	CloseDetail      Action = "close detail"
+	CloseTab         Action = "close tab" // carried out by Neovim
+	Choose           Action = "choose"
+	Submit           Action = "submit"
+	Cancel           Action = "cancel"
+	GiveUp           Action = "give up connecting"
+	EraseLetter      Action = "erase letter"
+	EraseAll         Action = "erase all"
+	NextColumn       Action = "next column"
+	PreviousColumn   Action = "previous column"
+	FirstColumn      Action = "first column"
+	LastColumn       Action = "last column"
+	CopyValue        Action = "copy value"
+	CopyJSON         Action = "copy row as JSON"
+	CopyCSV          Action = "copy row as CSV"
+	CopyNamedCSV     Action = "copy row as CSV with names"
+	RunStatement     Action = "run statement"     // carried out by Neovim
+	ExplainStatement Action = "explain statement" // carried out by Neovim
+	CancelQuery      Action = "cancel query"
+	ConfirmRun       Action = "confirm run"
+	DeclineRun       Action = "decline run"
+	ExportJSON       Action = "export JSON"
+	ExportCSV        Action = "export CSV"
+	SaveFile         Action = "save file"
+	ReplaceFile      Action = "replace file"
+	KeepFile         Action = "keep file"
+	CancelSaving     Action = "cancel saving"
+	CompleteFolder   Action = "complete folder"
+	EraseNext        Action = "erase next letter"
+	EraseWord        Action = "erase word"
+	EraseBefore      Action = "erase before"
+	CursorLeft       Action = "cursor left"
+	CursorRight      Action = "cursor right"
+	CursorStart      Action = "cursor to start"
+	CursorEnd        Action = "cursor to end"
+	Quit             Action = "quit"
 )
 
 // Binding maps key sequences to an action. Keys use Bubble Tea's names, and
@@ -119,6 +120,7 @@ type Binding struct {
 	Action Action
 	Help   string
 	Hint   bool // worth showing all the time
+	Inside bool // Neovim gets the keys and acts on them; we only describe them
 }
 
 // Entry describes one or more bindings that belong together.
@@ -245,8 +247,9 @@ var Default = []Binding{
 	{In: tree, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results"},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
-	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true},
-	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true},
+	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: true},
+	{In: []Context{Query}, Keys: []string{"ge"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: true},
+	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: true},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
 	{In: []Context{Query, Reading, Grid, Detail}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
@@ -312,7 +315,7 @@ func Resolve(bindings []Binding, in Context, pending, key string) Match {
 	typed := strings.TrimPrefix(pending+" "+key, " ")
 	unfinished := false
 	for _, binding := range bindings {
-		if !binding.appliesIn(in) {
+		if !binding.appliesIn(in) || binding.Inside {
 			continue
 		}
 		if slices.Contains(binding.Keys, typed) {

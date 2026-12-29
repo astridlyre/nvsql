@@ -57,6 +57,7 @@ type State struct {
 
 	Saving    Saving    // the prompt for the name of a file
 	Exporting Exporting // the last export
+	Planning  Planning  // the last plan
 	Questions int       // about files so far; the number is the ID of the last
 
 	Waits   map[Load]Wait // for what is loading

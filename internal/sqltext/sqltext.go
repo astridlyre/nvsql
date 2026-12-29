@@ -33,6 +33,8 @@ type Syntax struct {
 	// Reading are the statements that change nothing, by their first word or
 	// two, each with the words that make an exception of it.
 	Reading map[string][]string
+	// Explained are the statements that have a plan, by their first word.
+	Explained []string
 }
 
 // Snippet is a piece of SQL to fill in.

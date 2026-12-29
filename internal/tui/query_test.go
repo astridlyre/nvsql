@@ -178,3 +178,35 @@ func TestInspectionProblems(t *testing.T) {
 	term.typeKeys("jjjs")
 	term.waitFor("no privilege")
 }
+
+func TestExplainEndToEnd(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys("iselect secret_thing" + esc)
+	term.waitFor("select secret_thing")
+	term.typeKeys("ge")
+	term.waitFor("Table scan on secret_thing")
+	if fake.saw("run select")("") {
+		t.Error("the statement ran")
+	}
+
+	// A slow one can be stopped, and leaves the session to the next query.
+	term.typeKeys("ccselect wait" + esc + "ge")
+	term.waitFor("ctrl+c cancels")
+	term.typeKeys("\x03")
+	term.waitFor("Cancelled")
+	term.typeKeys("\r")
+	term.waitFor("hello")
+
+	// Leaving stops it, and waits for that.
+	term.typeKeys("ge")
+	term.wait("the plan", func(string) bool { return strings.Count(strings.Join(fake.seen(), "\n"), "explain select wait") == 2 })
+	term.typeKeys(":qa!\r")
+	term.waitForExit()
+	if events := strings.Join(fake.seen(), ", "); !strings.HasSuffix(events, "stopped work, close work") {
+		t.Errorf("events: %s", events)
+	}
+	if strings.Contains(term.logs.String(), "secret_thing") {
+		t.Errorf("the log contains SQL:\n%s", term.logs)
+	}
+}

@@ -29,6 +29,7 @@ var syntax = sqltext.Syntax{
 	Snippets:     snippets,
 	Reshaping:    reshaping,
 	Reading:      reading,
+	Explained:    explained,
 }
 
 // counted are the statements that set the number of changed rows.

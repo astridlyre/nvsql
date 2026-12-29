@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -26,7 +27,11 @@ func drawResults(state app.State, width, height int) string {
 	message := runMessages[run.Status]
 	switch {
 	case state.Detail.Open && run.Status == app.Running:
-		message = loading(state, app.LoadingIndexes, "Loading")
+		text := "Loading"
+		if state.Planning.Active && state.Planning.ID == run.ID {
+			text = "Planning, ctrl+c cancels"
+		}
+		message = loading(state, app.LoadingDetail, text)
 	case run.Status == app.Running:
 		message = loading(state, app.LoadingRows, "Running, ctrl+c cancels")
 	case run.Status == app.Cancelling: // the user wants to know at once
@@ -107,7 +112,7 @@ func drawTable(run app.Run, look tableLook, width, height int, focused bool) str
 			case value.Kind == db.Null:
 				s = null
 			}
-			cells = append(cells, s.Render(cell(grid.Text(value), run.Widths[x], value.Kind == db.Number)))
+			cells = append(cells, s.Render(cell(grid.TextUpTo(value, cmp.Or(run.Widest, grid.MaxWidth)), run.Widths[x], value.Kind == db.Number)))
 		}
 		lines = append(lines, joinCells(cells, text, width))
 	}

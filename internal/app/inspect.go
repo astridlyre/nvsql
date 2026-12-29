@@ -23,11 +23,12 @@ type Question struct {
 	Answered bool
 }
 
-// Detail is what the results pane shows about a table, in place of the last
-// result, which stays as it is.
+// Detail is what the results pane shows about a table or a statement, in place
+// of the last result, which stays as it is.
 type Detail struct {
 	Open  bool
 	Title string
+	From  Pane // where the user asked for it
 	Run   Run
 }
 
@@ -57,16 +58,18 @@ func inspect(state State, aspect Aspect) (State, []Effect) {
 	}
 	object := db.Object{Namespace: node.Namespace, Kind: groupOf(node).kind, Name: node.Name}
 	state.Asked = Question{ID: state.Asked.ID + 1, Node: node, Aspect: aspect}
+	effects := []Effect{Inspect{ID: state.Asked.ID, Connection: state.Connection.ID, Object: object, Aspect: aspect}}
 	if aspect == Indexes {
-		state = openDetail(state, object)
+		planning, stop := stopPlanning(state)
+		state, effects = openDetail(planning, object), append(effects, stop...)
 	}
-	return state, []Effect{Inspect{ID: state.Asked.ID, Connection: state.Connection.ID, Object: object, Aspect: aspect}}
+	return state, effects
 }
 
 // openDetail makes room for the answer. The focus stays, so that the next table
 // is only a key away.
 func openDetail(state State, object db.Object) State {
-	state.Detail = Detail{Open: true, Title: object.Name + "  indexes", Run: Run{ID: state.Asked.ID, Status: Running}}
+	state.Detail = Detail{Open: true, Title: object.Name + "  indexes", From: Sidebar, Run: Run{ID: state.Asked.ID, Status: Running}}
 	state.ResultsHidden = false
 	if _, visible := insideOf(state, Results); !visible {
 		return focus(state, Results)
@@ -117,16 +120,17 @@ func inspectionFailed(state State, event InspectionFailed) State {
 
 // closeDetail goes back to the last result. Without one the pane has nothing
 // left to show.
-func closeDetail(state State) State {
+func closeDetail(state State) (State, []Effect) {
 	if !state.Detail.Open {
-		return state
+		return state, nil
 	}
+	state, effects := stopPlanning(state)
 	state.Detail.Open = false
 	if state.Run.Status != NotRun {
-		return state
+		return state, effects
 	}
 	if state.Focus == Results {
-		state = focus(state, Sidebar)
+		state = focus(state, state.Detail.From)
 	}
-	return setHidden(state, Results, true)
+	return setHidden(state, Results, true), effects
 }

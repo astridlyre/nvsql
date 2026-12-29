@@ -188,6 +188,12 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.CancelQuery:
 		s.log(effect)
 		s.cancel(queries, effect.ID)
+	case app.Explain:
+		s.log(effect)
+		return s.explain(effect)
+	case app.CancelExplain:
+		s.log(effect)
+		s.cancel(plans, effect.ID)
 	case app.CountRows:
 		s.log(effect)
 		return s.countRows(effect)
@@ -232,8 +238,8 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		Hover: func(id int, text string, cursor int) {
 			s.send(app.DescriptionRequested{ID: id, Text: text, Cursor: cursor})
 		},
-		Run: func(text string, cursor int, selected bool) {
-			s.send(app.QueryRequested{Text: text, Cursor: cursor, Selected: selected})
+		Run: func(text string, cursor int, selected, explain bool) {
+			s.send(app.QueryRequested{Text: text, Cursor: cursor, Selected: selected, Explain: explain})
 		},
 		Exit: func(err error) { s.send(exited(err)) },
 	}, s.config.Logger)

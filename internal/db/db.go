@@ -49,6 +49,25 @@ type Inspector interface {
 	Definition(ctx context.Context, object Object) (string, error)
 }
 
+// Explainer is a Session that can say how it would carry out a statement. It is
+// optional.
+type Explainer interface {
+	// Explain needs the session to itself, like Run, and can be stopped like it.
+	// It changes nothing, but a database may work out parts of the statement
+	// while it plans, so it can take a while.
+	Explain(ctx context.Context, statement string) ([]Step, error)
+}
+
+// Step is a part of a plan. It gets its rows from the steps right below it that
+// are one deeper.
+type Step struct {
+	Depth int
+	Text  string
+	// Rows and Cost are estimates, for one time that the step is carried out.
+	// They are numbers, or null if the database doesn't tell.
+	Rows, Cost Value
+}
+
 // Streamer is a Session that can hand over a result of any size. It is
 // optional.
 type Streamer interface {

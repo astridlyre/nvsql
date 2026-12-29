@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,7 +40,7 @@ func (f *fakeDB) saw(event string) func(string) bool {
 }
 
 func (f *fakeDB) Describe() db.Description {
-	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Reading: map[string][]string{"many": nil, "slowly": nil}}}
+	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Reading: map[string][]string{"many": nil, "slowly": nil}, Explained: []string{"select"}}}
 }
 
 func (f *fakeDB) Open(ctx context.Context, target db.Target) (db.Session, error) {
@@ -90,6 +91,24 @@ func (s fakeSession) Run(ctx context.Context, statement string, _ db.Limit) (db.
 	result := db.Result{Columns: []string{"greeting"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "hello"}}}}
 	result.Truncated = statement == "many" || statement == "slowly"
 	return result, nil
+}
+
+func (f *fakeDB) seen() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.events)
+}
+
+// Explain has a plan for everything, but for "select wait" only once it is cancelled.
+func (s fakeSession) Explain(ctx context.Context, statement string) ([]db.Step, error) {
+	s.db.record("explain " + statement)
+	if statement == "select wait" {
+		<-ctx.Done()
+		time.Sleep(50 * time.Millisecond)
+		s.db.record("stopped " + s.name)
+		return nil, ctx.Err()
+	}
+	return []db.Step{{Text: "Table scan on " + strings.TrimPrefix(statement, "select ")}}, nil
 }
 
 // Stream gives "many" 5,000 rows; "slowly" goes on until it is cancelled.

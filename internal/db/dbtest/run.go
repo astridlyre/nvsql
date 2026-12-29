@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -246,6 +247,81 @@ func (s Subject) knowsFilledColumns(t *testing.T) {
 			t.Errorf("%s: filled = %v", column.Name, column.Filled)
 		}
 	}
+}
+
+// explains applies to adapters that can show a plan.
+func (s Subject) explains(t *testing.T) {
+	session := s.session(t)
+	explained := s.Adapter.Describe().Syntax.Explained
+	explainer, ok := session.db.(db.Explainer)
+	if !ok {
+		if len(explained) > 0 {
+			t.Error("says that it can explain, but it can't")
+		}
+		t.Skip("can't explain")
+	}
+	// Only this session can see the table.
+	session.must("create temporary table nvsql_plans (id integer not null primary key, n integer)", plenty)
+	session.must("insert into nvsql_plans values (1, 1), (2, 2), (3, 3)", plenty)
+	for word, statement := range map[string]string{
+		"select":  "select * from nvsql_plans where n = 2 order by n",
+		"with":    "with x as (select 1 as a) select * from nvsql_plans, x where nvsql_plans.n = x.a",
+		"update":  "-- with a comment\nupdate nvsql_plans set n = 7 where n > 1",
+		"delete":  "delete from nvsql_plans where n = 2",
+		"insert":  "insert into nvsql_plans select 4, 4",
+		"replace": "replace into nvsql_plans select 1, 5",
+		"values":  "",
+		"table":   "table nvsql_plans",
+	} {
+		if statement == "" || !slices.Contains(explained, word) {
+			continue
+		}
+		steps, err := explainer.Explain(timeout(t), statement)
+		if err != nil || len(steps) == 0 {
+			t.Errorf("%s: %v, %+v", word, err, steps)
+			continue
+		}
+		depth, named := -1, false
+		for _, step := range steps {
+			if step.Depth < 0 || step.Depth > depth+1 || step.Text == "" || strings.ContainsAny(step.Text, "\n\r") {
+				t.Errorf("%s: step %+v after depth %d", word, step, depth)
+			}
+			for _, value := range []db.Value{step.Rows, step.Cost} {
+				if _, err := strconv.ParseFloat(value.Text, 64); value.Kind != db.Null && (value.Kind != db.Number || err != nil) {
+					t.Errorf("%s: %+v is no number", word, value)
+				}
+			}
+			depth, named = step.Depth, named || strings.Contains(step.Text, "nvsql_plans")
+		}
+		if !named && word != "insert" && word != "replace" {
+			t.Errorf("%s: no step names the table: %+v", word, steps)
+		}
+	}
+	for _, word := range []string{"select", "update", "delete"} {
+		if !slices.Contains(explained, word) {
+			t.Errorf("can't explain %s", word)
+		}
+	}
+	if got := session.must("select sum(n) from nvsql_plans", plenty); got.Rows[0][0].Text != "6" {
+		t.Errorf("explaining changed something: the sum is %+v", got.Rows[0][0])
+	}
+	// Explaining is not running.
+	begin := time.Now()
+	if _, err := explainer.Explain(timeout(t), s.Slow); err != nil || time.Since(begin) > 2*time.Second {
+		t.Errorf("a slow query: %v after %v", err, time.Since(begin))
+	}
+	if _, err := explainer.Explain(timeout(t), "select * from nvsql_no_such_table"); err == nil || errors.Is(err, db.ErrSessionLost) {
+		t.Errorf("a mistake: %v", err)
+	}
+	if _, err := explainer.Explain(timeout(t), "delete from nvsql_plans; delete from nvsql_plans"); err == nil {
+		t.Error("two statements at once were accepted")
+	}
+	cancelled, stop := context.WithCancel(t.Context())
+	stop()
+	if _, err := explainer.Explain(cancelled, "select 1"); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled: %v", err)
+	}
+	session.must("select n from nvsql_plans", plenty) // still the same session
 }
 
 // inspectsTables applies to adapters that can say more about a table.

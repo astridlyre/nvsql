@@ -10,6 +10,7 @@ import (
 type Next struct {
 	Statement string // changes nothing, so it can run without another look
 	Held      bool   // there was one that may change something, and it won't run
+	Plan      string // the statement to explain
 	Aspect    Aspect // to show of Node
 	Node      Node
 }
@@ -24,7 +25,8 @@ var retries = []time.Duration{0, time.Second, 3 * time.Second, 10 * time.Second,
 // busy says whether something uses the session, which then finds out by itself
 // that the connection is gone.
 func busy(state State) bool {
-	return state.Run.active() || state.Exporting.Active && state.Exporting.Connection == state.Connection.ID
+	return state.Run.active() || state.Planning.Active && state.Planning.Connection == state.Connection.ID ||
+		state.Exporting.Active && state.Exporting.Connection == state.Connection.ID
 }
 
 func checkConnection(state State, id int) []Effect {
@@ -105,6 +107,8 @@ func reopened(state State, next Next) (State, []Effect) {
 		state.Notice = "Reconnected, but not run: this session has no transaction or temporary tables yet."
 	case next.Statement != "":
 		return run(state, next.Statement)
+	case next.Plan != "":
+		return explain(state, next.Plan)
 	case next.Aspect != "" && state.Focus == Sidebar && state.Selected == next.Node:
 		return inspect(state, next.Aspect)
 	}

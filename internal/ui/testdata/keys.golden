@@ -11,10 +11,10 @@
   :         command line
   ctrl+q    quit             While a query runs      Query
                              ctrl+c  cancel          enter  run
-  Lists and results
-  j/k            down, up    Connections             Definition
-  g g            first       enter   connect         q  close
-  G              last        ctrl+c  stop
+  Lists and results                                  ge     explain
+  j/k            down, up    Connections
+  g g            first       enter   connect         Definition
+  G              last        ctrl+c  stop            q  close
   ctrl+d/ctrl+u  half page   ctrl+l  refresh names
 
 

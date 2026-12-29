@@ -22,15 +22,18 @@ const Gap = 3
 const Pad = 1
 
 // Text shows a value on one line of at most MaxWidth cells.
-func Text(value db.Value) string {
+func Text(value db.Value) string { return TextUpTo(value, MaxWidth) }
+
+// TextUpTo is like Text, for another width.
+func TextUpTo(value db.Value, width int) string {
 	switch value.Kind {
 	case db.Null:
 		return "NULL"
 	case db.Binary:
-		return shorten("0x" + hex.EncodeToString([]byte(clip(value.Text, MaxWidth))))
+		return shorten("0x"+hex.EncodeToString([]byte(clip(value.Text, width))), width)
 	case db.Text, db.Number:
 	}
-	return shorten(Clean(clip(value.Text, clipBytes)))
+	return shorten(Clean(clip(value.Text, clipBytes)), width)
 }
 
 // Whole returns all of a value, for use elsewhere. It is not safe to print.
@@ -51,7 +54,7 @@ const clipBytes = 2048
 // clip keeps the cost of a huge value down.
 func clip(text string, length int) string { return text[:min(len(text), length)] }
 
-func shorten(text string) string { return ansi.Truncate(text, MaxWidth, "…") }
+func shorten(text string, width int) string { return ansi.Truncate(text, width, "…") }
 
 // Clean makes text from a database safe to print. Raw control characters could
 // move the cursor or reprogram the terminal.
@@ -70,14 +73,17 @@ func Clean(text string) string {
 }
 
 // Widths returns the width of each column.
-func Widths(result db.Result) []int {
+func Widths(result db.Result) []int { return WidthsUpTo(result, MaxWidth) }
+
+// WidthsUpTo is like Widths, for wider or narrower columns.
+func WidthsUpTo(result db.Result, width int) []int {
 	widths := make([]int, len(result.Columns))
 	for i, name := range result.Columns {
 		widths[i] = max(ansi.StringWidth(Text(db.Value{Kind: db.Text, Text: name})), 1)
 	}
 	for _, row := range result.Rows {
 		for i, value := range row {
-			widths[i] = max(widths[i], ansi.StringWidth(Text(value)))
+			widths[i] = max(widths[i], ansi.StringWidth(TextUpTo(value, width)))
 		}
 	}
 	return widths

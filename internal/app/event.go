@@ -79,6 +79,21 @@ type QueryRequested struct {
 	Text     string
 	Cursor   int  // byte offset in Text
 	Selected bool // Text is a selection, to be run as it is
+	Explain  bool // show the plan instead
+}
+
+// Explained answers Explain.
+type Explained struct {
+	ID    int
+	Steps []db.Step
+}
+
+// ExplainFailed reports that there is no plan.
+type ExplainFailed struct {
+	ID             int
+	Problem        string
+	Cancelled      bool
+	ConnectionLost bool
 }
 
 // QueryFinished reports the result of a query.
@@ -205,6 +220,8 @@ func (EditorReading) isEvent()        {}
 func (DefinitionClosed) isEvent()     {}
 func (SchemaFailed) isEvent()         {}
 func (Inspected) isEvent()            {}
+func (Explained) isEvent()            {}
+func (ExplainFailed) isEvent()        {}
 func (InspectionFailed) isEvent()     {}
 func (CompletionRequested) isEvent()  {}
 func (DescriptionRequested) isEvent() {}

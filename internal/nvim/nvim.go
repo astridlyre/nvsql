@@ -44,8 +44,8 @@ type Handlers struct {
 	Reading func(reading bool)
 	// Closed reports that the user closed that tab.
 	Closed func()
-	Colors func(palette bool)                           // use the palette styles, or the exact ones
-	Run    func(text string, cursor int, selected bool) // the user asked to run this
+	Colors func(palette bool)                                    // use the palette styles, or the exact ones
+	Run    func(text string, cursor int, selected, explain bool) // the user asked to run this, or for its plan
 	// Hover asks what the name under the cursor is. Editor.Describe answers.
 	Hover func(id int, text string, cursor int)
 	// Complete asks for suggestions. Editor.Complete answers.
@@ -322,11 +322,11 @@ func (e *Editor) hovered(id int, text string, cursor int) {
 	}
 }
 
-func (e *Editor) run(text string, cursor int, selected bool) {
+func (e *Editor) run(text string, cursor int, selected, explain bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !e.exited {
-		e.handlers.Run(text, cursor, selected)
+		e.handlers.Run(text, cursor, selected, explain)
 	}
 }
 
