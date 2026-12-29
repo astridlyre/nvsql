@@ -21,6 +21,10 @@ type Subject struct {
 	Good db.Target
 	// Broken are targets that can't work, for reasons other than the password.
 	Broken map[string]db.Target
+	// Values are queries for a single value, and what they must give.
+	Values map[string]db.Value
+	// Slow runs for many seconds. Endless gives more rows than anyone can read.
+	Slow, Endless string
 }
 
 // Run checks an adapter against the contract in package db.
@@ -30,6 +34,12 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("wrong password", subject.rejectsPassword)
 	t.Run("broken targets", subject.reportsBroken)
 	t.Run("cancelled", subject.honoursCancel)
+	t.Run("values", subject.keepsValues)
+	t.Run("session", subject.keepsSession)
+	t.Run("limits", subject.stopsAtLimits)
+	t.Run("cancelled query", subject.cancelsQueries)
+	t.Run("cancelling at any moment", subject.cancelsCleanly)
+	t.Run("errors", subject.reportsErrors)
 }
 
 // Describes checks an adapter's description. It needs no database.

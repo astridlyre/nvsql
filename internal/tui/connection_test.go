@@ -61,6 +61,22 @@ type fakeSession struct {
 }
 
 func (s fakeSession) Ping(context.Context) error { return nil }
+
+// Run answers "rows"; "wait" lasts until it is cancelled, "gone" ends the session.
+func (s fakeSession) Run(ctx context.Context, statement string, _ db.Limit) (db.Result, error) {
+	s.db.record("run " + statement)
+	switch statement {
+	case "wait":
+		<-ctx.Done()
+		time.Sleep(50 * time.Millisecond)
+		s.db.record("stopped " + s.name)
+		return db.Result{}, ctx.Err()
+	case "gone":
+		return db.Result{}, errors.Join(errors.New("server has gone"), db.ErrSessionLost)
+	}
+	return db.Result{Columns: []string{"greeting"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "hello"}}}}, nil
+}
+
 func (s fakeSession) Close() error {
 	s.db.record("close " + s.name)
 	return nil

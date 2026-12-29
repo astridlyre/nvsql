@@ -5,6 +5,8 @@ package db
 import (
 	"context"
 	"errors"
+
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 // Adapter connects to one kind of database.
@@ -20,6 +22,13 @@ type Adapter interface {
 // the next one finds.
 type Session interface {
 	Ping(ctx context.Context) error
+	// Run runs exactly one statement, once. It reads rows up to the limit and
+	// leaves the rest, without waiting for them.
+	//
+	// Cancelling ctx stops the statement but keeps the session, and gives an
+	// error that is ctx.Err(). A change that was complete by then is reported
+	// as a success. ErrSessionLost means that the session is of no more use.
+	Run(ctx context.Context, statement string, limit Limit) (Result, error)
 	// Close may be called more than once.
 	Close() error
 }
@@ -27,11 +36,45 @@ type Session interface {
 // ErrPasswordRejected means that another password might work.
 var ErrPasswordRejected = errors.New("password rejected")
 
+// ErrSessionLost means that only a new session can help.
+var ErrSessionLost = errors.New("connection lost")
+
+// Limit says when to stop reading rows, whichever comes first.
+type Limit struct{ Rows, Bytes int }
+
+// Result is what a statement gave.
+type Result struct {
+	Columns   []string // none if the statement returns no rows
+	Rows      [][]Value
+	Truncated bool  // there were more rows
+	Affected  int64 // rows changed, or Unknown
+}
+
+// Unknown stands for a number of rows the database doesn't tell.
+const Unknown = -1
+
+// Kind is the sort of value, as far as showing it is concerned.
+type Kind uint8
+
+const (
+	Null   Kind = iota
+	Text        // also dates, JSON and whatever else reads as text
+	Number      // written out in full, so that no digit gets lost
+	Binary      // the raw bytes
+)
+
+// Value is one field of a row.
+type Value struct {
+	Kind Kind
+	Text string
+}
+
 // Description is what the rest of nvsql knows about an adapter.
 type Description struct {
 	Name     string // as written in the config file
 	Fields   []Field
 	Password bool // whether connecting takes a password
+	Syntax   sqltext.Syntax
 }
 
 // Field is one setting of a connection.

@@ -172,7 +172,7 @@ func TestEditingInTheQueryPane(t *testing.T) {
 
 	term.typeKeys(esc)
 	term.wait("normal mode", func(s string) bool {
-		return !strings.Contains(s, "-- INSERT --") && strings.Contains(s, " QUERY  ctrl+w")
+		return !strings.Contains(s, "-- INSERT --") && strings.Contains(s, " QUERY  enter run")
 	})
 	term.typeKeys(ctrlW + "h")
 	term.waitFor(" SIDEBAR ")

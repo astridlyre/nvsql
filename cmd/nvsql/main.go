@@ -20,13 +20,14 @@ import (
 	"flat9.dev/nvsql/internal/keyring"
 	"flat9.dev/nvsql/internal/logfile"
 	"flat9.dev/nvsql/internal/mysql"
+	"flat9.dev/nvsql/internal/sqlite"
 	"flat9.dev/nvsql/internal/tui"
 )
 
 const version = "dev"
 
 // adapters lists the databases nvsql can talk to.
-var adapters = []db.Adapter{mysql.Adapter{}}
+var adapters = []db.Adapter{mysql.Adapter{}, sqlite.Adapter{}}
 
 // world is everything run needs from outside, so that tests can replace it.
 type world struct {
@@ -88,6 +89,9 @@ func start(w world) error {
 	}
 	state := app.New(settings.Profiles...)
 	state.ConfigPath = path
+	if state.QueryDir, err = config.QueryDir(w.getenv); err != nil {
+		return err
+	}
 	return w.startTUI(state, settings.Editor.Command(w.getenv("HOME")))
 }
 

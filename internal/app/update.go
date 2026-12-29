@@ -38,7 +38,7 @@ const openCommandLine = `<C-\><C-n>:`
 func Update(state State, event Event) (State, []Effect) {
 	state, effects := handle(state, event)
 	state, sizing := fitEditor(state)
-	return state, append(effects, sizing...)
+	return fitResults(state), append(effects, sizing...)
 }
 
 func handle(state State, event Event) (State, []Effect) {
@@ -68,6 +68,12 @@ func handle(state State, event Event) (State, []Effect) {
 		return connectionOpened(state, event)
 	case ConnectionRefused:
 		return connectionRefused(state, event), nil
+	case QueryRequested:
+		return requestQuery(state, event)
+	case QueryFinished:
+		return queryFinished(state, event), nil
+	case QueryFailed:
+		return queryFailed(state, event)
 	case EditorExited:
 		if event.Problem == "" {
 			return state, []Effect{Exit{}}
@@ -88,7 +94,7 @@ func fitEditor(state State) (State, []Effect) {
 	switch state.Editor.Status {
 	case EditorIdle:
 		state.Editor.Status, state.Editor.Size = EditorRunning, size
-		return state, []Effect{StartEditor{Size: size}}
+		return state, append([]Effect{StartEditor{Size: size}}, openQueries(state)...)
 	case EditorRunning:
 		state.Editor.Size = size
 		return state, []Effect{ResizeEditor{Size: size}}
@@ -98,16 +104,13 @@ func fitEditor(state State) (State, []Effect) {
 }
 
 func editorSize(state State) (Size, bool) {
-	for _, region := range Layout(state) {
-		if inside := region.Inside(); region.Pane == Query && inside.Width > 0 && inside.Height > 0 {
-			return Size{Width: inside.Width, Height: inside.Height}, true
-		}
-	}
-	return Size{}, false
+	inside, visible := insideOf(state, Query)
+	return Size{Width: inside.Width, Height: inside.Height}, visible && inside.Width > 0 && inside.Height > 0
 }
 
 func pressKey(state State, event KeyPressed) (State, []Effect) {
 	key := event.Key
+	state.Notice = ""
 	typed := []string{key}
 	if state.PendingKeys != "" {
 		typed = append(strings.Split(state.PendingKeys, " "), key)
@@ -119,12 +122,20 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 	switch {
 	case match.Pending != "":
 		return state, nil
-	case editorHasFocus(state) && (match.Action == "" || slices.Contains(state.Editor.Splits, splitDirections[match.Action])):
+	case editorHasFocus(state) && forEditor(state, match.Action):
 		return state, sendKeys(typed)
 	case context == keymap.Prompt && match.Action == "":
 		return typePassword(state, event.Text), nil
 	}
 	return act(state, match.Action)
+}
+
+// forEditor says whether Neovim gets the keys, though they may be bound.
+func forEditor(state State, action keymap.Action) bool {
+	return action == "" ||
+		action == keymap.RunStatement || // it knows whether Enter means that now
+		action == keymap.CancelQuery && !state.Run.active() ||
+		slices.Contains(state.Editor.Splits, splitDirections[action])
 }
 
 // sendKeys passes keys on to Neovim, leaving out any it has no name for.
@@ -151,7 +162,10 @@ func KeyContext(state State) keymap.Context {
 	case state.Focus == Sidebar:
 		return keymap.List
 	case state.Focus == Results:
-		return keymap.Panel
+		if state.Run.active() {
+			return keymap.Waiting
+		}
+		return keymap.Grid
 	case state.Editor.Status != EditorRunning:
 		return keymap.Stopped
 	case slices.Contains(commandModes, state.Editor.Screen.Mode):
@@ -182,7 +196,12 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		state.Editor = Editor{} // idle, so fitEditor starts it
 	case keymap.SelectNext, keymap.SelectPrevious, keymap.SelectFirst, keymap.SelectLast,
 		keymap.SelectPageDown, keymap.SelectPageUp:
-		return selectProfile(state, action), nil
+		return moveSelection(state, action), nil
+	case keymap.NextColumn, keymap.PreviousColumn, keymap.FirstColumn, keymap.LastColumn:
+		return moveColumn(state, action), nil
+	case keymap.CancelQuery:
+		return cancelQuery(state)
+	case keymap.RunStatement: // Neovim answers with QueryRequested
 	case keymap.Choose:
 		return connect(state)
 	case keymap.Submit:

@@ -139,3 +139,14 @@ func TestEditorCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestQueryDir(t *testing.T) {
+	for _, tt := range []struct{ data, home, want string }{
+		{"/data", "/home/me", "/data/nvsql/queries"}, {"", "/home/me", "/home/me/.local/share/nvsql/queries"}, {"relative", "/home/me", "/home/me/.local/share/nvsql/queries"}, {"", "", ""},
+	} {
+		got, err := QueryDir(func(key string) string { return map[string]string{"XDG_DATA_HOME": tt.data, "HOME": tt.home}[key] })
+		if got != tt.want || (err == nil) != (tt.want != "") {
+			t.Errorf("%+v: %q, %v", tt, got, err)
+		}
+	}
+}

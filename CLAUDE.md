@@ -53,12 +53,15 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/tui` | shell | Turns Bubble Tea messages into events, runs effects |
 | `internal/nvim` | shell | Runs Neovim and talks to it over RPC |
 | `internal/mysql` | shell | Database adapter for MySQL |
+| `internal/sqlite` | shell | Database adapter for SQLite; thin for now |
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
 | `internal/logfile` | shell | Opens the log file |
 | `internal/app` | pure | State, events, effects, `Update`, pane layout |
 | `internal/cli` | pure | Options table, argument parsing, usage text |
 | `internal/config` | pure | Parses and checks the config file |
 | `internal/db` | pure | What we need from any database; `dbtest` is the contract suite |
+| `internal/sqltext` | pure | Finds the statement under the cursor |
+| `internal/grid` | pure | Measures, scrolls and cleans tables of values |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
 | `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
 | `internal/vimkey` | pure | Translates key names to Neovim notation |
@@ -70,6 +73,15 @@ Create a package only when a test needs it.
 - Effects start in order, directly from Bubble Tea's `Update`. Never send input through a `tea.Cmd`: those run concurrently and would scramble the keys.
 - Never wait for Neovim to answer on the UI goroutine. At a "Press ENTER" prompt it answers nothing but key presses.
 - Neovim reports its splits, so `app.Update` can decide by itself whether `ctrl+w h` moves inside Neovim or to the next pane.
+
+- `queries.lua` decides what Enter means: only Neovim knows whether it is in the command-line window. It sends the text; `app` picks the statement and runs it.
+- Keys overtake other requests. Send a request that later keys depend on with `finish`, not `notify`.
+
+### Queries
+- `DELETE` runs without a confirmation, so never run a statement the cursor isn't clearly on. When in doubt, `sqltext.At` returns nothing.
+- One query runs at a time. Cancelling must keep the session, with its transaction and temporary tables; that's why the MySQL adapter sends `KILL QUERY` instead of cancelling the driver's context.
+- A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
+- Each connection has a file of queries that saves itself. Files the user opened are never touched.
 
 ### Database adapters
 Assume nothing about how a database behaves. Required operations stay minimal; everything else is an optional interface or data the adapter provides. No driver types leave an adapter, and every adapter passes one shared contract test suite.

@@ -15,6 +15,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 // Example is a config file that shows every setting.
@@ -39,6 +40,7 @@ type Profile struct {
 	Adapter  string
 	Fields   map[string]string // a value for every field the adapter has
 	Password bool              // whether connecting takes a password
+	Syntax   sqltext.Syntax    // how the adapter writes SQL
 }
 
 // Path returns where the config file lives, following the XDG rules.
@@ -50,6 +52,18 @@ func Path(getenv func(string) string) (string, error) {
 		return filepath.Join(home, ".config", "nvsql", "config.toml"), nil
 	}
 	return "", errors.New("find config file: neither XDG_CONFIG_HOME nor HOME is set")
+}
+
+// QueryDir returns where the queries of each connection are kept, following the
+// XDG rules.
+func QueryDir(getenv func(string) string) (string, error) {
+	if dir := getenv("XDG_DATA_HOME"); filepath.IsAbs(dir) {
+		return filepath.Join(dir, "nvsql", "queries"), nil
+	}
+	if home := getenv("HOME"); home != "" {
+		return filepath.Join(home, ".local", "share", "nvsql", "queries"), nil
+	}
+	return "", errors.New("find queries: neither XDG_DATA_HOME nor HOME is set")
 }
 
 // Command returns the command that starts Neovim for nvsql.
@@ -145,7 +159,7 @@ func parseProfile(settings map[string]any, adapters []db.Description) (Profile, 
 		return profile, append(errs, problem)
 	}
 	adapter := adapters[i]
-	profile.Password = adapter.Password
+	profile.Password, profile.Syntax = adapter.Password, adapter.Syntax
 
 	known := []string{"name", "adapter", "password"}
 	profile.Fields = make(map[string]string, len(adapter.Fields))

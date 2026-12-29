@@ -110,6 +110,7 @@ type shell struct {
 	// By connection id. Only touched from Bubble Tea's Update.
 	cancels  map[int]context.CancelFunc
 	sessions map[int]db.Session
+	query    *query // the last one started
 }
 
 // perform is where effects stop being data and become real work. It must not
@@ -135,6 +136,17 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.CloseConnection:
 		s.log(effect)
 		return s.closeConnection(effect.ID)
+	case app.OpenQueries:
+		s.log(effect)
+		if s.editor != nil { // it may have failed to start just now
+			s.editor.OpenQueries(effect.Path)
+		}
+	case app.RunQuery:
+		s.log(effect)
+		return s.runQuery(effect)
+	case app.CancelQuery:
+		s.log(effect)
+		s.cancelQuery(effect.ID)
 	case app.PasteText: // never logged
 		s.editor.Paste(effect.Text)
 	}
@@ -155,7 +167,10 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 			s.send(app.EditorRedrew{Changes: changes})
 		},
 		Splits: func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
-		Exit:   func(err error) { s.send(exited(err)) },
+		Run: func(text string, cursor int, selected bool) {
+			s.send(app.QueryRequested{Text: text, Cursor: cursor, Selected: selected})
+		},
+		Exit: func(err error) { s.send(exited(err)) },
 	}, s.config.Logger)
 	if err != nil {
 		return func() tea.Msg { return exited(err) }

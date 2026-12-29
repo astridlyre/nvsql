@@ -97,6 +97,9 @@ func TestStartsWithTheConfig(t *testing.T) {
 	if len(f.started.Profiles) != 1 || f.started.Profiles[0].Fields["port"] != "3306" {
 		t.Errorf("profiles = %+v", f.started.Profiles)
 	}
+	if want := "/home/me/.local/share/nvsql/queries"; f.started.QueryDir != want {
+		t.Errorf("queries in %q, want %q", f.started.QueryDir, want)
+	}
 	if want := []string{"nvim", "--embed", "-u", "/home/me/init.lua"}; !reflect.DeepEqual(f.editor, want) {
 		t.Errorf("editor = %q, want %q", f.editor, want)
 	}
@@ -153,7 +156,7 @@ func TestPasswordCommands(t *testing.T) {
 func TestExampleConfigIsValid(t *testing.T) {
 	file := config.Example
 	f, err := runWith(nil, &file, "")
-	if err != nil || len(f.started.Profiles) != 1 {
+	if err != nil || len(f.started.Profiles) != 2 {
 		t.Errorf("error %v", err)
 	}
 }

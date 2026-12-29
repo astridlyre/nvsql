@@ -1,0 +1,98 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/config"
+	"flat9.dev/nvsql/internal/db"
+)
+
+// ready is connected to "work", with the focus in Neovim.
+func ready(t *testing.T, fake *fakeDB) *terminal {
+	t.Helper()
+	term := openWith(t, fake, fakePasswords{"work": "letmein", "other": "letmein"})
+	term.typeKeys("\r")
+	term.waitFor("● work")
+	term.typeKeys(ctrlW + "l")
+	term.waitFor(" QUERY ")
+	return term
+}
+
+func TestRunAStatement(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys("iselect secret_thing;" + esc)
+	term.waitFor("select secret_thing;")
+	term.typeKeys("\r")
+	term.waitFor("hello")
+	term.waitFor("1 row")
+	if !fake.saw("run select secret_thing")("") {
+		t.Errorf("ran %q", fake.events)
+	}
+	term.typeKeys("onew line" + esc)
+	term.waitFor("new line")
+
+	term.typeKeys(":qa!\r")
+	term.waitForExit()
+	if strings.Contains(term.logs.String(), "secret_thing") {
+		t.Errorf("the log contains the query:\n%s", term.logs)
+	}
+}
+
+func TestCancelAStatement(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys("iwait" + esc + "\r")
+	term.waitFor("Running")
+	term.typeKeys("\x03")
+	term.waitFor("Cancelled")
+	term.typeKeys("ccrows" + esc + "\r")
+	term.waitFor("hello")
+}
+
+// The session may only be closed once its query has ended.
+func TestClosingWaitsForTheQuery(t *testing.T) {
+	for name, leave := range map[string]string{"switching": ctrlW + "hj\r", "quitting": ctrlW + "h" + ctrlQ + ctrlW + ":qa!\r"} {
+		t.Run(name, func(t *testing.T) {
+			fake := &fakeDB{}
+			term := ready(t, fake)
+			term.typeKeys("iwait" + esc + "\r")
+			term.wait("the query", fake.saw("run wait"))
+			term.typeKeys(leave)
+			term.wait("the end", fake.saw("close work"))
+			fake.mu.Lock()
+			defer fake.mu.Unlock()
+			if events := strings.Join(fake.events, ", "); !strings.Contains(events, "stopped work, close work") {
+				t.Errorf("events: %s", events)
+			}
+		})
+	}
+}
+
+func TestLostConnectionIsShown(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys("igone" + esc + "\r")
+	term.waitFor("✗ work")
+	term.wait("the session closed", fake.saw("close work"))
+	term.typeKeys(ctrlW + "h\r")
+	term.waitFor("● work")
+	if n := strings.Count(strings.Join(fake.events, "\n"), "run gone"); n != 1 {
+		t.Errorf("the query ran %d times", n)
+	}
+}
+
+// There is no Neovim to show the queries file then.
+func TestRestartingAMissingEditorWhileConnected(t *testing.T) {
+	state := app.New(config.Profile{Name: "work", Adapter: "fake"})
+	state.QueryDir = t.TempDir()
+	term := open(t, state, Config{Editor: []string{"no-such-editor"}, Adapters: []db.Adapter{&fakeDB{}}})
+	term.waitFor("Neovim stopped")
+	term.typeKeys(ctrlW + "h\r" + ctrlW + "l\r")
+	term.typeKeys(ctrlW + "h")
+	term.waitFor(" SIDEBAR ")
+	term.typeKeys(ctrlQ)
+	term.waitForExit()
+}

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"time"
+
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/screen"
 )
@@ -52,6 +54,32 @@ type ConnectionRefused struct {
 	PasswordRejected bool // another password might work
 }
 
+// QueryRequested reports that the user wants to run something in the editor.
+type QueryRequested struct {
+	Text     string
+	Cursor   int  // byte offset in Text
+	Selected bool // Text is a selection, to be run as it is
+}
+
+// QueryFinished reports the result of a query.
+type QueryFinished struct {
+	ID     int
+	Result db.Result
+	Took   time.Duration
+}
+
+// QueryFailed reports that a query gave no result.
+type QueryFailed struct {
+	ID             int
+	Problem        string
+	Took           time.Duration
+	Cancelled      bool
+	ConnectionLost bool
+}
+
+func (QueryRequested) isEvent()      {}
+func (QueryFinished) isEvent()       {}
+func (QueryFailed) isEvent()         {}
 func (Resized) isEvent()             {}
 func (KeyPressed) isEvent()          {}
 func (Pasted) isEvent()              {}

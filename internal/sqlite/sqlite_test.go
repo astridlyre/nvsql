@@ -1,0 +1,79 @@
+package sqlite
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/db/dbtest"
+)
+
+func file(path string) db.Target { return db.Target{Fields: map[string]string{"file": path}} }
+
+func TestContract(t *testing.T) {
+	dir := t.TempDir()
+	good, text := filepath.Join(dir, "a b?c#d%20.db"), filepath.Join(dir, "text")
+	for path, content := range map[string]string{good: "", text: "this is certainly not a database file"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	missing := filepath.Join(dir, "missing.db")
+	dbtest.Describes(t, Adapter{})
+	dbtest.Run(t, dbtest.Subject{
+		Adapter: Adapter{}, Good: file(good),
+		Broken:  map[string]db.Target{"missing file": file(missing), "a directory": file(dir), "not a database": file(text)},
+		Slow:    "with recursive n(i) as (select 1 union all select i + 1 from n) select count(*) from n",
+		Endless: "with recursive n(i) as (select 1 union all select i + 1 from n) select i from n",
+		Values: map[string]db.Value{
+			"select null":                           {},
+			"select ''":                             {Kind: db.Text},
+			"select 'é日👍'":                          {Kind: db.Text, Text: "é日👍"},
+			"select 9007199254740993":               {Kind: db.Number, Text: "9007199254740993"},
+			"select 0.1 + 0.2":                      {Kind: db.Number, Text: "0.30000000000000004"},
+			"select 1.0":                            {Kind: db.Number, Text: "1.0"},
+			"select x'00ff'":                        {Kind: db.Binary, Text: "\x00\xff"},
+			"select cast('2024-01-02' as datetime)": {Kind: db.Number, Text: "2024"},
+		},
+	})
+	// A typo in the config must not leave an empty database behind.
+	if _, err := os.Stat(missing); err == nil {
+		t.Error("opening a missing file created it")
+	}
+}
+
+// Drivers like to turn these into timestamps. We show what is in the file.
+func TestDateColumnsStayAsTheyAre(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.db")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	session, err := Adapter{}.Open(t.Context(), file(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	limit := db.Limit{Rows: 9, Bytes: 999}
+	for _, statement := range []string{"create table t (d datetime)", "insert into t values ('2024-01-02')"} {
+		if _, err := session.Run(t.Context(), statement, limit); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := session.Run(t.Context(), "select d from t", limit)
+	if err != nil || len(got.Rows) != 1 || got.Rows[0][0] != (db.Value{Kind: db.Text, Text: "2024-01-02"}) {
+		t.Errorf("got %+v, error %v", got, err)
+	}
+}
+
+func TestHomeDirectory(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if err := os.WriteFile(filepath.Join(os.Getenv("HOME"), "x.db"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	session, err := Adapter{}.Open(t.Context(), file("~/x.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = session.Close()
+}

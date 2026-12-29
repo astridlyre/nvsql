@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/grid"
 	"flat9.dev/nvsql/internal/screen"
 )
 
@@ -26,6 +28,27 @@ func BenchmarkRenderLargeTerminal(b *testing.B) {
 		changes = append(changes, screen.Draw{At: screen.Position{Y: y}, Cells: cells})
 	}
 	state.Editor.Screen = screen.Screen{}.Apply(changes)
+
+	for b.Loop() {
+		Render(state)
+	}
+}
+
+// Moving through a full page of a wide result.
+func BenchmarkRenderResults(b *testing.B) {
+	result := db.Result{}
+	for range 40 {
+		result.Columns = append(result.Columns, "column")
+	}
+	for range 1000 {
+		row := make([]db.Value, 40)
+		for i := range row {
+			row[i] = str("some text")
+		}
+		result.Rows = append(result.Rows, row)
+	}
+	state := app.State{Width: 200, Height: 60, Focus: app.Results, Zoomed: true}
+	state.Run = app.Run{Status: app.Succeeded, Result: result, Widths: grid.Widths(result), Row: 500, Top: 480}
 
 	for b.Loop() {
 		Render(state)

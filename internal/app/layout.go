@@ -25,6 +25,19 @@ const (
 	maxSidebarWidth = 40
 )
 
+// HeaderHeight is the number of rows the column names take in the results.
+const HeaderHeight = 1
+
+// insideOf returns the space within a pane's frame, if the pane is in sight.
+func insideOf(state State, pane Pane) (Region, bool) {
+	for _, region := range Layout(state) {
+		if region.Pane == pane {
+			return region.Inside(), true
+		}
+	}
+	return Region{}, false
+}
+
 // Layout says where each visible pane goes. The regions fill the screen above
 // the status bar exactly, and the focused pane is always among them.
 func Layout(state State) []Region {

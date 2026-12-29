@@ -1,6 +1,7 @@
 package nvim
 
 import (
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ type session struct {
 	*Editor
 	t      *testing.T
 	exited chan error
+	runs   chan string
 
 	mu     sync.Mutex
 	screen screen.Screen
@@ -25,7 +27,7 @@ type session struct {
 
 func start(t *testing.T, command []string) *session {
 	t.Helper()
-	s := &session{t: t, exited: make(chan error, 1)}
+	s := &session{t: t, exited: make(chan error, 1), runs: make(chan string, 10)}
 	editor, err := Start(command, 60, 12, Handlers{
 		Redraw: func(events [][]any) {
 			changes, err := screen.Decode(events)
@@ -41,6 +43,7 @@ func start(t *testing.T, command []string) *session {
 			defer s.mu.Unlock()
 			s.splits = strings.Join(directions, "")
 		},
+		Run:  func(text string, cursor int, selected bool) { s.runs <- fmt.Sprint(cursor, selected, " ", text) },
 		Exit: func(err error) { s.exited <- err },
 	}, slog.New(slog.DiscardHandler))
 	if err != nil {

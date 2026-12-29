@@ -43,6 +43,24 @@ type OpenConnection struct {
 // CloseConnection closes a connection, or gives up on opening it.
 type CloseConnection struct{ ID int }
 
+// OpenQueries shows a file with queries in Neovim, unless the user is busy with
+// another file.
+type OpenQueries struct{ Path string }
+
+// RunQuery runs a statement. The answer is QueryFinished or QueryFailed.
+type RunQuery struct {
+	ID         int
+	Connection int
+	Statement  string
+	Limit      db.Limit
+}
+
+// CancelQuery stops a query. RunQuery still gives its answer.
+type CancelQuery struct{ ID int }
+
+func (OpenQueries) isEffect()     {}
+func (RunQuery) isEffect()        {}
+func (CancelQuery) isEffect()     {}
 func (Exit) isEffect()            {}
 func (StartEditor) isEffect()     {}
 func (ResizeEditor) isEffect()    {}

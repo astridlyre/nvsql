@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-var both = []Context{Panel, Query}
+var both = []Context{Grid, Query}
 
 func TestResolve(t *testing.T) {
 	bindings := []Binding{
 		{In: both, Keys: []string{"ctrl+w h", "ctrl+w left"}, Action: FocusLeft},
-		{In: []Context{Panel}, Keys: []string{"ctrl+w q"}, Action: HidePane},
-		{In: []Context{Panel}, Keys: []string{"g g"}, Action: ToggleZoom},
+		{In: []Context{Grid}, Keys: []string{"ctrl+w q"}, Action: HidePane},
+		{In: []Context{Grid}, Keys: []string{"g g"}, Action: ToggleZoom},
 		{In: both, Keys: []string{"ctrl+q"}, Action: Quit},
 	}
 
@@ -25,14 +25,14 @@ func TestResolve(t *testing.T) {
 		{name: "single key", in: Query, key: "ctrl+q", want: Match{Action: Quit}},
 		{name: "first key of a sequence waits", in: Query, key: "ctrl+w", want: Match{Pending: "ctrl+w"}},
 		{name: "second key completes it", in: Query, pending: "ctrl+w", key: "h", want: Match{Action: FocusLeft}},
-		{name: "alternative sequence", in: Panel, pending: "ctrl+w", key: "left", want: Match{Action: FocusLeft}},
-		{name: "second key alone means nothing", in: Panel, key: "h"},
-		{name: "wrong second key", in: Panel, pending: "ctrl+w", key: "x"},
-		{name: "a single-key binding does not fire mid-sequence", in: Panel, pending: "ctrl+w", key: "ctrl+q"},
-		{name: "part of a key name is not a prefix", in: Panel, key: "ctrl"},
-		{name: "panel binding in a panel", in: Panel, pending: "ctrl+w", key: "q", want: Match{Action: HidePane}},
+		{name: "alternative sequence", in: Grid, pending: "ctrl+w", key: "left", want: Match{Action: FocusLeft}},
+		{name: "second key alone means nothing", in: Grid, key: "h"},
+		{name: "wrong second key", in: Grid, pending: "ctrl+w", key: "x"},
+		{name: "a single-key binding does not fire mid-sequence", in: Grid, pending: "ctrl+w", key: "ctrl+q"},
+		{name: "part of a key name is not a prefix", in: Grid, key: "ctrl"},
+		{name: "panel binding in a panel", in: Grid, pending: "ctrl+w", key: "q", want: Match{Action: HidePane}},
 		{name: "panel binding in the query pane", in: Query, pending: "ctrl+w", key: "q"},
-		{name: "panel prefix in a panel", in: Panel, key: "g", want: Match{Pending: "g"}},
+		{name: "panel prefix in a panel", in: Grid, key: "g", want: Match{Pending: "g"}},
 		{name: "panel prefix does not swallow keys in the query pane", in: Query, key: "g"},
 	}
 	for _, tt := range tests {
@@ -50,14 +50,14 @@ func TestHints(t *testing.T) {
 		{In: both, Keys: []string{"ctrl+q"}, Help: "quit"},
 		{In: both, Keys: []string{"ctrl+w l"}, Help: "move"},
 		{In: both, Keys: []string{"g m"}, Help: "move"},
-		{In: []Context{Panel}, Keys: []string{"ctrl+w o"}, Help: "zoom"},
+		{In: []Context{Grid}, Keys: []string{"ctrl+w o"}, Help: "zoom"},
 		{In: both, Keys: []string{"x"}},
 	}
 	tests := []struct {
 		in   Context
 		want []string
 	}{
-		{in: Panel, want: []string{"ctrl+w h/l move", "ctrl+q quit", "g m move", "ctrl+w o zoom"}},
+		{in: Grid, want: []string{"ctrl+w h/l move", "ctrl+q quit", "g m move", "ctrl+w o zoom"}},
 		{in: Query, want: []string{"ctrl+w h/l move", "ctrl+q quit", "g m move"}},
 	}
 	for _, tt := range tests {

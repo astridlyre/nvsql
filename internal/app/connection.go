@@ -53,15 +53,17 @@ var selections = map[keymap.Action]func(at, last, page int) int{
 	keymap.SelectPageUp:   func(at, _, page int) int { return at - page },
 }
 
-func selectProfile(state State, action keymap.Action) State {
-	last := len(state.Profiles) - 1
-	page := len(state.Profiles)
-	for _, region := range Layout(state) {
-		if region.Pane == Sidebar {
-			page = max(region.Inside().Height/2, 1)
-		}
+// moveSelection moves through the list in the focused pane.
+func moveSelection(state State, action keymap.Action) State {
+	at, count := &state.Selected, len(state.Profiles) // of our own copy
+	if state.Focus == Results {
+		at, count = &state.Run.Row, len(state.Run.Result.Rows)
 	}
-	state.Selected = max(min(selections[action](state.Selected, last, page), last), 0)
+	page := count
+	if inside, visible := insideOf(state, state.Focus); visible {
+		page = max(inside.Height/2, 1)
+	}
+	*at = clamp(selections[action](*at, count-1, page), count-1)
 	return state
 }
 
@@ -80,9 +82,13 @@ func connect(state State) (State, []Effect) {
 	if old.active() {
 		effects = append(effects, CloseConnection{ID: old.ID})
 	}
+	if state.Run.active() { // closing the connection ends it
+		state.Run.Status = Cancelled
+	}
 
 	profile := state.Profiles[state.Selected]
 	state.Connection = Connection{ID: old.ID + 1, Profile: state.Selected}
+	effects = append(effects, openQueries(state)...)
 	password, known := state.Passwords[profile.Name]
 	if profile.Password && !known {
 		state.Connection.Status = FindingPassword

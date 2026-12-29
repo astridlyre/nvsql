@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -58,7 +59,80 @@ func TestContract(t *testing.T) {
 		"nobody listens":   with(good, "port", closedPort(t)),
 		"unknown host":     with(good, "host", "no-such-host.invalid"),
 		"unknown database": with(good, "database", "no_such_database"),
-	}})
+	}, Slow: "select sleep(20)", Endless: "select /*+ no_bnl() */ a.help_topic_id from mysql.help_topic a, mysql.help_topic b, mysql.help_topic c, mysql.help_topic d",
+		Values: map[string]db.Value{
+			"select null":                             {},
+			"select ''":                               {Kind: db.Text},
+			"select 'é日👍'":                            {Kind: db.Text, Text: "é日👍"},
+			"select 18446744073709551615":             {Kind: db.Number, Text: "18446744073709551615"},
+			"select cast(1.10 as decimal(5,2))":       {Kind: db.Number, Text: "1.10"},
+			"select cast(0.1 as float)":               {Kind: db.Number, Text: "0.1"},
+			"select 0.1e0 + 0.2e0":                    {Kind: db.Number, Text: "0.30000000000000004"},
+			"select 12345678e0":                       {Kind: db.Number, Text: "12345678"},
+			"select 1e100":                            {Kind: db.Number, Text: "1e+100"},
+			"select timestamp'2024-01-02 03:04:05.6'": {Kind: db.Text, Text: "2024-01-02 03:04:05.6"},
+			"select json_object('a', 1)":              {Kind: db.Text, Text: `{"a": 1}`},
+			"select x'00ff'":                          {Kind: db.Binary, Text: "\x00\xff"},
+			"select cast(1 as year)":                  {Kind: db.Number, Text: "2001"},
+		}})
+}
+
+func TestBitColumns(t *testing.T) {
+	session, err := Adapter{}.Open(t.Context(), server(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	for _, statement := range []string{"create temporary table bits (a bit(1), b bit(12))", "insert into bits values (1, 2049)"} {
+		if _, err := session.Run(t.Context(), statement, db.Limit{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := session.Run(t.Context(), "select a, b from bits", db.Limit{Rows: 5, Bytes: 100})
+	want := []db.Value{{Kind: db.Number, Text: "1"}, {Kind: db.Number, Text: "2049"}}
+	if err != nil || len(got.Rows) != 1 || !slices.Equal(got.Rows[0], want) {
+		t.Errorf("got %+v, error %v", got, err)
+	}
+}
+
+// Asking for the number of rows behind the user's back would wipe these.
+func TestWarningsSurvive(t *testing.T) {
+	session, err := Adapter{}.Open(t.Context(), server(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	var got db.Result
+	for _, statement := range []string{"create temporary table tiny (a tinyint)", "insert ignore into tiny values (999)", "show warnings"} {
+		if got, err = session.Run(t.Context(), statement, db.Limit{Rows: 9, Bytes: 999}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(got.Rows) != 1 {
+		t.Errorf("warnings: %+v", got)
+	}
+}
+
+func TestLostSession(t *testing.T) {
+	open := func() db.Session {
+		session, err := Adapter{}.Open(t.Context(), server(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = session.Close() })
+		return session
+	}
+	victim, killer := open(), open()
+	id, err := victim.Run(t.Context(), "select connection_id()", db.Limit{Rows: 1, Bytes: 100})
+	if err != nil || len(id.Rows) != 1 {
+		t.Fatalf("%+v, %v", id, err)
+	}
+	time.AfterFunc(100*time.Millisecond, func() { _, _ = killer.Run(t.Context(), "kill "+id.Rows[0][0].Text, db.Limit{}) })
+	for _, statement := range []string{"select sleep(5)", "select 1"} {
+		if _, err := victim.Run(t.Context(), statement, db.Limit{Rows: 1, Bytes: 100}); !errors.Is(err, db.ErrSessionLost) {
+			t.Errorf("%s: error = %v", statement, err)
+		}
+	}
 }
 
 func closedPort(t *testing.T) string {
@@ -168,5 +242,21 @@ func TestDriverPrintsNothing(t *testing.T) {
 	}
 	if printed.Len() > 0 {
 		t.Errorf("printed %q", printed.String())
+	}
+}
+
+// MySQL hangs up on idle sessions, and says so when they come back.
+func TestIdleTooLong(t *testing.T) {
+	session, err := Adapter{}.Open(t.Context(), server(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	if _, err := session.Run(t.Context(), "set session wait_timeout = 1", db.Limit{}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if _, err := session.Run(t.Context(), "select 1", db.Limit{Rows: 1, Bytes: 100}); !errors.Is(err, db.ErrSessionLost) {
+		t.Errorf("error = %v", err)
 	}
 }

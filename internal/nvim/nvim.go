@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	// pasteTimeout is how long keys typed after a paste wait for it to land.
-	pasteTimeout = time.Second
+	// holdTimeout is how long keys wait for an earlier request to be done.
+	holdTimeout = time.Second
 	// closeTimeout is how long Neovim gets to leave by itself.
 	closeTimeout = time.Second
 )
@@ -26,12 +26,16 @@ const (
 //go:embed splits.lua
 var reportSplits string
 
+//go:embed queries.lua
+var runQueries string
+
 // Handlers receive what Neovim reports. They are called one at a time, from
 // goroutines of the Editor. Exit is always the last call.
 type Handlers struct {
-	Redraw func(events [][]any)      // one complete frame
-	Splits func(directions []string) // which of h, j, k, l lead to another split
-	Exit   func(err error)           // the process ended; nil means a clean exit
+	Redraw func(events [][]any)                         // one complete frame
+	Splits func(directions []string)                    // which of h, j, k, l lead to another split
+	Run    func(text string, cursor int, selected bool) // the user asked to run this
+	Exit   func(err error)                              // the process ended; nil means a clean exit
 }
 
 // Editor is a running Neovim. Input, Paste and Resize never block, and arrive
@@ -77,6 +81,7 @@ func Start(command []string, width, height int, handlers Handlers, logger *slog.
 	err = errors.Join(
 		endpoint.Register("redraw", e.redraw),
 		endpoint.Register("nvsql_splits", e.splits),
+		endpoint.Register("nvsql_run", e.run),
 		endpoint.Register("nvim_error_event", e.rejected),
 	)
 	if err != nil {
@@ -90,6 +95,7 @@ func Start(command []string, width, height int, handlers Handlers, logger *slog.
 	go e.serve(stderr)
 	e.notify("nvim_ui_attach", width, height, map[string]any{"rgb": true, "ext_linegrid": true})
 	e.notify("nvim_exec_lua", reportSplits, []any{})
+	e.notify("nvim_exec_lua", runQueries, []any{})
 	return e, nil
 }
 
@@ -105,6 +111,19 @@ func (e *Editor) notify(method string, args ...any) {
 	e.requests.add(func() { _ = e.rpc.Notify(method, args...) }) // a failure shows up as an exit
 }
 
+// finish queues a request and holds back what follows until it is done, because
+// Neovim takes in keys before it gets to other requests. It doesn't hold them
+// for long: a prompt may be waiting for one.
+func (e *Editor) finish(method string, args ...any) {
+	e.requests.add(func() {
+		call := e.rpc.Go(method, nil, nil, args...)
+		select {
+		case <-call.Done:
+		case <-time.After(holdTimeout):
+		}
+	})
+}
+
 // Input types keys, given in Neovim's notation.
 func (e *Editor) Input(keys string) {
 	e.notify("nvim_input", keys)
@@ -112,14 +131,12 @@ func (e *Editor) Input(keys string) {
 
 // Paste inserts text literally, whatever the mode or mappings.
 func (e *Editor) Paste(text string) {
-	// Keys overtake a paste in progress, so hold them back until it is done.
-	e.requests.add(func() {
-		call := e.rpc.Go("nvim_paste", nil, nil, text, true, -1)
-		select {
-		case <-call.Done:
-		case <-time.After(pasteTimeout):
-		}
-	})
+	e.finish("nvim_paste", text, true, -1)
+}
+
+// OpenQueries shows a file with queries, which is saved as the user types.
+func (e *Editor) OpenQueries(path string) {
+	e.finish("nvim_exec_lua", "require('nvsql').open(...)", []any{path})
 }
 
 // Resize changes the size of the screen.
@@ -179,6 +196,14 @@ func (e *Editor) splits(directions []string) {
 	defer e.mu.Unlock()
 	if !e.exited {
 		e.handlers.Splits(directions)
+	}
+}
+
+func (e *Editor) run(text string, cursor int, selected bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.Run(text, cursor, selected)
 	}
 }
 

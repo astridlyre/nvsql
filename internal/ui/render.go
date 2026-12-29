@@ -12,11 +12,6 @@ import (
 	"flat9.dev/nvsql/internal/keymap"
 )
 
-// placeholders stand in for panes that have no content yet.
-var placeholders = map[app.Pane]string{
-	app.Results: "No results yet",
-}
-
 // Render draws the whole screen. Until the terminal size is known it draws
 // nothing, which avoids a flash of badly placed text.
 func Render(state app.State) string {
@@ -40,7 +35,7 @@ func paneContent(state app.State, r app.Region) string {
 	case app.Sidebar:
 		return drawSidebar(state, inside.Width, inside.Height)
 	case app.Results:
-		return placeholders[r.Pane]
+		return drawResults(state, inside.Width, inside.Height)
 	case app.Query:
 	}
 	if state.Editor.Status == app.EditorStopped {
@@ -50,14 +45,18 @@ func paneContent(state app.State, r app.Region) string {
 }
 
 func title(state app.State, pane app.Pane) string {
+	text := string(pane)
 	if state.Zoomed && pane == state.Focus {
-		return string(pane) + " (zoomed)"
+		text += " (zoomed)"
 	}
-	return string(pane)
+	if summary := resultsSummary(state.Run); pane == app.Results && summary != "" {
+		text += " · " + summary
+	}
+	return text
 }
 
-// statusBar shows the focused pane, the connection and the keys on the left, and any
-// unfinished key sequence on the right.
+// statusBar shows the focused pane, the connection and a notice or the keys on
+// the left, and any unfinished key sequence on the right.
 func statusBar(state app.State) string {
 	name := focusStyle.Render(" "+strings.ToUpper(string(state.Focus))+" ") + connectionLabel(state)
 	pending := " " + state.PendingKeys
@@ -65,6 +64,9 @@ func statusBar(state app.State) string {
 	room := state.Width - lipgloss.Width(name) - lipgloss.Width(pending)
 	hints := keymap.Hints(keymap.Default, app.KeyContext(state))
 	keys := hintStyle.Render(joinFitting(hints, " • ", room-1))
+	if state.Notice != "" {
+		keys = noticeStyle.Render(ansi.Truncate(state.Notice, max(room-1, 0), "…"))
+	}
 	return fit(name+fit(" "+keys, room)+pending, state.Width)
 }
 

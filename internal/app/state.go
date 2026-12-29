@@ -36,6 +36,10 @@ type State struct {
 	Selected   int // index into Profiles
 	Connection Connection
 	Passwords  map[string]db.Secret // typed in this session, by profile name
+
+	QueryDir string // where each connection's queries are kept
+	Run      Run
+	Notice   string // shown until the next key press
 }
 
 // EditorStatus says whether Neovim is there to talk to.

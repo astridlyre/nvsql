@@ -15,3 +15,8 @@ tls = "preferred"  # or "true", "false", "skip-verify"
 
 # Passwords never go in this file. Store one in your keyring with:
 #   nvsql password set local
+
+[[connections]]
+name = "notes"
+adapter = "sqlite"
+file = "~/notes.db"         # must exist

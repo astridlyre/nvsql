@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"sync"
 	"time"
 
@@ -79,7 +77,9 @@ func (s *shell) closeConnection(id int) tea.Cmd {
 		return nil
 	}
 	delete(s.sessions, id)
+	wait := s.stopQuery(id)
 	return func() tea.Msg {
+		wait()
 		s.closeSession(session)
 		return nil
 	}
@@ -97,8 +97,12 @@ func (s *shell) closeConnections() {
 		cancel()
 	}
 	var wg sync.WaitGroup
-	for _, session := range slices.Collect(maps.Values(s.sessions)) {
-		wg.Go(func() { s.closeSession(session) })
+	for id, session := range s.sessions {
+		wait := s.stopQuery(id)
+		wg.Go(func() {
+			wait()
+			s.closeSession(session)
+		})
 	}
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()

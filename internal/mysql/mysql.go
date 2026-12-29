@@ -13,10 +13,20 @@ import (
 	driver "github.com/go-sql-driver/mysql"
 
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 // accessDenied is the server's error number for a wrong user or password.
 const accessDenied = 1045
+
+// syntax holds for the default SQL mode, without ANSI_QUOTES and
+// NO_BACKSLASH_ESCAPES.
+var syntax = sqltext.Syntax{
+	Quotes:           []sqltext.Quote{{Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Backslash: true}, {Open: '`', Close: '`'}},
+	LineComments:     []sqltext.LineComment{{Start: "--", NeedsSpace: true}, {Start: "#"}},
+	Compound:         []string{"procedure", "function", "trigger", "event"},
+	DelimiterCommand: true,
+}
 
 // Adapter implements db.Adapter for MySQL 8 and later.
 type Adapter struct{}
@@ -26,6 +36,7 @@ func (Adapter) Describe() db.Description {
 	return db.Description{
 		Name:     "mysql",
 		Password: true,
+		Syntax:   syntax,
 		Fields: []db.Field{
 			{Name: "host", Default: "127.0.0.1"},
 			{Name: "port", Default: "3306", Number: true},
@@ -58,7 +69,11 @@ func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
 		_ = pool.Close()
 		return nil, explain(err)
 	}
-	return &session{pool: pool, conn: conn}, nil
+	s := &session{pool: pool, conn: conn}
+	if err := conn.QueryRowContext(ctx, "select connection_id()").Scan(&s.id); err != nil {
+		return nil, errors.Join(explain(err), s.Close())
+	}
+	return s, nil
 }
 
 // session keeps to a single connection of the pool, because MySQL ties
@@ -66,6 +81,7 @@ func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
 type session struct {
 	pool *sql.DB
 	conn *sql.Conn
+	id   uint64 // what the server calls the connection
 }
 
 // Ping implements db.Session.

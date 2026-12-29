@@ -27,6 +27,9 @@ func TestRenderGolden(t *testing.T) {
 		{golden: "connected", state: app.State{Width: 80, Height: 12, Focus: app.Sidebar, ResultsHidden: true, Selected: 1,
 			Profiles:   []config.Profile{{Name: "work"}, {Name: "staging"}, {Name: "local"}},
 			Connection: app.Connection{Status: app.Connected, Profile: 0}}},
+		{golden: "results", state: app.State{Width: 80, Height: 20, Focus: app.Results,
+			Profiles: []config.Profile{{Name: "work"}}, Connection: app.Connection{Status: app.Connected},
+			Run: app.Run{Status: app.Succeeded, Profile: "work", Took: 1234567890, Result: people, Widths: []int{2, 4, 4}, Row: 1}}},
 		{golden: "all_panes", state: app.State{Width: 80, Height: 24, Focus: app.Results}},
 		{golden: "sidebar_zoomed", state: app.State{Width: 60, Height: 10, Focus: app.Sidebar, Zoomed: true}},
 		{golden: "neovim_stopped", state: app.State{Width: 80, Height: 8, Focus: app.Query, PendingKeys: "ctrl+w",
@@ -123,7 +126,7 @@ func TestFrame(t *testing.T) {
 
 // Half a hint is worse than none.
 func TestStatusBarDropsWholeHints(t *testing.T) {
-	hints := keymap.Hints(keymap.Default, keymap.Panel)
+	hints := keymap.Hints(keymap.Default, keymap.Grid)
 	full := " RESULTS  " + strings.Join(hints, " • ")
 	for width := lipgloss.Width(" RESULTS "); width <= lipgloss.Width(full)+10; width++ {
 		bar := ansi.Strip(statusBar(app.State{Width: width, Focus: app.Results}))

@@ -8,6 +8,8 @@ var (
 
 	focusStyle    = lipgloss.NewStyle().Bold(true).Reverse(true).Foreground(accent)
 	hintStyle     = lipgloss.NewStyle().Faint(true)
+	headerStyle   = lipgloss.NewStyle().Bold(true)
+	noticeStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
 	selectedStyle = lipgloss.NewStyle().Reverse(true)
 )
 

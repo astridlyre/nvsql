@@ -10,8 +10,10 @@ import (
 type Context string
 
 const (
-	// Panel is a pane without keys of its own.
-	Panel Context = "panel"
+	// Grid is the pane with the rows of a result.
+	Grid Context = "grid"
+	// Waiting is the same pane while a query runs.
+	Waiting Context = "waiting"
 	// List is a pane that shows a list.
 	List Context = "list"
 	// Prompt is a pane that asks for text. Like Neovim's command line, it
@@ -50,6 +52,12 @@ const (
 	Cancel          Action = "cancel"
 	EraseLetter     Action = "erase letter"
 	EraseAll        Action = "erase all"
+	NextColumn      Action = "next column"
+	PreviousColumn  Action = "previous column"
+	FirstColumn     Action = "first column"
+	LastColumn      Action = "last column"
+	RunStatement    Action = "run statement" // carried out by Neovim
+	CancelQuery     Action = "cancel query"
 	Quit            Action = "quit"
 )
 
@@ -65,21 +73,30 @@ type Binding struct {
 
 var (
 	// panels are the panes outside the editor.
-	panels = []Context{Panel, List}
+	panels = []Context{Grid, Waiting, List}
+	// lists are the panes with something to move through.
+	lists = []Context{List, Grid}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Panel, List, Query, Stopped}
+	moving = []Context{Grid, Waiting, List, Query, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status bar shows
 // hints in this order and drops the last ones when space runs out.
 var Default = []Binding{
 	{In: []Context{List}, Keys: []string{"enter"}, Action: Choose, Help: "connect"},
-	{In: []Context{List}, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext},
-	{In: []Context{List}, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious},
-	{In: []Context{List}, Keys: []string{"g g", "home"}, Action: SelectFirst},
-	{In: []Context{List}, Keys: []string{"G", "end"}, Action: SelectLast},
-	{In: []Context{List}, Keys: []string{"ctrl+d"}, Action: SelectPageDown},
-	{In: []Context{List}, Keys: []string{"ctrl+u"}, Action: SelectPageUp},
+	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run"},
+	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query}, Keys: []string{"ctrl+c"}, Action: CancelQuery},
+	{In: []Context{Grid}, Keys: []string{"l", "right"}, Action: NextColumn},
+	{In: []Context{Grid}, Keys: []string{"h", "left"}, Action: PreviousColumn},
+	{In: []Context{Grid}, Keys: []string{"0", "^"}, Action: FirstColumn},
+	{In: []Context{Grid}, Keys: []string{"$"}, Action: LastColumn},
+	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext},
+	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious},
+	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst},
+	{In: lists, Keys: []string{"G", "end"}, Action: SelectLast},
+	{In: lists, Keys: []string{"ctrl+d"}, Action: SelectPageDown},
+	{In: lists, Keys: []string{"ctrl+u"}, Action: SelectPageUp},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect"},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter},
@@ -93,7 +110,7 @@ var Default = []Binding{
 	{In: panels, Keys: []string{"ctrl+w q"}, Action: HidePane, Help: "hide"},
 	{In: panels, Keys: []string{":"}, Action: OpenCommandLine},
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart"},
-	{In: []Context{Panel, List, Prompt, Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
+	{In: []Context{Grid, Waiting, List, Prompt, Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
 }
 
 // Match is the result of adding one key to the keys already typed. At most one

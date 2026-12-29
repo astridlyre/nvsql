@@ -1,0 +1,210 @@
+package mysql
+
+import (
+	"context"
+	"database/sql"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+
+	driver "github.com/go-sql-driver/mysql"
+
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/sqltext"
+)
+
+// killTimeout is how long a KILL QUERY gets, and how long its victim gets to
+// stop, before we give up on the connection.
+const killTimeout = 5 * time.Second
+
+// counted are the statements that change rows and return none. The driver
+// tells the number only when asked to run them that way, and asking the server
+// afterwards would wipe its warnings.
+var counted = []string{"insert", "update", "delete", "replace", "load"}
+
+// Run implements db.Session.
+func (s *session) Run(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return db.Result{}, err
+	}
+	if sqltext.FirstWord(statement, syntax) == "" {
+		return db.Result{}, errors.New("no statement")
+	}
+	// The driver cancels by dropping the connection, and with it the user's
+	// transaction and temporary tables. So don't give it our context, and ask
+	// the server to stop the statement instead.
+	hard, abandon := context.WithCancel(context.Background())
+	defer abandon()
+	release := s.killWhenCancelled(ctx, abandon)
+	result, err := s.read(hard, statement, limit)
+	release()
+
+	if err != nil {
+		return db.Result{}, s.explainRun(ctx, err)
+	}
+	if ctx.Err() != nil && result.Columns != nil {
+		// Some statements, such as SELECT SLEEP(9), end early without an error.
+		return db.Result{}, ctx.Err()
+	}
+	return result, nil
+}
+
+// killWhenCancelled watches ctx until release is called. After that no KILL is
+// under way any more, so it can't hit the next statement.
+func (s *session) killWhenCancelled(ctx context.Context, abandon func()) (release func()) {
+	finished := make(chan struct{})
+	var watcher sync.WaitGroup
+	watcher.Go(func() {
+		select {
+		case <-finished:
+			return
+		case <-ctx.Done():
+		}
+		if s.kill() == nil {
+			select {
+			case <-finished:
+				return
+			case <-time.After(killTimeout):
+			}
+		}
+		abandon()
+	})
+	return func() {
+		close(finished)
+		watcher.Wait()
+	}
+}
+
+// kill stops the running statement, over a second connection.
+func (s *session) kill() error {
+	ctx, cancel := context.WithTimeout(context.Background(), killTimeout)
+	defer cancel()
+	_, err := s.pool.ExecContext(ctx, fmt.Sprintf("kill query %d", s.id))
+	return err
+}
+
+func (s *session) read(ctx context.Context, statement string, limit db.Limit) (db.Result, error) {
+	verb := sqltext.FirstWord(statement, syntax)
+	if slices.Contains(counted, verb) {
+		done, err := s.conn.ExecContext(ctx, statement)
+		if err != nil {
+			return db.Result{}, err
+		}
+		affected, err := done.RowsAffected()
+		return db.Result{Affected: affected}, err
+	}
+
+	rows, err := s.conn.QueryContext(ctx, statement)
+	if err != nil {
+		return db.Result{}, err
+	}
+	defer func() { _ = rows.Close() }()
+	types, err := rows.ColumnTypes()
+	if err != nil {
+		return db.Result{}, err
+	}
+	result := db.Result{Affected: db.Unknown}
+	for _, t := range types {
+		result.Columns = append(result.Columns, t.Name())
+	}
+	for size := 0; rows.Next(); {
+		if len(result.Rows) >= limit.Rows || size >= limit.Bytes {
+			result.Truncated = true
+			break
+		}
+		row, err := readRow(rows, types)
+		if err != nil {
+			return db.Result{}, err
+		}
+		for _, value := range row {
+			size += len(value.Text)
+		}
+		result.Rows = append(result.Rows, row)
+	}
+	if err := rows.Err(); err != nil {
+		return db.Result{}, err
+	}
+	// Closing reads whatever is left, which could take hours. Killing a
+	// procedure is no option, though: it may have more to do than this query.
+	if result.Truncated && verb != "call" {
+		_ = s.kill()
+	}
+	return result, nil
+}
+
+func readRow(rows *sql.Rows, types []*sql.ColumnType) ([]db.Value, error) {
+	raw := make([]any, len(types))
+	targets := make([]any, len(types))
+	for i := range raw {
+		targets[i] = &raw[i]
+	}
+	if err := rows.Scan(targets...); err != nil {
+		return nil, err
+	}
+	row := make([]db.Value, len(types))
+	for i, value := range raw {
+		row[i] = toValue(value, types[i].DatabaseTypeName())
+	}
+	return row, nil
+}
+
+// kinds says how to show the types that arrive as bytes. All others are text.
+var kinds = map[string]db.Kind{
+	"DECIMAL": db.Number, "UNSIGNED BIGINT": db.Number, "YEAR": db.Number,
+	"BINARY": db.Binary, "VARBINARY": db.Binary, "GEOMETRY": db.Binary, "VECTOR": db.Binary,
+	"TINYBLOB": db.Binary, "BLOB": db.Binary, "MEDIUMBLOB": db.Binary, "LONGBLOB": db.Binary,
+}
+
+func toValue(value any, columnType string) db.Value {
+	switch value := value.(type) {
+	case nil:
+		return db.Value{}
+	case []byte:
+		if columnType == "BIT" && len(value) <= 8 {
+			number := binary.BigEndian.Uint64(append(make([]byte, 8-len(value)), value...))
+			return db.Value{Kind: db.Number, Text: fmt.Sprint(number)}
+		}
+		kind, known := kinds[columnType]
+		if !known {
+			kind = db.Text
+		}
+		return db.Value{Kind: kind, Text: string(value)}
+	case float32:
+		return db.Value{Kind: db.Number, Text: db.FormatFloat(float64(value), 32)}
+	case float64:
+		return db.Value{Kind: db.Number, Text: db.FormatFloat(value, 64)}
+	}
+	return db.Value{Kind: db.Number, Text: fmt.Sprint(value)} // the integers
+}
+
+const interrupted = 1317
+
+// fatal are the errors after which the server hangs up: shutting down, killed,
+// and idle for too long.
+var fatal = []uint16{1053, 3169, 4031}
+
+func (s *session) explainRun(ctx context.Context, err error) error {
+	var refusal *driver.MySQLError
+	if errors.As(err, &refusal) {
+		switch {
+		case refusal.Number == interrupted && ctx.Err() != nil:
+			return ctx.Err()
+		case slices.Contains(fatal, refusal.Number):
+			return errors.Join(err, db.ErrSessionLost)
+		}
+		return err
+	}
+	if ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	// The driver itself has a complaint. Find out what that means for us.
+	check, cancel := context.WithTimeout(context.Background(), killTimeout)
+	defer cancel()
+	if s.conn.PingContext(check) != nil {
+		return errors.Join(err, db.ErrSessionLost)
+	}
+	return err
+}

@@ -15,8 +15,10 @@ linters:
             - "**/internal/cli/*.go"
             - "**/internal/config/*.go"
             - "**/internal/db/*.go"
+            - "**/internal/grid/*.go"
             - "**/internal/keymap/*.go"
             - "**/internal/screen/*.go"
+            - "**/internal/sqltext/*.go"
             - "**/internal/ui/*.go"
             - "**/internal/vimkey/*.go"
             - "!$test"
@@ -36,6 +38,8 @@ linters:
             - pkg: flat9.dev/nvsql/internal/logfile
               desc: pure packages must not import the shell
             - pkg: flat9.dev/nvsql/internal/mysql
+              desc: pure packages must not import the shell
+            - pkg: flat9.dev/nvsql/internal/sqlite
               desc: pure packages must not import the shell
             - pkg: flat9.dev/nvsql/internal/keyring
               desc: pure packages must not import the shell
