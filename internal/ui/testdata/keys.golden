@@ -1,6 +1,6 @@
 
-  Everywhere                    While a query runs
-  ctrl+w h/j/k/l  move          ctrl+c  cancel
+  Everywhere                    While a query runs            Definition
+  ctrl+w h/j/k/l  move          ctrl+c  cancel                q  close
   ctrl+w p        back
   ctrl+w ?        all keys      Connections
                                 enter   connect
@@ -13,12 +13,12 @@
   Lists and results             esc        back to results
   j/k            down, up       ctrl+l     refresh names
   g g            first
-  G              last           Query
-  ctrl+d/ctrl+u  half a page    enter   run
-                                ctrl+c  cancel
-  Results
-  h/l  left, right              Create table
-  0/$  first, last column       q  close
+  G              last           Procedures and events
+  ctrl+d/ctrl+u  half a page    s  definition
+
+  Results                       Query
+  h/l  left, right              enter   run
+  0/$  first, last column       ctrl+c  cancel
 
 
  no connection   any key closes this

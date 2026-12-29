@@ -73,7 +73,7 @@ func drawTreeRow(state app.State, row app.TreeRow, selected bool, width int) str
 	switch {
 	case mark != " ":
 		main = main.Bold(true)
-	case row.Depth == 0, row.Node.Table == "" && row.Node.Group != "":
+	case row.Depth == 0, row.Node.Name == "" && row.Node.Group != "":
 		main = muted
 	}
 	text = ansi.Truncate(text, width, "…")

@@ -22,6 +22,8 @@ const (
 	Branch Context = "branch"
 	// Table is the sidebar, at a table, a view or one of their columns.
 	Table Context = "table"
+	// Routine is the sidebar, at a procedure or an event: code without columns.
+	Routine Context = "routine"
 	// Prompt is a pane that asks for text. Like Neovim's command line, it
 	// takes every key that types something.
 	Prompt Context = "prompt"
@@ -144,8 +146,9 @@ var sections = []struct {
 	{"While a query runs", []Context{Waiting}},
 	{"Connections", []Context{List}},
 	{"Tables", []Context{Table}},
+	{"Procedures and events", []Context{Routine}},
 	{"Query", []Context{Query}},
-	{"Create table", []Context{Reading}},
+	{"Definition", []Context{Reading}},
 }
 
 // group collects the keys that share a prefix and a description.
@@ -180,29 +183,32 @@ func entries(groups []group, separator string) []Entry {
 
 var (
 	// panels are the panes outside the editor.
-	panels = []Context{Grid, Detail, Waiting, List, Branch, Table}
+	panels = []Context{Grid, Detail, Waiting, List, Branch, Table, Routine}
 	// lists are the panes with something to move through.
-	lists = []Context{List, Branch, Table, Grid, Detail}
+	lists = []Context{List, Branch, Table, Routine, Grid, Detail}
 	// tables are the panes with columns.
 	tables = []Context{Grid, Detail}
 	// tree is the sidebar, below a connection.
-	tree = []Context{Branch, Table}
+	tree = []Context{Branch, Table, Routine}
+	// nodes is the part of it that opens and closes.
+	nodes = []Context{Branch, Table}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Detail, Waiting, List, Branch, Table, Query, Reading, Stopped}
+	moving = []Context{Grid, Detail, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
 // hints in this order and drops the last ones when space runs out.
 var Default = []Binding{
 	{In: []Context{List}, Keys: []string{"enter"}, Action: Choose, Help: "connect", Hint: true},
-	{In: tree, Keys: []string{"enter"}, Action: Toggle, Help: "open, close", Hint: true},
-	{In: tree, Keys: []string{"l", "right"}, Action: Open, Help: "open, close"},
+	{In: nodes, Keys: []string{"enter"}, Action: Toggle, Help: "open, close", Hint: true},
+	{In: nodes, Keys: []string{"l", "right"}, Action: Open, Help: "open, close"},
 	{In: tree, Keys: []string{"h", "left"}, Action: Close, Help: "open, close"},
 	{In: []Context{Table}, Keys: []string{"i"}, Action: ShowIndexes, Help: "indexes", Hint: true},
 	{In: []Context{Table}, Keys: []string{"s"}, Action: ShowDefinition, Help: "create table", Hint: true},
+	{In: []Context{Routine}, Keys: []string{"s", "enter"}, Action: ShowDefinition, Help: "definition", Hint: true},
 	{In: []Context{Detail}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results", Hint: true},
 	{In: tree, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results"},
-	{In: []Context{Table}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
+	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true},
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true},

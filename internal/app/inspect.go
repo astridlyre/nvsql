@@ -1,7 +1,7 @@
 package app
 
 import (
-	"slices"
+	"strings"
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/grid"
@@ -40,33 +40,29 @@ func shown(state *State) *Run {
 	return &state.Run
 }
 
-// inspect asks about the selected table.
+// inspect asks about the selected table, procedure and so on.
 func inspect(state State, aspect Aspect) (State, []Effect) {
 	node := state.Selected
 	node.Column = ""
-	at := slices.IndexFunc(state.Schema.Tables, func(t db.Table) bool {
-		return t.Namespace == node.Namespace && t.Name == node.Table
-	})
-	if node.Table == "" || at < 0 {
+	if node.Name == "" {
 		return state, nil
 	}
 	if aspect == Definition && state.Editor.Status != EditorRunning {
 		state.Notice = "Neovim is not running, so it can't show this."
 		return state, nil
 	}
-	table := state.Schema.Tables[at]
-	table.Columns = nil
+	object := db.Object{Namespace: node.Namespace, Kind: groupOf(node).kind, Name: node.Name}
 	state.Asked = Question{ID: state.Asked.ID + 1, Node: node, Aspect: aspect}
 	if aspect == Indexes {
-		state = openDetail(state, table)
+		state = openDetail(state, object)
 	}
-	return state, []Effect{InspectTable{ID: state.Asked.ID, Connection: state.Connection.ID, Table: table, Aspect: aspect}}
+	return state, []Effect{Inspect{ID: state.Asked.ID, Connection: state.Connection.ID, Object: object, Aspect: aspect}}
 }
 
 // openDetail makes room for the answer. The focus stays, so that the next table
 // is only a key away.
-func openDetail(state State, table db.Table) State {
-	state.Detail = Detail{Open: true, Title: table.Name + "  indexes", Run: Run{ID: state.Asked.ID, Status: Running}}
+func openDetail(state State, object db.Object) State {
+	state.Detail = Detail{Open: true, Title: object.Name + "  indexes", Run: Run{ID: state.Asked.ID, Status: Running}}
 	state.ResultsHidden = false
 	if _, visible := insideOf(state, Results); !visible {
 		return focus(state, Results)
@@ -83,10 +79,10 @@ func expectsDefinition(state State, id int) bool {
 		state.Focus == Sidebar && !state.Keys && state.Editor.Status == EditorRunning
 }
 
-func tableInspected(state State, event TableInspected) (State, []Effect) {
+func inspected(state State, event Inspected) (State, []Effect) {
 	switch {
 	case expectsDefinition(state, event.ID):
-		return focus(state, Query), []Effect{ShowDefinition{Name: state.Asked.Node.Table, Text: event.Text}}
+		return focus(state, Query), []Effect{ShowDefinition{Name: state.Asked.Node.Name, Text: strings.ReplaceAll(event.Text, "\r\n", "\n")}}
 	case state.Detail.Run.ID == event.ID:
 		run := &state.Detail.Run // our own copy
 		run.Status, run.Result, run.Widths = Succeeded, event.Result, grid.Widths(event.Result)
@@ -97,7 +93,7 @@ func tableInspected(state State, event TableInspected) (State, []Effect) {
 func inspectionFailed(state State, event InspectionFailed) State {
 	switch {
 	case expectsDefinition(state, event.ID):
-		state.Notice = state.Asked.Node.Table + ": " + event.Problem
+		state.Notice = state.Asked.Node.Name + ": " + event.Problem
 	case state.Detail.Run.ID == event.ID:
 		state.Detail.Run.Status, state.Detail.Run.Problem = Failed, event.Problem
 	}

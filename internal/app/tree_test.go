@@ -15,7 +15,7 @@ var store = db.Schema{Current: "shop", Others: "Other databases", Tables: []db.T
 	{Namespace: "shop", Name: "orders", Columns: []db.Column{{Name: "id", Type: "int"}}},
 	{Namespace: "shop", Name: "recent", View: true, Columns: []db.Column{{Name: "id", Type: "int"}}},
 	{Namespace: "mysql", Name: "user", Columns: []db.Column{{Name: "Host", Type: "char"}}},
-}}
+}, Objects: []db.Object{cleanUp, nightly, {Namespace: "jobs", Kind: db.Procedure, Name: "only"}}}
 
 // browsing is connected to the store, with the connection selected.
 func browsing() State {
@@ -44,7 +44,9 @@ local <
     customers
     orders
   Views 1
-  Other databases 1
+  Procedures 1
+  Events 1
+  Other databases 2
 a/b`},
 		{"enter opens a table", "j j enter", `
 local
@@ -54,7 +56,9 @@ local
       email text
     orders
   Views 1
-  Other databases 1
+  Procedures 1
+  Events 1
+  Other databases 2
 a/b`},
 		{"and closes it, l and h do too", "j j enter enter j l j h h j", `
 local
@@ -62,7 +66,9 @@ local
     customers
     orders
   Views 1 <
-  Other databases 1
+  Procedures 1
+  Events 1
+  Other databases 2
 a/b`},
 		{"h on a column goes to its table", "j j l j j h", `
 local
@@ -72,7 +78,9 @@ local
       email text
     orders
   Views 1
-  Other databases 1
+  Procedures 1
+  Events 1
+  Other databases 2
 a/b`},
 		{"enter on a column closes its table", "j j l j j enter", `
 local
@@ -80,13 +88,17 @@ local
     customers <
     orders
   Views 1
-  Other databases 1
+  Procedures 1
+  Events 1
+  Other databases 2
 a/b`},
 		{"a closed group", "j h", `
 local
   Tables 2 <
   Views 1
-  Other databases 1
+  Procedures 1
+  Events 1
+  Other databases 2
 a/b`},
 		{"views", "j h j l j l", `
 local
@@ -94,13 +106,28 @@ local
   Views 1
     recent <
       id int
-  Other databases 1
+  Procedures 1
+  Events 1
+  Other databases 2
 a/b`},
-		{"other databases", "j h j j l j l j", `
+		{"procedures and events", "j h j j l j l j l j h", `
 local
   Tables 2
   Views 1
-  Other databases 1
+  Procedures 1
+    clean_up
+  Events 1 <
+    clean_up
+  Other databases 2
+a/b`},
+		{"other databases", "j h j j j j l j j l j", `
+local
+  Tables 2
+  Views 1
+  Procedures 1
+  Events 1
+  Other databases 2
+    jobs
     mysql
       Tables 1 <
         user
@@ -122,9 +149,9 @@ a/b`},
 }
 
 func TestTreeWithoutACurrentDatabase(t *testing.T) {
-	schema := db.Schema{Others: "Databases", Tables: store.Tables}
+	schema := db.Schema{Others: "Databases", Tables: store.Tables, Objects: store.Objects}
 	state, _ := play(browsing(), []Event{SchemaLoaded{Connection: 1, Schema: schema}})
-	if want := "local <\n  Databases 2\n    shop\n    mysql\na/b"; outline(state) != want {
+	if want := "local <\n  Databases 3\n    jobs\n    mysql\n    shop\na/b"; outline(state) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", outline(state), want)
 	}
 	state, _ = play(browsing(), []Event{SchemaLoaded{Connection: 1, Schema: db.Schema{Current: "shop"}}})
@@ -187,6 +214,7 @@ func TestTreeHoldsTogether(t *testing.T) {
 				random.Shuffle(len(tables), func(i, j int) { tables[i], tables[j] = tables[j], tables[i] })
 				schema := store
 				schema.Tables = tables[:random.IntN(len(tables)+1)]
+				schema.Objects = store.Objects[:random.IntN(len(store.Objects)+1)]
 				schema.Current = []string{"shop", "mysql", ""}[random.IntN(3)]
 				event = []Event{SchemaLoaded{Connection: state.Connection.ID, Schema: schema}}
 			case 1:
@@ -229,7 +257,7 @@ func TestOpeningLeavesOldStatesAlone(t *testing.T) {
 
 func TestSidebarContexts(t *testing.T) {
 	for typed, want := range map[string]keymap.Context{
-		"": keymap.Branch, "j": keymap.Branch, "j j": keymap.Table, "j j l j": keymap.Table, "G": keymap.List, "G k": keymap.Branch,
+		"": keymap.Branch, "j": keymap.Branch, "j j": keymap.Table, "j j l j": keymap.Table, "j h j j": keymap.Branch, "j h j j l j": keymap.Routine, "j h j j j l j": keymap.Routine, "G": keymap.List, "G k": keymap.Branch,
 	} {
 		if state, _ := play(browsing(), keys(typed)); KeyContext(state) != want {
 			t.Errorf("after %q: %s, want %s", typed, KeyContext(state), want)

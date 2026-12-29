@@ -99,14 +99,14 @@ type SchemaFailed struct {
 	Problem    string
 }
 
-// TableInspected answers InspectTable, with either rows or a text.
-type TableInspected struct {
+// Inspected answers Inspect, with either rows or a text.
+type Inspected struct {
 	ID     int
 	Result db.Result
 	Text   string
 }
 
-// InspectionFailed reports that there is no answer to InspectTable.
+// InspectionFailed reports that there is no answer to Inspect.
 type InspectionFailed struct {
 	ID      int
 	Problem string
@@ -123,7 +123,7 @@ func (SchemaLoaded) isEvent()        {}
 func (EditorReading) isEvent()       {}
 func (DefinitionClosed) isEvent()    {}
 func (SchemaFailed) isEvent()        {}
-func (TableInspected) isEvent()      {}
+func (Inspected) isEvent()           {}
 func (InspectionFailed) isEvent()    {}
 func (CompletionRequested) isEvent() {}
 func (QueryRequested) isEvent()      {}

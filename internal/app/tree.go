@@ -1,12 +1,15 @@
 package app
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/grid"
+	"flat9.dev/nvsql/internal/keymap"
 )
 
 // Node names a line of the sidebar by its place in the tree, so that it stays
@@ -16,7 +19,7 @@ type Node struct {
 	Profile   int    // index into State.Profiles
 	Namespace string // also empty for the group of the other namespaces
 	Group     string
-	Table     string
+	Name      string // of a table, a view, a procedure and so on
 	Column    string
 }
 
@@ -28,16 +31,68 @@ type TreeRow struct {
 	Detail string // the number of things in a group, the type of a column
 }
 
-// groups are the kinds of things in a namespace. A group without any is left
-// out, but the current namespace always shows its tables.
-var groups = []struct {
+// group is a kind of things in a namespace.
+type group struct {
 	title  string
-	has    func(db.Table) bool
-	always bool
-	open   bool // until the user closes it
-}{
-	{title: "Tables", has: func(t db.Table) bool { return !t.View }, always: true, open: true},
-	{title: "Views", has: func(t db.Table) bool { return t.View }},
+	kind   db.ObjectKind
+	keys   keymap.Context // at one of the things
+	always bool           // in the current namespace, even if there are none
+	open   bool           // until the user closes it
+}
+
+var groups = []group{
+	{title: "Tables", kind: db.BaseTable, keys: keymap.Table, always: true, open: true},
+	{title: "Views", kind: db.View, keys: keymap.Table},
+	{title: "Procedures", kind: db.Procedure, keys: keymap.Routine},
+	{title: "Events", kind: db.Event, keys: keymap.Routine},
+}
+
+// groupOf returns the group a node is in or stands for. It is empty for others.
+func groupOf(node Node) group {
+	at := slices.IndexFunc(groups, func(g group) bool { return g.title == node.Group })
+	if at < 0 {
+		return group{}
+	}
+	return groups[at]
+}
+
+// contents lists the things of one kind in a namespace. Only tables and views
+// have columns.
+func contents(schema db.Schema, namespace string, kind db.ObjectKind) []db.Table {
+	var found []db.Table
+	for _, table := range schema.Tables {
+		if table.Namespace == namespace && table.Object().Kind == kind {
+			found = append(found, table)
+		}
+	}
+	for _, object := range schema.Objects {
+		if object.Namespace == namespace && object.Kind == kind {
+			found = append(found, db.Table{Namespace: namespace, Name: object.Name})
+		}
+	}
+	return found
+}
+
+// otherNamespaces lists all but the current one by name.
+func otherNamespaces(schema db.Schema) []string {
+	seen := map[string]bool{schema.Current: true}
+	var others []string
+	add := func(namespace string) {
+		if !seen[namespace] {
+			seen[namespace] = true
+			others = append(others, namespace)
+		}
+	}
+	for _, table := range schema.Tables {
+		add(table.Namespace)
+	}
+	for _, object := range schema.Objects {
+		add(object.Namespace)
+	}
+	slices.SortFunc(others, func(a, b string) int {
+		return cmp.Or(cmp.Compare(strings.ToLower(a), strings.ToLower(b)), cmp.Compare(a, b))
+	})
+	return others
 }
 
 // parent returns the node a level up. A connection is its own.
@@ -45,8 +100,8 @@ func parent(node Node, schema db.Schema) Node {
 	switch {
 	case node.Column != "":
 		node.Column = ""
-	case node.Table != "":
-		node.Table = ""
+	case node.Name != "":
+		node.Name = ""
 	case node.Group != "":
 		node.Group = ""
 		if node.Namespace == schema.Current {
@@ -64,19 +119,14 @@ func isOpen(state State, node Node) bool {
 		return opened
 	}
 	switch {
-	case node.Table != "":
+	case node.Name != "":
 		return false
 	case node.Group == "":
 		return node.Namespace == "" // a connection
 	case node.Namespace == "" && node.Group == state.Schema.Others:
 		return state.Schema.Current == "" // there is nothing else to see
 	}
-	for _, group := range groups {
-		if group.title == node.Group {
-			return group.open
-		}
-	}
-	return false
+	return groupOf(node).open
 }
 
 // Tree returns the lines of the sidebar: the connections and, below the current
@@ -109,13 +159,7 @@ func databaseRows(state State, connection Node) []TreeRow {
 		rows = groupRows(state, node, 1)
 	}
 
-	var others []string
-	for _, table := range schema.Tables {
-		if table.Namespace != schema.Current && (len(others) == 0 || others[len(others)-1] != table.Namespace) {
-			others = append(others, table.Namespace)
-		}
-	}
-	others = unique(others)
+	others := otherNamespaces(schema)
 	if len(others) == 0 {
 		return rows
 	}
@@ -136,50 +180,36 @@ func databaseRows(state State, connection Node) []TreeRow {
 	return rows
 }
 
-// unique drops repeated names and keeps the order.
-func unique(names []string) []string {
-	seen := map[string]bool{}
-	return slices.DeleteFunc(names, func(name string) bool {
-		known := seen[name]
-		seen[name] = true
-		return known
-	})
-}
-
-// groupRows lists what a namespace contains.
+// groupRows lists what a namespace contains. Groups without anything are left
+// out.
 func groupRows(state State, namespace Node, depth int) []TreeRow {
 	var rows []TreeRow
 	for _, group := range groups {
-		var tables []db.Table
-		for _, table := range state.Schema.Tables {
-			if table.Namespace == namespace.Namespace && group.has(table) {
-				tables = append(tables, table)
-			}
-		}
+		things := contents(state.Schema, namespace.Namespace, group.kind)
 		expected := group.always && namespace.Namespace == state.Schema.Current
-		if len(tables) == 0 && !expected {
+		if len(things) == 0 && !expected {
 			continue
 		}
 		node := namespace
 		node.Group = group.title
-		rows = append(rows, TreeRow{Node: node, Depth: depth, Label: group.title, Detail: strconv.Itoa(len(tables))})
+		rows = append(rows, TreeRow{Node: node, Depth: depth, Label: group.title, Detail: strconv.Itoa(len(things))})
 		if isOpen(state, node) {
-			rows = append(rows, tableRows(state, node, tables, depth+1)...)
+			rows = append(rows, thingRows(state, node, things, depth+1)...)
 		}
 	}
 	return rows
 }
 
-func tableRows(state State, group Node, tables []db.Table, depth int) []TreeRow {
-	rows := make([]TreeRow, 0, len(tables))
-	for _, table := range tables {
+func thingRows(state State, group Node, things []db.Table, depth int) []TreeRow {
+	rows := make([]TreeRow, 0, len(things))
+	for _, thing := range things {
 		node := group
-		node.Table = table.Name
-		rows = append(rows, TreeRow{Node: node, Depth: depth, Label: table.Name})
+		node.Name = thing.Name
+		rows = append(rows, TreeRow{Node: node, Depth: depth, Label: thing.Name})
 		if !isOpen(state, node) {
 			continue
 		}
-		for _, column := range table.Columns {
+		for _, column := range thing.Columns {
 			child := node
 			child.Column = column.Name
 			rows = append(rows, TreeRow{Node: child, Depth: depth + 1, Label: column.Name, Detail: column.Type})

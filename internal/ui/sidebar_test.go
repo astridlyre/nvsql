@@ -122,8 +122,8 @@ func treeState() app.State {
 	state.Schema = db.Schema{Current: "shop", Others: "Other databases", Tables: []db.Table{
 		{Namespace: "shop", Name: "customers", Columns: []db.Column{{Name: "id", Type: "int"}, {Name: "evil\x1b[2J", Type: "varchar(20)"}}},
 		{Namespace: "shop", Name: "orders"}, {Namespace: "shop", Name: "recent", View: true}, {Namespace: "mysql", Name: "user"},
-	}}
-	state.Selected = app.Node{Namespace: "shop", Group: "Tables", Table: "customers"}
+	}, Objects: []db.Object{{Namespace: "shop", Kind: db.Event, Name: "nightly"}}}
+	state.Selected = app.Node{Namespace: "shop", Group: "Tables", Name: "customers"}
 	state.Opened = map[app.Node]bool{state.Selected: true}
 	return state
 }
@@ -137,9 +137,10 @@ func TestDrawTree(t *testing.T) {
         evil␛[2J  var…
       orders
     Views  1
+    Events  1
     Other databases  1
   staging`
-	got := strings.Split(ansi.Strip(drawSidebar(treeState(), 22, 14)), "\n")
+	got := strings.Split(ansi.Strip(drawSidebar(treeState(), 22, 15)), "\n")
 	for i := range got {
 		got[i] = strings.TrimRight(got[i], " ")
 	}

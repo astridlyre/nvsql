@@ -267,7 +267,7 @@ func (s Subject) inspectsTables(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	begin := time.Now()
 
-	indexes, err := inspector.Indexes(timeout(t), table)
+	indexes, err := inspector.Indexes(timeout(t), table.Object())
 	if err != nil {
 		t.Fatalf("Indexes: %v", err)
 	}
@@ -292,15 +292,15 @@ func (s Subject) inspectsTables(t *testing.T) {
 	if unique != 1 {
 		t.Errorf("%d indexes on the unique column: %+v", unique, indexes)
 	}
-	if of, err := inspector.Indexes(timeout(t), find(view)); err != nil || len(of.Rows) != 0 {
+	if of, err := inspector.Indexes(timeout(t), find(view).Object()); err != nil || len(of.Rows) != 0 {
 		t.Errorf("indexes of a view: %+v, %v", of, err)
 	}
 
-	definition, err := inspector.Definition(timeout(t), table)
+	definition, err := inspector.Definition(timeout(t), table.Object())
 	if err != nil {
 		t.Fatalf("Definition: %v", err)
 	}
-	viewDefinition, err := inspector.Definition(timeout(t), find(view))
+	viewDefinition, err := inspector.Definition(timeout(t), find(view).Object())
 	if err != nil || !strings.Contains(strings.ToLower(viewDefinition), "view") {
 		t.Errorf("definition of a view: %q, %v", viewDefinition, err)
 	}
@@ -312,7 +312,7 @@ func (s Subject) inspectsTables(t *testing.T) {
 	// The proof of a definition is that it makes the same table again.
 	session.must("drop view "+view, plenty)
 	session.must("drop table "+quoted, plenty)
-	if _, err := inspector.Definition(timeout(t), table); err == nil {
+	if _, err := inspector.Definition(timeout(t), table.Object()); err == nil {
 		t.Error("a table that is gone has a definition")
 	}
 	session.must(definition, plenty)
@@ -321,11 +321,74 @@ func (s Subject) inspectsTables(t *testing.T) {
 	}
 	cancelled, now := context.WithCancel(t.Context())
 	now()
-	if _, err := inspector.Definition(cancelled, table); err == nil {
+	if _, err := inspector.Definition(cancelled, table.Object()); err == nil {
 		t.Error("Definition ignores a cancelled context")
 	}
-	if _, err := inspector.Indexes(cancelled, table); err == nil {
+	if _, err := inspector.Indexes(cancelled, table.Object()); err == nil {
 		t.Error("Indexes ignores a cancelled context")
+	}
+}
+
+// findsObjects applies to databases with more than tables.
+func (s Subject) findsObjects(t *testing.T) {
+	session := s.session(t)
+	lister, ok := session.db.(db.Lister)
+	if !ok || len(s.Objects) == 0 {
+		t.Skip("has no others")
+	}
+	inspector, ok := session.db.(db.Inspector)
+	if !ok {
+		t.Fatal("lists things without a definition")
+	}
+	listed := func(object db.Object) bool {
+		t.Helper()
+		schema, err := lister.Schema(timeout(t))
+		if err != nil {
+			t.Fatalf("Schema: %v", err)
+		}
+		object.Namespace = schema.Current
+		return slices.Contains(schema.Objects, object)
+	}
+	schema, err := lister.Schema(timeout(t))
+	if err != nil {
+		t.Fatalf("Schema: %v", err)
+	}
+	// All of them have one name, so mixing up the kinds would show.
+	name := fmt.Sprintf("odd `'\" name %d", time.Now().UnixNano())
+	quoted := "`" + strings.ReplaceAll(name, "`", "``") + "`"
+	syntax := s.Adapter.Describe().Syntax
+	for kind, create := range s.Objects {
+		t.Cleanup(func() {
+			_, _ = session.db.Run(context.Background(), "drop "+string(kind)+" if exists "+quoted, plenty)
+		})
+		object := db.Object{Namespace: schema.Current, Kind: kind, Name: name}
+		statement := fmt.Sprintf(create, quoted)
+		if !slices.Contains(syntax.Reshaping, sqltext.FirstWord(statement, syntax)) {
+			t.Errorf("%s: creating one isn't listed as a change", kind)
+		}
+		if listed(object) {
+			t.Errorf("%s: listed before it is there", kind)
+		}
+		session.must(statement, plenty)
+		if !listed(object) {
+			t.Errorf("%s: not listed", kind)
+		}
+	}
+	for kind := range s.Objects {
+		object := db.Object{Namespace: schema.Current, Kind: kind, Name: name}
+		definition, err := inspector.Definition(timeout(t), object)
+		if err != nil {
+			t.Errorf("%s: %v", kind, err)
+			continue
+		}
+		session.must("drop "+string(kind)+" "+quoted, plenty)
+		if _, err := inspector.Definition(timeout(t), object); err == nil || listed(object) {
+			t.Errorf("%s: still there after dropping it", kind)
+		}
+		session.must(definition, plenty) // which proves it
+		if again, err := inspector.Definition(timeout(t), object); err != nil || again != definition {
+			t.Errorf("%s: made\n%s\nout of\n%s\n%v", kind, again, definition, err)
+		}
 	}
 }
 

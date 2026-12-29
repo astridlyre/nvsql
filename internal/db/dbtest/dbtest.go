@@ -21,6 +21,9 @@ type Subject struct {
 	Good db.Target
 	// Broken are targets that can't work, for reasons other than the password.
 	Broken map[string]db.Target
+	// Objects says how to create a thing of each kind the database has besides
+	// tables and views; %s stands for its name. May be empty.
+	Objects map[db.ObjectKind]string
 	// Values are queries for a single value, and what they must give.
 	Values map[string]db.Value
 	// Slow runs for many seconds. Endless gives more rows than anyone can read.
@@ -42,6 +45,7 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("errors", subject.reportsErrors)
 	t.Run("schema", subject.listsSchema)
 	t.Run("inspecting", subject.inspectsTables)
+	t.Run("objects", subject.findsObjects)
 	t.Run("reshaping", subject.knowsWhatChangesSchema)
 }
 

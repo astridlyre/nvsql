@@ -65,8 +65,8 @@ func handle(state State, event Event) (State, []Effect) {
 		return schemaLoaded(state, event), nil
 	case SchemaFailed:
 		return schemaFailed(state, event), nil
-	case TableInspected:
-		return tableInspected(state, event)
+	case Inspected:
+		return inspected(state, event)
 	case InspectionFailed:
 		return inspectionFailed(state, event), nil
 	case CompletionRequested:
@@ -183,8 +183,8 @@ func KeyContext(state State) keymap.Context {
 	switch {
 	case state.Focus == Sidebar && state.Connection.Status == AskingPassword:
 		return keymap.Prompt
-	case state.Focus == Sidebar && state.Selected.Table != "":
-		return keymap.Table
+	case state.Focus == Sidebar && state.Selected.Name != "":
+		return groupOf(state.Selected).keys
 	case state.Focus == Sidebar && isBrowsable(state, state.Selected.Profile):
 		return keymap.Branch
 	case state.Focus == Sidebar:

@@ -41,7 +41,7 @@ const listIndexes = `
 	order by l.origin <> 'pk', l.name`
 
 // Indexes implements db.Inspector.
-func (s *session) Indexes(ctx context.Context, table db.Table) (db.Result, error) {
+func (s *session) Indexes(ctx context.Context, table db.Object) (db.Result, error) {
 	other, err := s.aside(ctx)
 	if err != nil {
 		return db.Result{}, err
@@ -51,18 +51,18 @@ func (s *session) Indexes(ctx context.Context, table db.Table) (db.Result, error
 }
 
 // Definition implements db.Inspector.
-func (s *session) Definition(ctx context.Context, table db.Table) (string, error) {
+func (s *session) Definition(ctx context.Context, object db.Object) (string, error) {
 	other, err := s.aside(ctx)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = other.Close() }()
-	found, err := other.Run(ctx, "select sql from sqlite_schema where type in ('table', 'view') and name = "+literal(table.Name), everything)
+	found, err := other.Run(ctx, "select sql from sqlite_schema where type = "+literal(string(object.Kind))+" and name = "+literal(object.Name), everything)
 	if err != nil {
 		return "", err
 	}
 	if len(found.Rows) == 0 {
-		return "", fmt.Errorf("%s is not there any more", table.Name)
+		return "", fmt.Errorf("%s is not there any more", object.Name)
 	}
 	return found.Rows[0][0].Text, nil
 }

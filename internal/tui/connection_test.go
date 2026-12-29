@@ -81,15 +81,15 @@ func (s fakeSession) Schema(context.Context) (db.Schema, error) {
 	return db.Schema{Current: "main", Tables: []db.Table{{Namespace: "main", Name: "customers", Columns: []db.Column{{Name: "email", Type: "text"}}}, {Namespace: "main", Name: "locked"}}}, nil
 }
 
-func (s fakeSession) Indexes(ctx context.Context, _ db.Table) (db.Result, error) {
+func (s fakeSession) Indexes(ctx context.Context, _ db.Object) (db.Result, error) {
 	return db.Result{Columns: []string{"name"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "by_email"}}}}, ctx.Err()
 }
 
-func (s fakeSession) Definition(_ context.Context, table db.Table) (string, error) {
-	if table.Name == "locked" {
+func (s fakeSession) Definition(_ context.Context, object db.Object) (string, error) {
+	if object.Name == "locked" {
 		return "", errors.New("no privilege")
 	}
-	return "create table " + table.Name, nil
+	return "create " + string(object.Kind) + " " + object.Name, nil
 }
 
 func (s fakeSession) Close() error {

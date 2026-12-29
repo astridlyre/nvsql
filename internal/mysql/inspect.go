@@ -3,6 +3,9 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,7 +24,7 @@ func text(s string) db.Value { return db.Value{Kind: db.Text, Text: s} }
 
 // Indexes implements db.Inspector. Like Schema, it uses the pool, not the
 // session's own connection.
-func (s *session) Indexes(ctx context.Context, table db.Table) (db.Result, error) {
+func (s *session) Indexes(ctx context.Context, table db.Object) (db.Result, error) {
 	rows, err := s.pool.QueryContext(ctx, listIndexes, table.Namespace, table.Name)
 	if err != nil {
 		return db.Result{}, err
@@ -58,8 +61,8 @@ func (s *session) Indexes(ctx context.Context, table db.Table) (db.Result, error
 }
 
 // Definition implements db.Inspector.
-func (s *session) Definition(ctx context.Context, table db.Table) (string, error) {
-	rows, err := s.pool.QueryContext(ctx, "show create table "+quote(table.Namespace)+"."+quote(table.Name))
+func (s *session) Definition(ctx context.Context, object db.Object) (string, error) {
+	rows, err := s.pool.QueryContext(ctx, "show create "+string(object.Kind)+" "+quote(object.Namespace)+"."+quote(object.Name))
 	if err != nil {
 		return "", err
 	}
@@ -68,8 +71,12 @@ func (s *session) Definition(ctx context.Context, table db.Table) (string, error
 	if err != nil {
 		return "", err
 	}
-	// The name, then the statement. A view has more, about character sets.
-	values := make([]sql.NullString, max(len(names), 2))
+	// The statement is among settings that depend on the kind.
+	statement := slices.IndexFunc(names, func(name string) bool { return strings.HasPrefix(name, "Create ") })
+	if statement < 0 {
+		return "", fmt.Errorf("no statement among %q", names)
+	}
+	values := make([]sql.NullString, len(names))
 	targets := make([]any, len(names))
 	for i := range targets {
 		targets[i] = &values[i]
@@ -79,7 +86,13 @@ func (s *session) Definition(ctx context.Context, table db.Table) (string, error
 			return "", err
 		}
 	}
-	return values[1].String, rows.Err()
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	if !values[statement].Valid {
+		return "", errors.New("this user has no right to see the definition")
+	}
+	return values[statement].String, nil
 }
 
 func quote(name string) string { return "`" + strings.ReplaceAll(name, "`", "``") + "`" }

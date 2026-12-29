@@ -36,7 +36,7 @@ func (s *shell) loadSchema(effect app.LoadSchema) tea.Cmd {
 	}
 }
 
-func (s *shell) inspectTable(effect app.InspectTable) tea.Cmd {
+func (s *shell) inspect(effect app.Inspect) tea.Cmd {
 	inspector, ok := s.sessions[effect.Connection].(db.Inspector)
 	if !ok {
 		return func() tea.Msg {
@@ -50,13 +50,13 @@ func (s *shell) inspectTable(effect app.InspectTable) tea.Cmd {
 	s.stopInspecting[effect.Aspect] = cancel
 	return func() tea.Msg {
 		defer cancel()
-		answer := app.TableInspected{ID: effect.ID}
+		answer := app.Inspected{ID: effect.ID}
 		var err error
 		switch effect.Aspect {
 		case app.Indexes:
-			answer.Result, err = inspector.Indexes(ctx, effect.Table)
+			answer.Result, err = inspector.Indexes(ctx, effect.Object)
 		case app.Definition:
-			answer.Text, err = inspector.Definition(ctx, effect.Table)
+			answer.Text, err = inspector.Definition(ctx, effect.Object)
 		}
 		if err != nil { // not logged, as it may quote the statement
 			return app.InspectionFailed{ID: effect.ID, Problem: err.Error()}

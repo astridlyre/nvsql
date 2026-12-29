@@ -2,6 +2,7 @@ package app
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,13 +10,18 @@ import (
 	"flat9.dev/nvsql/internal/keymap"
 )
 
-var customers = db.Table{Namespace: "shop", Name: "customers"}
+var customers = db.Object{Namespace: "shop", Kind: db.BaseTable, Name: "customers"}
+
+var (
+	cleanUp = db.Object{Namespace: "shop", Kind: db.Procedure, Name: "clean_up"}
+	nightly = db.Object{Namespace: "shop", Kind: db.Event, Name: "clean_up"} // of the same name
+)
 
 func TestInspecting(t *testing.T) {
-	ask := func(id int, table db.Table, aspect Aspect) []Effect {
-		return []Effect{InspectTable{ID: id, Connection: 1, Table: table, Aspect: aspect}}
+	ask := func(id int, object db.Object, aspect Aspect) []Effect {
+		return []Effect{Inspect{ID: id, Connection: 1, Object: object, Aspect: aspect}}
 	}
-	recent := db.Table{Namespace: "shop", Name: "recent", View: true}
+	recent := db.Object{Namespace: "shop", Kind: db.View, Name: "recent"}
 	tests := []struct {
 		name, typed, title string
 		want               []Effect
@@ -23,6 +29,7 @@ func TestInspecting(t *testing.T) {
 		{"indexes", "j j i", "customers  indexes", ask(1, customers, Indexes)},
 		{"from a column", "j j l j j i", "customers  indexes", ask(1, customers, Indexes)},
 		{"a view", "j h j l j i", "recent  indexes", ask(1, recent, Indexes)},
+		{"not a procedure", "j h j j l j i", "", nil},
 		{"not a group", "j i s", "", nil},
 		{"not a connection", "i s G i s", "", nil},
 	}
@@ -45,10 +52,10 @@ func TestInspecting(t *testing.T) {
 
 func TestInspectionAnswers(t *testing.T) {
 	asked, _ := play(browsing(), keys("j j i i"))
-	if state, _ := play(asked, []Event{TableInspected{ID: 1, Result: table(1, 1)}}); Shown(state).Status != Running {
+	if state, _ := play(asked, []Event{Inspected{ID: 1, Result: table(1, 1)}}); Shown(state).Status != Running {
 		t.Errorf("a late answer was taken: %+v", Shown(state))
 	}
-	state, _ := play(asked, []Event{TableInspected{ID: 2, Result: table(2, 2)}})
+	state, _ := play(asked, []Event{Inspected{ID: 2, Result: table(2, 2)}})
 	if Shown(state).Status != Succeeded || len(Shown(state).Result.Rows) != 2 {
 		t.Errorf("shown %+v", Shown(state))
 	}
@@ -56,7 +63,7 @@ func TestInspectionAnswers(t *testing.T) {
 	if Shown(state).Status != Failed || Shown(state).Problem != "denied" {
 		t.Errorf("shown %+v", Shown(state))
 	}
-	state, _ = play(asked, append(keys("esc"), TableInspected{ID: 2, Result: table(1, 1)}))
+	state, _ = play(asked, append(keys("esc"), Inspected{ID: 2, Result: table(1, 1)}))
 	if state.Detail.Open || !state.ResultsHidden {
 		t.Errorf("closed, but came back: %+v", state.Detail)
 	}
@@ -71,7 +78,7 @@ func TestDetailKeepsTheResult(t *testing.T) {
 	state, _ := play(browsing(), []Event{request, QueryFinished{ID: 1, Result: table(50, 3)}})
 	state, _ = play(state, keys("ctrl+w l ctrl+w j G l ctrl+w h"))
 	before := state.Run
-	state, _ = play(state, append(keys("j j i"), TableInspected{ID: 1, Result: table(9, 2)}))
+	state, _ = play(state, append(keys("j j i"), Inspected{ID: 1, Result: table(9, 2)}))
 	state, _ = play(state, keys("ctrl+w l ctrl+w j j j l"))
 	if got := Shown(state); got.Row != 2 || got.Column != 1 || len(got.Result.Rows) != 9 {
 		t.Errorf("in the detail: %d, %d of %d", got.Row, got.Column, len(got.Result.Rows))
@@ -103,7 +110,7 @@ func TestDetailAndQueries(t *testing.T) {
 }
 
 func TestClosingTheOnlyThingInTheDrawer(t *testing.T) {
-	state, _ := play(browsing(), append(keys("j j i"), TableInspected{ID: 1, Result: table(1, 1)}))
+	state, _ := play(browsing(), append(keys("j j i"), Inspected{ID: 1, Result: table(1, 1)}))
 	state, _ = play(state, keys("ctrl+w l ctrl+w j esc"))
 	if !state.ResultsHidden || state.Focus == Results {
 		t.Errorf("an empty drawer stays: focus %s", state.Focus)
@@ -111,29 +118,40 @@ func TestClosingTheOnlyThingInTheDrawer(t *testing.T) {
 }
 
 func TestShowingADefinition(t *testing.T) {
-	recent := db.Table{Namespace: "shop", Name: "recent", View: true}
-	for typed, table := range map[string]db.Table{"j j s": customers, "j j l j s": customers, "j h j l j s": recent} {
+	recent := db.Object{Namespace: "shop", Kind: db.View, Name: "recent"}
+	for typed, object := range map[string]db.Object{
+		"j j s": customers, "j j l j s": customers, "j h j l j s": recent,
+		"j h j j l j s": cleanUp, "j h j j l j enter": cleanUp, "j h j j j l j s": nightly,
+	} {
 		asked, effects := play(browsing(), keys(typed))
-		if want := []Effect{InspectTable{ID: 1, Connection: 1, Table: table, Aspect: Definition}}; !reflect.DeepEqual(effects, want) {
+		if want := []Effect{Inspect{ID: 1, Connection: 1, Object: object, Aspect: Definition}}; !reflect.DeepEqual(effects, want) {
 			t.Fatalf("%q: %#v", typed, effects)
 		}
 		if asked.Detail.Open || !asked.ResultsHidden || asked.Focus != Sidebar {
 			t.Errorf("%q changed something before there is an answer", typed)
 		}
-		state, effects := play(asked, []Event{TableInspected{ID: 1, Text: "create it"}})
-		if want := []Effect{ShowDefinition{Name: table.Name, Text: "create it"}}; !reflect.DeepEqual(effects, want) || state.Focus != Query {
+		state, effects := play(asked, []Event{Inspected{ID: 1, Text: "create it"}})
+		if want := []Effect{ShowDefinition{Name: object.Name, Text: "create it"}}; !reflect.DeepEqual(effects, want) || state.Focus != Query {
 			t.Errorf("%q: %#v, focus %s", typed, effects, state.Focus)
 		}
-		if state, _ = play(state, keys("ctrl+w p")); state.Focus != Sidebar || state.Selected.Table != table.Name {
+		if state, _ = play(state, keys("ctrl+w p")); state.Focus != Sidebar || state.Selected.Name != object.Name {
 			t.Errorf("%q: the way back leads to %s, %+v", typed, state.Focus, state.Selected)
 		}
 	}
 }
 
+// Code written on Windows would show ^M at the end of every line.
+func TestDefinitionsHaveOneKindOfLineEnd(t *testing.T) {
+	_, effects := play(browsing(), append(keys("j j s"), Inspected{ID: 1, Text: "a\r\nb\nc\rd"}))
+	if want := (ShowDefinition{Name: "customers", Text: "a\nb\nc\rd"}); !slices.Contains(effects, Effect(want)) {
+		t.Errorf("effects %#v", effects)
+	}
+}
+
 func TestClosingADefinition(t *testing.T) {
-	state, _ := play(browsing(), append(keys("j j s"), TableInspected{ID: 1, Text: "create it"}))
+	state, _ := play(browsing(), append(keys("j j s"), Inspected{ID: 1, Text: "create it"}))
 	back, _ := play(state, []Event{DefinitionClosed{}})
-	if back.Focus != Sidebar || back.Selected.Table != "customers" {
+	if back.Focus != Sidebar || back.Selected.Name != "customers" {
 		t.Errorf("back at %s, %+v", back.Focus, back.Selected)
 	}
 	// By then the user may have gone somewhere else.
@@ -145,7 +163,7 @@ func TestClosingADefinition(t *testing.T) {
 
 // Grabbing the focus while the user has moved on would send keys astray.
 func TestLateDefinitionsAreDropped(t *testing.T) {
-	answer := TableInspected{ID: 1, Text: "create it"}
+	answer := Inspected{ID: 1, Text: "create it"}
 	for _, typed := range []string{"j", "h", "ctrl+w l", "ctrl+w l ctrl+w h j", "s", "i", "G enter", "ctrl+w ?"} {
 		state, _ := play(browsing(), keys("j j s"))
 		state, _ = play(state, keys(typed))
@@ -161,7 +179,7 @@ func TestLateDefinitionsAreDropped(t *testing.T) {
 	}
 	// The indexes are another question. Its answer doesn't move the focus.
 	state, _ := play(browsing(), keys("j j s i"))
-	if state, _ = play(state, []Event{TableInspected{ID: 2, Result: table(2, 2)}}); len(Shown(state).Result.Rows) != 2 || state.Focus != Sidebar {
+	if state, _ = play(state, []Event{Inspected{ID: 2, Result: table(2, 2)}}); len(Shown(state).Result.Rows) != 2 || state.Focus != Sidebar {
 		t.Errorf("indexes: %+v, focus %s", Shown(state), state.Focus)
 	}
 }
@@ -178,7 +196,7 @@ func TestDefinitionProblems(t *testing.T) {
 	}
 	// It may also end while we wait.
 	state, _ = play(browsing(), append(keys("j j s"), EditorExited{Problem: "crash"}))
-	if _, effects = play(state, []Event{TableInspected{ID: 1, Text: "x"}}); effects != nil {
+	if _, effects = play(state, []Event{Inspected{ID: 1, Text: "x"}}); effects != nil {
 		t.Errorf("Neovim is gone: %#v", effects)
 	}
 }

@@ -145,9 +145,9 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.LoadSchema:
 		s.log(effect)
 		return s.loadSchema(effect)
-	case app.InspectTable:
+	case app.Inspect:
 		s.log(effect)
-		return s.inspectTable(effect)
+		return s.inspect(effect)
 	case app.ShowDefinition:
 		s.log(effect)
 		s.editor.ShowDefinition(effect.Name, effect.Text)

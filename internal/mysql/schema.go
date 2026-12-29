@@ -2,6 +2,7 @@ package mysql
 
 import (
 	"context"
+	"database/sql"
 
 	"flat9.dev/nvsql/internal/db"
 )
@@ -10,11 +11,21 @@ import (
 // current database comes first.
 const maxColumns = 200_000
 
+const maxObjects = 50_000
+
 const listColumns = `
 	select t.table_schema, t.table_name, t.table_type like '%VIEW', c.column_name, c.column_type
 	from information_schema.tables t
 	join information_schema.columns c on c.table_schema = t.table_schema and c.table_name = t.table_name
 	order by t.table_schema <> ?, t.table_schema, t.table_name, c.ordinal_position
+	limit ?`
+
+const listObjects = `
+	select routine_schema as namespace, 'procedure' as kind, routine_name as name
+	from information_schema.routines where routine_type = 'PROCEDURE'
+	union all
+	select event_schema, 'event', event_name from information_schema.events
+	order by namespace, kind, name
 	limit ?`
 
 // Schema implements db.Lister, over a connection of its own.
@@ -36,23 +47,49 @@ func (s *session) Schema(ctx context.Context) (db.Schema, error) {
 	if schema.Current == "" {
 		schema.Others = "Databases"
 	}
-	rows, err := conn.QueryContext(ctx, listColumns, schema.Current, maxColumns)
-	if err != nil {
+	if schema.Tables, err = tables(ctx, conn, schema.Current); err != nil {
 		return db.Schema{}, err
 	}
+	schema.Objects, err = objects(ctx, conn)
+	return schema, err
+}
+
+func tables(ctx context.Context, conn *sql.Conn, current string) ([]db.Table, error) {
+	rows, err := conn.QueryContext(ctx, listColumns, current, maxColumns)
+	if err != nil {
+		return nil, err
+	}
 	defer func() { _ = rows.Close() }()
+	var list []db.Table
 	for rows.Next() {
 		var table db.Table
 		var column db.Column
 		if err := rows.Scan(&table.Namespace, &table.Name, &table.View, &column.Name, &column.Type); err != nil {
-			return db.Schema{}, err
+			return nil, err
 		}
-		last := len(schema.Tables) - 1
-		if last < 0 || schema.Tables[last].Name != table.Name || schema.Tables[last].Namespace != table.Namespace {
-			schema.Tables = append(schema.Tables, table)
+		last := len(list) - 1
+		if last < 0 || list[last].Name != table.Name || list[last].Namespace != table.Namespace {
+			list = append(list, table)
 			last++
 		}
-		schema.Tables[last].Columns = append(schema.Tables[last].Columns, column)
+		list[last].Columns = append(list[last].Columns, column)
 	}
-	return schema, rows.Err()
+	return list, rows.Err()
+}
+
+func objects(ctx context.Context, conn *sql.Conn) ([]db.Object, error) {
+	rows, err := conn.QueryContext(ctx, listObjects, maxObjects)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var list []db.Object
+	for rows.Next() {
+		var object db.Object
+		if err := rows.Scan(&object.Namespace, &object.Kind, &object.Name); err != nil {
+			return nil, err
+		}
+		list = append(list, object)
+	}
+	return list, rows.Err()
 }

@@ -63,12 +63,12 @@ type CancelQuery struct{ ID int }
 // SchemaFailed, or nothing if the adapter can't tell.
 type LoadSchema struct{ Connection int }
 
-// InspectTable asks about one table. The answer is TableInspected or
+// Inspect asks about one thing in the database. The answer is Inspected or
 // InspectionFailed.
-type InspectTable struct {
+type Inspect struct {
 	ID         int
 	Connection int
-	Table      db.Table // without its columns
+	Object     db.Object
 	Aspect     Aspect
 }
 
@@ -83,7 +83,7 @@ type OfferCompletions struct {
 
 func (LoadSchema) isEffect()       {}
 func (ShowDefinition) isEffect()   {}
-func (InspectTable) isEffect()     {}
+func (Inspect) isEffect()          {}
 func (OfferCompletions) isEffect() {}
 func (OpenQueries) isEffect()      {}
 func (RunQuery) isEffect()         {}

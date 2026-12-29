@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"maps"
@@ -59,6 +60,9 @@ func TestContract(t *testing.T) {
 		"nobody listens":   with(good, "port", closedPort(t)),
 		"unknown host":     with(good, "host", "no-such-host.invalid"),
 		"unknown database": with(good, "database", "no_such_database"),
+	}, Objects: map[db.ObjectKind]string{
+		db.Procedure: "create procedure %s(in a int)\nbegin\n  select a;\n  select 2;\nend",
+		db.Event:     "create event %s on schedule every 1 day starts '2040-01-02 03:04:05' disable do select 1",
 	}, Slow: "select sleep(20)", Endless: "select /*+ no_bnl() */ a.help_topic_id from mysql.help_topic a, mysql.help_topic b, mysql.help_topic c, mysql.help_topic d",
 		Values: map[string]db.Value{
 			"select null":                             {},
@@ -289,5 +293,53 @@ func TestIsLister(t *testing.T) {
 	}
 	if _, ok := any(&session{}).(db.Inspector); !ok {
 		t.Error("can't inspect")
+	}
+}
+
+// Whoever may run a procedure sees its name, but not always its code.
+func TestProcedures(t *testing.T) {
+	good := server(t)
+	admin, err := Adapter{}.Open(t.Context(), good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = admin.Close() }()
+	name := fmt.Sprintf("hidden_%d", time.Now().UnixNano())
+	user := name[len(name)-12:]
+	for _, statement := range []string{
+		"create procedure " + name + "() select 1",
+		"create user '" + user + "' identified by 'nvsql-test'",
+		"grant execute on procedure nvsql_test." + name + " to '" + user + "'",
+	} {
+		if _, err := admin.Run(t.Context(), statement, db.Limit{}); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	defer func() {
+		_, _ = admin.Run(context.Background(), "drop user '"+user+"'", db.Limit{})
+		_, _ = admin.Run(context.Background(), "drop procedure "+name, db.Limit{})
+	}()
+
+	guest, err := Adapter{}.Open(t.Context(), with(good, "user", user))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = guest.Close() }()
+	schema, err := guest.(db.Lister).Schema(t.Context())
+	object := db.Object{Namespace: "nvsql_test", Kind: db.Procedure, Name: name}
+	if err != nil || !slices.Contains(schema.Objects, object) {
+		t.Fatalf("not listed: %+v, %v", schema.Objects, err)
+	}
+	// MySQL comes with functions. They are something else.
+	all, err := admin.(db.Lister).Schema(t.Context())
+	names := map[string]bool{}
+	for _, object := range all.Objects {
+		names[object.Namespace+"."+object.Name] = true
+	}
+	if err != nil || !names["sys.table_exists"] || names["sys.version_major"] {
+		t.Errorf("listed %v, %v", names, err)
+	}
+	if text, err := guest.(db.Inspector).Definition(t.Context(), object); err == nil || !strings.Contains(err.Error(), "right") {
+		t.Errorf("got %q, %v", text, err)
 	}
 }

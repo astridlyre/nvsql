@@ -105,7 +105,7 @@ Create a package only when a test needs it.
 
 ### Sidebar and details
 - `app.Tree` computes the lines of the sidebar from the state. A line is known by its `Node`, its place in the tree, never by its number, so that the selection survives a reload. If it is gone, its parent is selected.
-- The kinds of things in a namespace are rows of the `groups` table in `app/tree.go`. The adapter names the group of other namespaces.
+- The kinds of things in a namespace are rows of the `groups` table in `app/tree.go`; a row also says which keys work there. To add a kind, add a `db.ObjectKind` and a row, and let the adapter list it in `Schema.Objects`; a group without anything stays hidden. The adapter names the group of other namespaces.
 - `i` and `s` ask a `db.Inspector`, which is optional and must not wait for a running query.
 - Indexes are a `Detail` in the results pane: it covers the last result but never replaces it, and `esc` closes it. `app.Shown` says which of the two is there.
 - A definition opens in one read-only tab in Neovim (`definition.lua`) and takes the focus, but only if the user is still on that table: otherwise their next keys would go astray. `OpenQueries` closes the tab, because it belongs to the connection before. When the user closes it, the focus goes back to the sidebar.

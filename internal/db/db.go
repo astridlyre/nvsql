@@ -39,13 +39,14 @@ type Lister interface {
 	Schema(ctx context.Context) (Schema, error)
 }
 
-// Inspector is a Session that can say more about one table or view. It is
+// Inspector is a Session that can say more about one thing in a Schema. It is
 // optional. Like Schema, its methods don't wait for a running query.
 type Inspector interface {
-	// Indexes has one row per index, and whatever columns suit the database.
-	Indexes(ctx context.Context, table Table) (Result, error)
+	// Indexes has one row per index of a table or view, and whatever columns
+	// suit the database.
+	Indexes(ctx context.Context, table Object) (Result, error)
 	// Definition returns the statement that creates it.
-	Definition(ctx context.Context, table Table) (string, error)
+	Definition(ctx context.Context, object Object) (string, error)
 }
 
 // Schema is what a database contains, as far as names go.
@@ -53,6 +54,25 @@ type Schema struct {
 	Current string // the namespace that names without one belong to
 	Others  string // a heading for the other namespaces, if there can be any
 	Tables  []Table
+	Objects []Object // what there is besides tables and views
+}
+
+// ObjectKind is the kind of a thing with a name and a definition. It reads as
+// the word that follows "create".
+type ObjectKind string
+
+const (
+	BaseTable ObjectKind = "table"
+	View      ObjectKind = "view"
+	Procedure ObjectKind = "procedure"
+	Event     ObjectKind = "event"
+)
+
+// Object names one thing in a namespace.
+type Object struct {
+	Namespace string
+	Kind      ObjectKind
+	Name      string
 }
 
 // Table is anything with rows that a query can name.
@@ -61,6 +81,15 @@ type Table struct {
 	Name      string
 	View      bool
 	Columns   []Column
+}
+
+// Object names the table without its columns.
+func (t Table) Object() Object {
+	kind := BaseTable
+	if t.View {
+		kind = View
+	}
+	return Object{Namespace: t.Namespace, Kind: kind, Name: t.Name}
 }
 
 // Column is a column of a table. Type is written as the database writes it.
