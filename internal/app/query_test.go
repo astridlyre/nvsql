@@ -127,7 +127,7 @@ func TestNoticeLastsUntilTheNextKey(t *testing.T) {
 // Without this, choosing the connection again would do nothing.
 func TestLostConnectionCanBeReopened(t *testing.T) {
 	state, effects := play(connected(), []Event{request, QueryFailed{ID: 1, Problem: "gone", ConnectionLost: true}})
-	if state.Connection.Status != ConnectionFailed || state.Connection.Problem != "gone" || state.Run.Status != Failed {
+	if state.Connection.Status != Dropped || state.Connection.Problem != "gone" || state.Run.Status != Failed {
 		t.Errorf("connection %+v, run %s", state.Connection, state.Run.Status)
 	}
 	if len(effects) == 0 || effects[len(effects)-1] != (CloseConnection{ID: 1}) {

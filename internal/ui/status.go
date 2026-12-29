@@ -29,6 +29,7 @@ var connectionLabels = map[app.ConnectionStatus]struct {
 	app.Connecting:       {" %s … ", theme.Muted},
 	app.Connected:        {" %s ", theme.Accent},
 	app.ConnectionFailed: {" ✗ %s ", theme.Error},
+	app.Dropped:          {" ✗ %s ", theme.Error},
 }
 
 // statusBar shows the connection, then news or useful keys, and on the right

@@ -54,6 +54,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/tui` | shell | Turns Bubble Tea messages into events, runs effects |
 | `internal/nvim` | shell | Runs Neovim and talks to it over RPC |
 | `internal/mysql` | shell | Database adapter for MySQL |
+| `internal/setup` | shell | Runs the command that makes a database reachable |
 | `internal/sqlite` | shell | Database adapter for SQLite; thin for now |
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
 | `internal/clipboard` | shell | Puts text on the desktop's clipboard |
@@ -105,7 +106,7 @@ Create a package only when a test needs it.
 - `sqltext.Changes` decides what asks first. An adapter lists what only reads (`Syntax.Reading`); all else asks, also what we never heard of. While the question is there every key is an answer, and only `y` is a yes.
 - One query runs at a time. Cancelling must keep the session, with its transaction and temporary tables; that's why the MySQL adapter sends `KILL QUERY` instead of cancelling the driver's context.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
-- Each connection has a file of queries that saves itself. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
+- Each connection has a file of queries that saves itself. Switching closes the old file in every window, or its statements would run on the new connection; what can't be saved goes to a copy next to it. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
 
 ### Loading
 - Whatever makes the user wait gets a row in `loads` in `app/loading.go`; `ui` asks `app.Loader` for the picture. Everything loading needs an answer, or the loader turns forever.
@@ -140,6 +141,11 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 ### Connections
 - There is one connection at a time. Choosing another closes the old one first, so nobody runs a query on the wrong database.
 - Every attempt has an ID, and answers carry it. `app` ignores late answers and closes connections nobody waits for any more.
+- `Dropped` means that a connection worked and is gone. The tree stays, and anything that needs the database connects again (`reopenFor`). `auto_reconnect` does so at once, with the pauses in `retries`. Never retry a rejected password by ourselves.
+- A new session lacks the old one's transaction, temporary tables and current database. So `Next` holds only statements that change nothing. Others are dropped with a message.
+- An idle connection is checked every `heartbeat`. The chain of `CheckDue` events ends with its connection ID. While something uses the session there is no check: it finds out by itself.
+- `setup` is a command that lives as long as its connection. `setups` in `internal/tui` guarantees that none outlives nvsql. It stops after the session has closed, and the next one starts once it is gone, because both may want the same port. If the port was taken beforehand, only a command that has finished is trusted.
+- What a setup command writes may be secret: show it, but never log it, nor the command.
 - Passwords travel as `db.Secret`, which prints as `[hidden]`. Call `Reveal` only where the text is really needed.
 
 ## Style

@@ -156,7 +156,7 @@ func TestColoursMeanOneThing(t *testing.T) {
 			t.Errorf("in %s blue is on %q, want %q", focus, got, want)
 		}
 	}
-	for _, status := range []app.ConnectionStatus{app.Disconnected, app.FindingPassword, app.AskingPassword, app.Connecting, app.ConnectionFailed} {
+	for _, status := range []app.ConnectionStatus{app.Disconnected, app.FindingPassword, app.AskingPassword, app.Connecting, app.ConnectionFailed, app.Dropped} {
 		state := working(app.Query)
 		state.Connection.Status = status
 		if got := colored(state, theme.Accent); got != nil {
@@ -213,6 +213,7 @@ func TestStatusLine(t *testing.T) {
 		{"not connected", base(func(s *app.State) { s.Connection = app.Connection{} }), " no connection   row 2 of 3   y copy   e export", "ctrl+w ? keys"},
 		{"connecting", base(func(s *app.State) { s.Connection.Status = app.Connecting }), " work …   row 2 of 3   y copy   e export", "ctrl+w ? keys"},
 		{"failed", base(func(s *app.State) { s.Connection.Status = app.ConnectionFailed }), " ✗ work   row 2 of 3   y copy   e export", "ctrl+w ? keys"},
+		{"dropped", base(func(s *app.State) { s.Connection.Status = app.Dropped }), " ✗ work   row 2 of 3   y copy   e export", "ctrl+w ? keys"},
 		{"a question", base(func(s *app.State) {
 			s.Confirmation = app.Confirmation{Statement: "x", Summary: "delete from users where name = 'a\x1b[2J' and " + strings.Repeat("x", 200)}
 		}), " work    Run delete from users where name = 'a␛[2J' and xxxxxxxxxxxxxxxxxxxx…?    y run   n cancel", ""},

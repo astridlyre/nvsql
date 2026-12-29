@@ -21,6 +21,7 @@ import (
 type fakeDB struct {
 	mu     sync.Mutex
 	events []string
+	broken bool // no session works any more
 }
 
 func (f *fakeDB) record(event string) {
@@ -64,7 +65,15 @@ type fakeSession struct {
 	name string
 }
 
-func (s fakeSession) Ping(context.Context) error { return nil }
+func (s fakeSession) Ping(context.Context) error {
+	s.db.record("ping " + s.name)
+	s.db.mu.Lock()
+	defer s.db.mu.Unlock()
+	if s.db.broken {
+		return errors.New("broken pipe")
+	}
+	return nil
+}
 
 // Run answers "rows"; "wait" lasts until it is cancelled, "gone" ends the session.
 func (s fakeSession) Run(ctx context.Context, statement string, _ db.Limit) (db.Result, error) {
@@ -236,5 +245,39 @@ func TestSlowConnectionsAreAbandoned(t *testing.T) {
 	term.waitForExit()
 	if took := time.Since(begin); took > 2*time.Second {
 		t.Errorf("quitting took %v", took)
+	}
+}
+
+type slowSession struct {
+	db.Session
+	started, answer chan struct{}
+}
+
+func (s slowSession) Ping(context.Context) error { close(s.started); <-s.answer; return nil }
+
+// Cancelling a check would end the connection, so what comes next waits for it.
+func TestAQueryWaitsForACheck(t *testing.T) {
+	session := slowSession{started: make(chan struct{}), answer: make(chan struct{})}
+	sh := &shell{sessions: map[int]db.Session{1: session}, jobs: map[slot]*job{}}
+	check := sh.checkConnection(1)
+	go check()
+	<-session.started
+	if sh.checkConnection(1) != nil {
+		t.Error("two checks at once")
+	}
+	_, wait, end := sh.begin(queries, 1, 1)
+	defer end()
+	ready := make(chan struct{})
+	go func() { wait(); close(ready) }()
+	select {
+	case <-ready:
+		t.Error("did not wait")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(session.answer)
+	select {
+	case <-ready:
+	case <-time.After(2 * time.Second):
+		t.Error("waits forever")
 	}
 }

@@ -33,6 +33,7 @@ var neovim = []string{"nvim", "--embed", "--clean", "-n"} // see nvim_test.go
 // terminal runs the whole app, real Neovim included, inside a terminal
 // emulator. Tests type raw bytes and look at the resulting screen.
 type terminal struct {
+	hangUp   func() // what closing the window does
 	t        *testing.T
 	screen   *lockedScreen
 	keyboard io.Writer
@@ -44,7 +45,7 @@ func open(t *testing.T, state app.State, config Config) *terminal {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	input, keyboard := io.Pipe()
-	term := &terminal{t: t, screen: &lockedScreen{emulator: vt.NewEmulator(80, 24)}, keyboard: keyboard, done: make(chan error, 1), logs: &bytes.Buffer{}}
+	term := &terminal{t: t, hangUp: cancel, screen: &lockedScreen{emulator: vt.NewEmulator(80, 24)}, keyboard: keyboard, done: make(chan error, 1), logs: &bytes.Buffer{}}
 	go func() { _, _ = io.Copy(io.Discard, term.screen.emulator) }() // answers to queries nobody waits for
 
 	config.Logger = slog.New(slog.NewTextHandler(term.logs, nil))

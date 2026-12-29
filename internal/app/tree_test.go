@@ -182,8 +182,9 @@ func TestTreeSurvivesReloading(t *testing.T) {
 	if got, want := at("j j j l j", store.Tables[0]), "local\n  Tables 1 <\n    customers\na/b"; got != want {
 		t.Errorf("after dropping the selected one, got:\n%s\nwant:\n%s", got, want)
 	}
+	seen, _ := play(browsing(), keys("j j"))
 	lost, _ := play(browsing(), append(keys("j j"), QueryRequested{Text: "x", Selected: true}, QueryFailed{ID: 1, ConnectionLost: true}))
-	if got := outline(lost); got != "local <\na/b" {
+	if got := outline(lost); got != outline(seen) { // it is still there, and one query away
 		t.Errorf("after losing the connection, got:\n%s", got)
 	}
 }

@@ -145,7 +145,7 @@ func Tree(state State) []TreeRow {
 
 // isBrowsable says whether a connection has a database to look into.
 func isBrowsable(state State, profile int) bool {
-	return state.Connection.Status == Connected && state.Connection.Profile == profile
+	return state.Connection.familiar() && state.Connection.Profile == profile
 }
 
 // databaseRows lists the current namespace right below the connection, and the

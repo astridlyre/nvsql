@@ -52,6 +52,9 @@ func inspect(state State, aspect Aspect) (State, []Effect) {
 		state.Notice = "Neovim is not running, so it can't show this."
 		return state, nil
 	}
+	if again, effects, ok := reopenFor(state, Next{Aspect: aspect, Node: state.Selected}); ok {
+		return again, effects
+	}
 	object := db.Object{Namespace: node.Namespace, Kind: groupOf(node).kind, Name: node.Name}
 	state.Asked = Question{ID: state.Asked.ID + 1, Node: node, Aspect: aspect}
 	if aspect == Indexes {

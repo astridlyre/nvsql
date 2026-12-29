@@ -44,6 +44,16 @@ type OpenConnection struct {
 	Password db.Secret
 }
 
+// CheckConnection finds out whether a connection still works. It waits for
+// nothing and disturbs no query. The answer is ConnectionChecked.
+type CheckConnection struct{ ID int }
+
+// Later sends an event after a while.
+type Later struct {
+	After time.Duration
+	Event Event
+}
+
 // CloseConnection closes a connection, or gives up on opening it.
 type CloseConnection struct{ ID int }
 
@@ -137,6 +147,8 @@ func (ListFolders) isEffect()      {}
 func (CheckFile) isEffect()        {}
 func (Export) isEffect()           {}
 func (CancelExport) isEffect()     {}
+func (CheckConnection) isEffect()  {}
+func (Later) isEffect()            {}
 func (Tick) isEffect()             {}
 func (Copy) isEffect()             {}
 func (LoadSchema) isEffect()       {}

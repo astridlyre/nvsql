@@ -12,6 +12,11 @@
 # for 10 seconds at most. A connection can have its own setting.
 # count_rows = true
 
+# Connect again as soon as a connection is lost. Otherwise the next query does. A
+# connection can have its own setting. Transactions and temporary tables are gone
+# either way.
+# auto_reconnect = false
+
 [editor]
 # Your own Neovim config, instead of the built-in one. See docs/neovim.md.
 # config = "~/.config/nvim/init.lua"
@@ -28,6 +33,18 @@ tls = "preferred"  # or "true", "false", "skip-verify"
 
 # Passwords never go in this file. Store one in your keyring with:
 #   nvsql password set local
+
+[[connections]]
+name = "behind ssh"
+adapter = "mysql"
+port = 3307        # where the tunnel listens
+user = "app"
+# A command that makes the database reachable. It runs before connecting, and is
+# stopped with the connection. Keep it in the foreground: no -f and no &. It can't
+# ask you anything, so log in beforehand.
+setup = "ssh -N -o ExitOnForwardFailure=yes -L 3307:db.internal:3306 bastion"
+setup_timeout = 30  # seconds until the database has to answer
+auto_reconnect = true
 
 [[connections]]
 name = "notes"

@@ -20,6 +20,8 @@ const (
 	Connecting       ConnectionStatus = "connecting"
 	Connected        ConnectionStatus = "connected"
 	ConnectionFailed ConnectionStatus = "failed"
+	// Dropped means that it worked, and that the next query connects again.
+	Dropped ConnectionStatus = "dropped"
 )
 
 // Connection is the one connection we have or are trying to get.
@@ -29,11 +31,20 @@ type Connection struct {
 	Status  ConnectionStatus
 	Problem string    // why it failed, or why we ask for a password
 	Typed   db.Secret // the password so far, while asking
+
+	Reopening bool // it worked before, so what we know of the database stays
+	Attempt   int  // counts how often we tried by ourselves; 0 if the user asked
+	Next      Next // what the user is waiting to do
 }
 
 // active says whether there is anything to close or to wait for.
 func (c Connection) active() bool {
-	return c.Status != Disconnected && c.Status != ConnectionFailed
+	return c.Status != Disconnected && c.Status != ConnectionFailed && c.Status != Dropped
+}
+
+// familiar says whether we have been in the database, and know what is there.
+func (c Connection) familiar() bool {
+	return c.Status == Connected || c.Status == Dropped || c.Reopening
 }
 
 // awaits says whether an answer belongs to what we are doing now, and is not a
@@ -82,8 +93,13 @@ func connect(state State) (State, []Effect) {
 		return state, nil
 	}
 	old := state.Connection
-	if old.active() && old.Profile == state.Selected.Profile {
-		return state, nil
+	if old.Profile == state.Selected.Profile {
+		if old.active() {
+			return state, nil
+		}
+		if old.Status == Dropped {
+			return reopen(state, Next{})
+		}
 	}
 	var effects []Effect
 	if old.active() {
@@ -93,22 +109,27 @@ func connect(state State) (State, []Effect) {
 		state.Run.Status = Cancelled
 	}
 
-	profile := state.Profiles[state.Selected.Profile]
 	state.Connection = Connection{ID: old.ID + 1, Profile: state.Selected.Profile}
 	state.Schema, state.Detail.Open = db.Schema{}, false
 	effects = append(effects, openQueries(state)...)
-	password, known := state.Passwords[profile.Name]
-	if profile.Password && !known {
-		state.Connection.Status = FindingPassword
-		return state, append(effects, FindPassword{ID: state.Connection.ID, Profile: profile.Name})
-	}
-	state, open := openWith(state, password)
+	state, open := dial(state)
 	return state, append(effects, open...)
 }
 
+// dial starts a new connection, first of all by finding its password.
+func dial(state State) (State, []Effect) {
+	profile := currentProfile(state)
+	password, known := state.Passwords[profile.Name]
+	if profile.Password && !known {
+		state.Connection.Status = FindingPassword
+		return state, []Effect{FindPassword{ID: state.Connection.ID, Profile: profile.Name}}
+	}
+	return openWith(state, password)
+}
+
 func openWith(state State, password db.Secret) (State, []Effect) {
-	c := state.Connection
-	state.Connection = Connection{ID: c.ID, Profile: c.Profile, Status: Connecting}
+	c := &state.Connection // our own copy
+	c.Status, c.Problem, c.Typed = Connecting, "", db.Secret{}
 	return state, []Effect{OpenConnection{ID: c.ID, Profile: currentProfile(state), Password: password}}
 }
 
@@ -134,21 +155,36 @@ func connectionOpened(state State, event ConnectionOpened) (State, []Effect) {
 	if !state.Connection.awaits(event.ID, Connecting) {
 		return state, []Effect{CloseConnection(event)}
 	}
-	state.Connection.Status = Connected
-	return loadSchema(state)
+	c := state.Connection
+	state.Connection = Connection{ID: c.ID, Profile: c.Profile, Status: Connected}
+	state, effects := loadSchema(state)
+	effects = append(effects, beat(c.ID))
+	if !c.Reopening {
+		return state, effects
+	}
+	state, more := reopened(state, c.Next)
+	return state, append(effects, more...)
 }
 
-func connectionRefused(state State, event ConnectionRefused) State {
+func connectionRefused(state State, event ConnectionRefused) (State, []Effect) {
 	if !state.Connection.awaits(event.ID, Connecting) {
-		return state
+		return state, nil
 	}
-	state.Connection.Status, state.Connection.Problem = ConnectionFailed, event.Problem
+	// Never try a wrong password again by ourselves: it could lock the account.
 	if profile := currentProfile(state); event.PasswordRejected && profile.Password {
-		state.Connection.Status = AskingPassword
+		state.Connection.Status, state.Connection.Problem = AskingPassword, event.Problem
 		state.Passwords = maps.Clone(state.Passwords)
 		delete(state.Passwords, profile.Name)
+		if state.Focus != Sidebar {
+			state.Notice = "The password was rejected. Type it in the sidebar."
+		}
+		return state, nil
 	}
-	return state
+	if state.Connection.Reopening {
+		return reopenFailed(state, event.Problem)
+	}
+	state.Connection.Status, state.Connection.Problem = ConnectionFailed, event.Problem
+	return state, nil
 }
 
 // submitPassword connects with the typed password, and remembers it until
@@ -162,7 +198,11 @@ func submitPassword(state State) (State, []Effect) {
 }
 
 func cancelPassword(state State) State {
-	state.Connection = Connection{ID: state.Connection.ID, Profile: state.Connection.Profile}
+	c := state.Connection
+	state.Connection = Connection{ID: c.ID, Profile: c.Profile}
+	if c.Reopening {
+		state.Connection.Status = Dropped // what we know of the database stays
+	}
 	return state
 }
 

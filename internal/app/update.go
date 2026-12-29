@@ -107,7 +107,15 @@ func handle(state State, event Event) (State, []Effect) {
 	case ConnectionOpened:
 		return connectionOpened(state, event)
 	case ConnectionRefused:
-		return connectionRefused(state, event), nil
+		return connectionRefused(state, event)
+	case CheckDue:
+		return state, checkDue(state, event.ID)
+	case SetupEnded:
+		return state, checkConnection(state, event.ID)
+	case ConnectionChecked:
+		return connectionChecked(state, event)
+	case RetryDue:
+		return retryDue(state, event.ID)
 	case QueryRequested:
 		return requestQuery(state, event)
 	case QueryFinished:
@@ -189,7 +197,7 @@ func forEditor(state State, action keymap.Action) bool {
 	return action == "" ||
 		action == keymap.RunStatement || // it knows whether Enter means that now
 		action == keymap.CloseTab ||
-		action == keymap.CancelQuery && !state.Run.active() && !state.Exporting.Active ||
+		action == keymap.CancelQuery && !state.Run.active() && !state.Exporting.Active && !trying(state.Connection) ||
 		slices.Contains(state.Editor.Splits, splitDirections[action])
 }
 
@@ -222,7 +230,7 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Prompt
 	case state.Focus == Sidebar && state.Selected.Name != "":
 		return groupOf(state.Selected).keys
-	case state.Focus == Sidebar && isBrowsable(state, state.Selected.Profile):
+	case state.Focus == Sidebar && isBrowsable(state, state.Selected.Profile) && !reconnects(state, state.Selected):
 		return keymap.Branch
 	case state.Focus == Sidebar:
 		return keymap.List
@@ -289,6 +297,9 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		if !state.Run.active() && state.Exporting.Active {
 			return state, []Effect{CancelExport{ID: state.Exporting.ID}}
 		}
+		if !state.Run.active() {
+			return giveUp(state)
+		}
 		return cancelQuery(state)
 	case keymap.ConfirmRun:
 		return confirm(state)
@@ -298,7 +309,12 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.CloseTab: // Neovim does it
 	case keymap.ShowKeys:
 		state.Keys = true
+	case keymap.GiveUp:
+		return giveUp(state)
 	case keymap.Refresh:
+		if again, effects, ok := reopenFor(state, Next{}); ok { // that loads the names
+			return again, effects
+		}
 		return loadSchema(state)
 	case keymap.Choose:
 		return connect(state)

@@ -10,7 +10,9 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"charm.land/lipgloss/v2"
 	"golang.org/x/term"
@@ -217,7 +219,10 @@ func startTUI(state app.State, editor []string) error {
 	if tool := clipboard.Find(os.Getenv, exec.LookPath); tool != nil {
 		settings.Clipboard = tool
 	}
-	err = tui.Run(context.Background(), state, settings)
+	// Closing the terminal window has to end the setup commands too.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGTERM)
+	defer stop()
+	err = tui.Run(ctx, state, settings)
 	logger.Info("stopped", "error", err)
 	return err
 }

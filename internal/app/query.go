@@ -52,7 +52,7 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 		return state, nil
 	}
 	statement := strings.TrimSpace(event.Text)
-	if !event.Selected && state.Connection.Status == Connected {
+	if !event.Selected && state.Connection.familiar() {
 		statement = sqltext.At(event.Text, event.Cursor, currentProfile(state).Syntax)
 	}
 	switch {
@@ -62,12 +62,15 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	case state.Exporting.Active && state.Exporting.Connection == state.Connection.ID:
 		state.Notice = "An export is still running. ctrl+c cancels it."
 		return state, nil
-	case state.Connection.Status != Connected:
+	case !state.Connection.familiar():
 		state.Notice = "Not connected. Choose a connection in the sidebar."
 		return state, nil
 	case statement == "":
 		state.Notice = "No statement here to run."
 		return state, nil
+	case state.Connection.Status != Connected:
+		state, effects, _ := reopenFor(state, nextStatement(statement, currentProfile(state).Syntax))
+		return state, effects
 	case state.PromptForMutations && sqltext.Changes(statement, currentProfile(state).Syntax):
 		return ask(state, statement), nil
 	}
@@ -110,11 +113,6 @@ func queryFailed(state State, event QueryFailed) (State, []Effect) {
 		return state, nil
 	}
 	return loseConnection(state, event.Problem)
-}
-
-func loseConnection(state State, problem string) (State, []Effect) {
-	state.Connection.Status, state.Connection.Problem = ConnectionFailed, problem
-	return state, []Effect{CloseConnection{ID: state.Connection.ID}}
 }
 
 // countRows finds out how many rows there are if we haven't read them all, but

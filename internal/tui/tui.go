@@ -47,7 +47,11 @@ func Run(ctx context.Context, state app.State, config Config, opts ...tea.Progra
 	sh.send = func(event app.Event) { program.Send(event) }
 	defer sh.close()
 
-	if _, err := program.Run(); err != nil {
+	_, err := program.Run()
+	if ctx.Err() != nil {
+		return nil // we were asked to go, which is no problem to report
+	}
+	if err != nil {
 		return fmt.Errorf("run tui: %w", err)
 	}
 	return nil
@@ -100,6 +104,7 @@ func (s *shell) toEvent(msg tea.Msg) (app.Event, bool) {
 		return msg, true
 	case opened:
 		s.sessions[msg.id] = msg.session
+		s.watch(msg.id, msg.process)
 		return app.ConnectionOpened{ID: msg.id}, true
 	case tea.WindowSizeMsg:
 		return app.Resized{Width: msg.Width, Height: msg.Height}, true
@@ -121,6 +126,7 @@ type shell struct {
 	cancels  map[int]context.CancelFunc
 	sessions map[int]db.Session
 	jobs     map[slot]*job // the last of each
+	setups   setups        // the commands behind the connections
 
 	copying        chan struct{}                     // closed once the last copy is done
 	stopLoading    func()                            // ends the last loading of a schema
@@ -155,6 +161,10 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.CloseConnection:
 		s.log(effect)
 		return s.closeConnection(effect.ID)
+	case app.CheckConnection: // twice a minute, so not logged
+		return s.checkConnection(effect.ID)
+	case app.Later:
+		return tea.Tick(effect.After, func(time.Time) tea.Msg { return effect.Event })
 	case app.LoadSchema:
 		s.log(effect)
 		return s.loadSchema(effect)

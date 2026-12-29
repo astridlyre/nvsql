@@ -14,8 +14,8 @@
   Lists and results
   j/k            down, up    Connections             Definition
   g g            first       enter   connect         q  close
-  G              last        ctrl+l  refresh names
-  ctrl+d/ctrl+u  half page
+  G              last        ctrl+c  stop
+  ctrl+d/ctrl+u  half page   ctrl+l  refresh names
 
 
 

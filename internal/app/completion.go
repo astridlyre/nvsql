@@ -45,7 +45,7 @@ func reloadSchema(state State) (State, []Effect) {
 func offerCompletions(state State, event CompletionRequested) []Effect {
 	var schema db.Schema
 	var syntax sqltext.Syntax
-	if state.Connection.Status == Connected {
+	if state.Connection.familiar() {
 		schema, syntax = state.Schema, currentProfile(state).Syntax
 	}
 	return []Effect{OfferCompletions{ID: event.ID, Completions: complete.At(event.Text, event.Cursor, syntax, schema)}}

@@ -19,12 +19,26 @@ var connectionMarks = map[app.ConnectionStatus]string{
 	app.Connecting:       "…",
 	app.Connected:        "●",
 	app.ConnectionFailed: "✗",
+	app.Dropped:          "✗",
 }
 
-// connectionNews says more about a status that will not last.
-var connectionNews = map[app.ConnectionStatus]string{
-	app.FindingPassword: "Asking the keyring",
-	app.Connecting:      "Connecting",
+// connectionNews says more about the connection.
+func connectionNews(state app.State) string {
+	c := state.Connection
+	problem := cleanLines(c.Problem) // a server or a command wrote it
+	switch {
+	case c.Status == app.FindingPassword:
+		return "Asking the keyring"
+	case c.Status == app.Connecting && c.Profile < len(state.Profiles) && state.Profiles[c.Profile].Setup.Command != "":
+		return "Running the setup command, ctrl+c stops"
+	case c.Status == app.Connecting && c.Reopening:
+		return "Reconnecting, ctrl+c stops"
+	case c.Status == app.Connecting:
+		return "Connecting, ctrl+c stops"
+	case c.Status == app.Dropped && c.Attempt > 0:
+		return problem + "\nTrying again soon, ctrl+c stops"
+	}
+	return problem
 }
 
 // drawSidebar shows the connections and what is open below them, with news about the current one below.
@@ -94,7 +108,7 @@ func sidebarNews(state app.State) string {
 	if slow && len(state.Schema.Tables)+len(state.Schema.Objects) == 0 {
 		return "Loading the tables"
 	}
-	return connectionNews[state.Connection.Status] + state.Connection.Problem
+	return connectionNews(state)
 }
 
 // newsLines describes the connection in at most height lines, starting with an

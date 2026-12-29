@@ -40,6 +40,8 @@ func (Adapter) Describe() db.Description {
 	return db.Description{
 		Name:     "mysql",
 		Password: true,
+		Host:     "host",
+		Port:     "port",
 		Syntax:   syntax,
 		Fields: []db.Field{
 			{Name: "host", Default: "127.0.0.1"},

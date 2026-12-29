@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -47,7 +48,20 @@ type Profile struct {
 	Syntax   sqltext.Syntax    // how the adapter writes SQL
 	// CountRows finds out how many rows there are if a result was cut off.
 	CountRows bool
+	// AutoReconnect connects again as soon as the connection is lost, instead of
+	// at the next query.
+	AutoReconnect bool
+	Setup         Setup
 }
+
+// Setup is a command that makes the database reachable.
+type Setup struct {
+	Command string        // a line for the shell; empty means none
+	Timeout time.Duration // how long it may take until the database answers
+}
+
+// setupTimeout is enough for most tunnels. Logging in by hand takes longer.
+const setupTimeout = 30 * time.Second
 
 // Path returns where the config file lives, following the XDG rules.
 func Path(getenv func(string) string) (string, error) {
@@ -110,7 +124,7 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 	var top map[string]any
 	_ = toml.Unmarshal(text, &top) // it was fine a moment ago
 
-	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "count_rows", "editor", "connections")
+	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "count_rows", "auto_reconnect", "editor", "connections")
 	errs = append(errs, unknownKeys("editor: ", file.Editor, "config")...)
 	editor, err := toText(file.Editor["config"])
 	if err != nil {
@@ -128,6 +142,10 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 	}
 	var defaults Profile // for what a connection doesn't say itself
 	if defaults.CountRows, err = toBool(top, "count_rows", true); err != nil {
+		errs = append(errs, err)
+	}
+
+	if defaults.AutoReconnect, err = toBool(top, "auto_reconnect", false); err != nil {
 		errs = append(errs, err)
 	}
 
@@ -179,6 +197,12 @@ func parseProfile(settings map[string]any, defaults Profile, adapters []db.Descr
 	if profile.CountRows, err = toBool(settings, "count_rows", defaults.CountRows); err != nil {
 		errs = append(errs, err)
 	}
+	if profile.AutoReconnect, err = toBool(settings, "auto_reconnect", defaults.AutoReconnect); err != nil {
+		errs = append(errs, err)
+	}
+	if profile.Setup, err = parseSetup(settings); err != nil {
+		errs = append(errs, err)
+	}
 	if profile.Name == "" {
 		errs = append(errs, errors.New("name is missing"))
 	}
@@ -198,7 +222,7 @@ func parseProfile(settings map[string]any, defaults Profile, adapters []db.Descr
 	adapter := adapters[i]
 	profile.Password, profile.Syntax = adapter.Password, adapter.Syntax
 
-	known := []string{"name", "adapter", "password", "count_rows"}
+	known := []string{"name", "adapter", "password", "count_rows", "auto_reconnect", "setup", "setup_timeout"}
 	profile.Fields = make(map[string]string, len(adapter.Fields))
 	for _, field := range adapter.Fields {
 		known = append(known, field.Name)
@@ -212,6 +236,28 @@ func parseProfile(settings map[string]any, defaults Profile, adapters []db.Descr
 		profile.Fields[field.Name] = value
 	}
 	return profile, append(errs, unknownKeys("", settings, known...)...)
+}
+
+func parseSetup(settings map[string]any) (Setup, error) {
+	command, isText := settings["setup"].(string)
+	if settings["setup"] != nil && !isText {
+		return Setup{}, errors.New("setup must be a command line in quotes")
+	}
+	timeout := setupTimeout
+	if value, found := settings["setup_timeout"]; found {
+		seconds, ok := value.(int64)
+		if !ok || seconds < 1 || seconds > 3600 {
+			return Setup{}, errors.New("setup_timeout must be a number of seconds, from 1 to 3600")
+		}
+		if command == "" {
+			return Setup{}, errors.New("setup_timeout needs a setup")
+		}
+		timeout = time.Duration(seconds) * time.Second
+	}
+	if command == "" {
+		return Setup{}, nil
+	}
+	return Setup{Command: command, Timeout: timeout}, nil
 }
 
 func check(field db.Field, value string) error {

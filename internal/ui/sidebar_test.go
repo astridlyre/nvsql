@@ -31,7 +31,7 @@ func TestDrawSidebar(t *testing.T) {
 		{name: "connected", connection: app.Connection{Status: app.Connected}, want: "" +
 			"Connections\n● work\n  a very long con…\n  local"},
 		{name: "connecting", connection: app.Connection{Status: app.Connecting, Profile: 1}, want: "" +
-			"Connections\n  work\n… a very long con…\n  local\n\nConnecting"},
+			"Connections\n  work\n… a very long con…\n  local\n\nConnecting, ctrl+c\nstops"},
 		{name: "failed, with a long reason", connection: app.Connection{Status: app.ConnectionFailed, Profile: 2, Problem: "connection refused by the server"}, want: "" +
 			"Connections\n  work\n  a very long con…\n✗ local\n\nconnection refused\nby the server"},
 		{name: "asking", connection: app.Connection{Status: app.AskingPassword, Typed: db.NewSecret("日本x")}, want: "" +
@@ -159,5 +159,29 @@ func TestTreeKeepsItsPlace(t *testing.T) {
 	state.SidebarTop = 2
 	if got := ansi.Strip(drawSidebar(state, 22, 6)); !strings.HasPrefix(got, "Connections\n      customers") {
 		t.Errorf("got:\n%s", got)
+	}
+}
+
+// The user has to see what goes on and how to stop it.
+func TestConnectionNews(t *testing.T) {
+	for name, tt := range map[string]struct {
+		connection app.Connection
+		want       string
+	}{
+		"connecting":   {app.Connection{Status: app.Connecting}, "Connecting, ctrl+c stops"},
+		"keyring":      {app.Connection{Status: app.FindingPassword}, "Asking the keyring"},
+		"reconnecting": {app.Connection{Status: app.Connecting, Reopening: true}, "Reconnecting, ctrl+c stops"},
+		"dropped":      {app.Connection{Status: app.Dropped, Problem: "gone"}, "gone"},
+		"in a pause":   {app.Connection{Status: app.Dropped, Problem: "gone", Attempt: 2}, "gone\nTrying again soon, ctrl+c stops"},
+		"evil":         {app.Connection{Status: app.ConnectionFailed, Problem: "a\x1b[2J\nb"}, "a␛[2J\nb"},
+		"fine":         {app.Connection{Status: app.Connected}, ""},
+	} {
+		if got := sidebarNews(app.State{Connection: tt.connection}); got != tt.want {
+			t.Errorf("%s: %q, want %q", name, got, tt.want)
+		}
+	}
+	setup := app.State{Connection: app.Connection{Status: app.Connecting}, Profiles: []config.Profile{{Setup: config.Setup{Command: "ssh"}}}}
+	if got := sidebarNews(setup); got != "Running the setup command, ctrl+c stops" {
+		t.Errorf("setup: %q", got)
 	}
 }

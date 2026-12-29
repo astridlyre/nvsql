@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"flat9.dev/nvsql/internal/db"
 )
@@ -84,6 +85,42 @@ func TestCountRows(t *testing.T) {
 	} {
 		if _, err := Parse([]byte(text), adapters); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v", text, err)
+		}
+	}
+}
+
+func TestSetup(t *testing.T) {
+	const connection = "[[connections]]\nname = \"work\"\nadapter = \"file\"\npath = \"x\"\n"
+	for text, want := range map[string]Setup{
+		connection:                        {},
+		connection + `setup = "ssh -N x"`: {"ssh -N x", 30 * time.Second},
+		connection + "setup = \"ssh -N x\"\nsetup_timeout = 120": {"ssh -N x", 2 * time.Minute},
+	} {
+		if got, err := Parse([]byte(text), adapters); err != nil || got.Profiles[0].Setup != want {
+			t.Errorf("%q: %+v, %v", text, got.Profiles, err)
+		}
+	}
+	for text, want := range map[string]string{
+		`setup = ["ssh", "x"]`:                    "setup must be",
+		"setup = \"x\"\nsetup_timeout = 0":        "setup_timeout must be",
+		"setup = \"x\"\nsetup_timeout = \"long\"": "setup_timeout must be",
+		"setup_timeout = 5":                       "setup_timeout needs a setup",
+		"auto_reconnect = 1":                      "auto_reconnect must be true or false",
+	} {
+		if _, err := Parse([]byte(connection+text), adapters); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+}
+
+func TestAutoReconnect(t *testing.T) {
+	const connection = "[[connections]]\nname = \"work\"\nadapter = \"file\"\npath = \"x\"\n"
+	for text, want := range map[string]bool{
+		connection: false, connection + "auto_reconnect = true": true, "auto_reconnect = true\n" + connection: true,
+		"auto_reconnect = true\n" + connection + "auto_reconnect = false": false,
+	} {
+		if got, err := Parse([]byte(text), adapters); err != nil || got.Profiles[0].AutoReconnect != want {
+			t.Errorf("%q: %+v, %v", text, got.Profiles, err)
 		}
 	}
 }

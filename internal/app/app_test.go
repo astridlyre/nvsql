@@ -126,13 +126,13 @@ func keys(sequence string) []Event {
 }
 
 // play reduces events over a state, collecting every effect along the way but
-// the ticks of the loader, which has tests of its own.
+// the ticks of the loader and all that comes later, which have tests of their own.
 func play(state State, events []Event) (State, []Effect) {
 	var all []Effect
 	for _, event := range events {
 		var effects []Effect
 		state, effects = Update(state, event)
-		all = append(all, slicesWithout[Tick](effects)...)
+		all = append(all, slicesWithout[Later](slicesWithout[Tick](effects))...)
 	}
 	return state, all
 }

@@ -18,6 +18,7 @@ const (
 	queries  slot = "query"
 	exports  slot = "export"
 	counting slot = "count" // gives way to all others
+	checking slot = "check" // whether a connection works; over in a moment
 )
 
 // job is work that is going on.
@@ -28,10 +29,17 @@ type job struct {
 	done       chan struct{} // closed once the session is free again
 }
 
-// begin notes that work starts. A count in the same session is told to stop;
-// wait returns when it has. Call end when the work is over.
+// begin notes that work starts. Whatever else uses the session has to end first,
+// and wait returns when it has: a count is told to stop, and a check is quick. Call end when the work is over.
 func (s *shell) begin(kind slot, id, connection int) (ctx context.Context, wait, end func()) {
-	wait = s.stop(func(k slot, j *job) bool { return k == counting && j.connection == connection })
+	stopped := s.stop(func(k slot, j *job) bool { return k == counting && j.connection == connection })
+	check := s.jobs[checking]
+	wait = func() {
+		stopped()
+		if check != nil && check.connection == connection {
+			<-check.done
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	j := &job{id: id, connection: connection, cancel: cancel, done: make(chan struct{})}
 	s.jobs[kind] = j
@@ -62,6 +70,21 @@ func (s *shell) stop(which func(slot, *job) bool) (wait func()) {
 			<-j.done
 		}
 	}
+}
+
+// uses says whether something is going on in a session.
+func (s *shell) uses(connection int) bool {
+	for _, j := range s.jobs {
+		if j.connection != connection {
+			continue
+		}
+		select {
+		case <-j.done:
+		default:
+			return true
+		}
+	}
+	return false
 }
 
 // stopSession stops all that uses a connection.

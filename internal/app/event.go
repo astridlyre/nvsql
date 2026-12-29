@@ -58,6 +58,22 @@ type ConnectionRefused struct {
 	PasswordRejected bool // another password might work
 }
 
+// CheckDue reports that it is time to check an idle connection.
+type CheckDue struct{ ID int }
+
+// ConnectionChecked answers CheckConnection. Problem is empty if it works.
+type ConnectionChecked struct {
+	ID      int
+	Problem string
+}
+
+// SetupEnded reports that the command behind a connection has ended. That may
+// have been its job, or the end of the connection.
+type SetupEnded struct{ ID int }
+
+// RetryDue reports that it is time to connect again.
+type RetryDue struct{ ID int }
+
 // QueryRequested reports that the user wants to run something in the editor.
 type QueryRequested struct {
 	Text     string
@@ -169,6 +185,10 @@ func (FoldersListed) isEvent()       {}
 func (FileChecked) isEvent()         {}
 func (ExportFinished) isEvent()      {}
 func (ExportFailed) isEvent()        {}
+func (CheckDue) isEvent()            {}
+func (ConnectionChecked) isEvent()   {}
+func (SetupEnded) isEvent()          {}
+func (RetryDue) isEvent()            {}
 func (Ticked) isEvent()              {}
 func (Copied) isEvent()              {}
 func (CopyFailed) isEvent()          {}

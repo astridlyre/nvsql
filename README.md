@@ -38,6 +38,7 @@ PostgreSQL is planned.
 - **Export** a whole result as JSON or CSV.
 - **Ask first** before a statement that may change something. You can turn that
   off.
+- **Connect through a tunnel**, such as SSH, and connect again when it breaks.
 - **Keep passwords** in your system's keyring, never in a file.
 - **Follow your terminal**, light or dark, or [a theme of yours](docs/theme.md).
 
@@ -82,6 +83,51 @@ Store its password in your keyring, or let nvsql ask each time you start it:
 nvsql password set local
 ```
 
+### Through a tunnel
+
+If the database can only be reached through something else, let the connection
+run it with `setup`. nvsql starts the command, waits until the port answers,
+connects, and stops the command again when you leave the connection.
+
+```toml
+[[connections]]
+name = "work"
+adapter = "mysql"
+port = 3307
+user = "app"
+setup = "ssh -N -o ExitOnForwardFailure=yes -L 3307:db.internal:3306 bastion"
+```
+
+Or with AWS Systems Manager:
+
+```toml
+setup = """
+aws ssm start-session --target i-0123456789abcdef0 \
+  --document-name AWS-StartPortForwardingSessionToRemoteHost \
+  --parameters host=db.internal,portNumber=3306,localPortNumber=3307
+"""
+```
+
+- Keep the command in the foreground: no `-f` and no `&`.
+- It has no terminal, so it can't ask for a password or a passphrase. Log in or
+  unlock your key first.
+- It has 30 seconds. `setup_timeout = 120` gives it more.
+- If another program already uses the port, nvsql doesn't connect: it could be
+  the wrong database.
+
+### When a connection is lost
+
+nvsql notices within about half a minute, or when you run a query. Your next query
+connects again. To connect again at once, set `auto_reconnect = true`, at the top
+of the config or for one connection.
+
+A new session has none of the old one's transactions, temporary tables or
+variables. That's why nvsql never repeats a query that was cut off. A statement
+that may change something doesn't reconnect and run in one go either: press
+`enter` again once you are connected.
+
+### Start
+
 Then run `nvsql`, press `ctrl+w h` to go to the connections, and `enter` to
 connect.
 
@@ -100,6 +146,7 @@ These get you started:
 |                   | `i`                          | show a table's indexes                               |
 |                   | `s`                          | show how something was created; `q` closes it        |
 |                   | `ctrl+l`                     | load the names again                                 |
+|                   | `ctrl+c`                     | stop connecting                                      |
 | Results           | `y c`                        | copy the value                                       |
 |                   | `y j`                        | copy the row as JSON                                 |
 |                   | `y v`                        | copy the row as CSV; `y V` adds the column names     |

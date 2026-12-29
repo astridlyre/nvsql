@@ -160,7 +160,10 @@ type Description struct {
 	Name     string // as written in the config file
 	Fields   []Field
 	Password bool // whether connecting takes a password
-	Syntax   sqltext.Syntax
+	// Host and Port name the fields with the address, if it is reached over the
+	// network.
+	Host, Port string
+	Syntax     sqltext.Syntax
 }
 
 // Field is one setting of a connection.

@@ -243,3 +243,114 @@ func TestNewBuffersStay(t *testing.T) {
 		t.Errorf("empty.sql was replaced by %s", s.name())
 	}
 }
+
+// buffers lists the names of all buffers, with a + after those not saved.
+func (s *session) buffers() string {
+	var list string
+	s.lua(`local names = {}
+		for _, b in ipairs(vim.api.nvim_list_bufs()) do
+			names[#names + 1] = vim.fs.basename(vim.api.nvim_buf_get_name(b)) .. (vim.bo[b].modified and '+' or '')
+		end
+		return table.concat(names, ' ')`, &list)
+	return list
+}
+
+func (s *session) quits() bool {
+	s.Input(`<C-\><C-n>:q<CR>`)
+	select {
+	case err := <-s.exited:
+		return err == nil
+	case <-time.After(3 * time.Second):
+		return false
+	}
+}
+
+// The queries of the connection before must not stand in the way, nor get lost.
+func TestSwitchingClosesTheOldQueries(t *testing.T) {
+	for name, tt := range map[string]struct{ keys, want string }{
+		"saved":            {"iselect 1;<Esc>", "select 1;\n"},
+		"still inserting":  {"iselect 1;", "select 1;\n"},
+		"replacing":        {"iselect 1;<Esc>0RSEL", "SELect 1;\n"},
+		"operator pending": {"iselect 1;<Esc>xd", "select 1\n"},
+		"nothing typed":    {"", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := start(t, command)
+			dir := t.TempDir()
+			first, second := filepath.Join(dir, "first.sql"), filepath.Join(dir, "second.sql")
+			s.OpenQueries(first)
+			s.waitForUnlocked("the first file", func() bool { return s.name() == first }, &[]string{})
+			s.Input(tt.keys)
+			s.OpenQueries(second)
+			s.waitForUnlocked("the second file alone", func() bool { return s.buffers() == "second.sql" }, &[]string{})
+			if got := read(first); got != tt.want {
+				t.Errorf("saved %q, want %q", got, tt.want)
+			}
+			if !s.quits() {
+				t.Error("does not quit")
+			}
+		})
+	}
+}
+
+// In a split they would run on the new connection.
+func TestSwitchingReachesEveryWindow(t *testing.T) {
+	s := start(t, command)
+	dir := t.TempDir()
+	first, second := filepath.Join(dir, "first.sql"), filepath.Join(dir, "second.sql")
+	s.OpenQueries(first)
+	s.Input("iselect 1;<Esc>:vs<CR>:tab split<CR>:sp mine.sql<CR>")
+	s.waitForUnlocked("my file", func() bool { return strings.HasSuffix(s.name(), "mine.sql") }, &[]string{})
+	s.OpenQueries(second)
+	s.waitForUnlocked("the change", func() bool { return !strings.Contains(s.buffers(), "first.sql") }, &[]string{})
+	var windows string
+	s.lua(`local names = {}
+		for _, w in ipairs(vim.api.nvim_list_wins()) do
+			names[#names + 1] = vim.fs.basename(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(w)))
+		end
+		table.sort(names)
+		return table.concat(names, ' ')`, &windows)
+	if windows != "mine.sql second.sql second.sql second.sql" || !strings.HasSuffix(s.name(), "mine.sql") {
+		t.Errorf("windows %q, now in %s", windows, s.name())
+	}
+}
+
+// Another nvsql changed the same file. Both versions have to survive.
+func TestSwitchingKeepsBothVersions(t *testing.T) {
+	s := start(t, command)
+	dir := t.TempDir()
+	first, second := filepath.Join(dir, "first.sql"), filepath.Join(dir, "second.sql")
+	s.OpenQueries(first)
+	s.Input("iselect 1;<Esc>")
+	s.waitForUnlocked("the query", func() bool { return read(first) == "select 1;\n" }, &[]string{})
+	if err := os.WriteFile(first, []byte("theirs\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.Input("omine<Esc>")
+	s.OpenQueries(second)
+	s.waitForUnlocked("the second file alone", func() bool { return s.buffers() == "second.sql" }, &[]string{})
+	copies, _ := filepath.Glob(filepath.Join(dir, "first.unsaved-*.sql"))
+	if read(first) != "theirs\n" || len(copies) != 1 || read(copies[0]) != "select 1;\nmine\n" {
+		t.Errorf("theirs %q, mine in %q", read(first), copies)
+	}
+	s.waitFor("a message", func() bool { return strings.Contains(strings.Join(rows(s.screen), "\n"), "first.unsaved-") })
+	if !s.quits() {
+		t.Error("does not quit")
+	}
+}
+
+func TestComingBackToTheSamePlace(t *testing.T) {
+	s := start(t, command)
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.sql")
+	s.OpenQueries(first)
+	s.Input("ione<CR>two<CR>three<Esc>kl")
+	s.OpenQueries(filepath.Join(dir, "second.sql"))
+	s.OpenQueries(first)
+	s.waitForUnlocked("the first file", func() bool { return s.name() == first && s.buffer() == "one\ntwo\nthree" }, &[]string{})
+	var line int
+	if s.lua("return vim.fn.line('.')", &line); line != 2 {
+		t.Errorf("on line %d", line)
+	}
+}

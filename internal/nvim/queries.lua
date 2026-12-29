@@ -3,6 +3,7 @@
 local channel = vim.api.nvim_list_uis()[1].chan
 local group = vim.api.nvim_create_augroup('nvsql_queries', {})
 local stamps = {} -- by buffer: the state of the file when we last touched it
+local places = {} -- by path: where the cursor was when we closed the file
 local queries -- the file of the current connection
 local opening = false -- what we close ourselves doesn't count
 local created -- the newest buffer, until it is entered
@@ -44,7 +45,9 @@ local function save(buffer)
   vim.api.nvim_buf_call(buffer, function()
     vim.cmd('silent! noautocmd lockmarks write!')
   end)
-  stamps[buffer] = stamp(buffer)
+  if not vim.bo[buffer].modified then
+    stamps[buffer] = stamp(buffer)
+  end
 end
 
 vim.api.nvim_create_autocmd({ 'InsertLeave', 'TextChanged', 'CursorHoldI' }, {
@@ -64,22 +67,87 @@ vim.api.nvim_create_autocmd('BufWipeout', {
   callback = function(event) stamps[event.buf] = nil end,
 })
 
+-- Neovim would ask what to do about a file that changed elsewhere. We know: take
+-- it, unless there is something to lose. In that case, save warns.
+vim.api.nvim_create_autocmd('FileChangedShell', {
+  group = group,
+  callback = function(event)
+    if stamps[event.buf] then
+      vim.v.fcs_choice = vim.bo[event.buf].modified and '' or 'reload'
+    end
+  end,
+})
+
+-- What can't be saved, because the file has changed elsewhere, goes to a file of
+-- its own next to it.
+local function saveCopy(buffer)
+  local copy = vim.api.nvim_buf_get_name(buffer):gsub('%.sql$', '') .. os.date('.unsaved-%Y%m%d-%H%M%S.sql')
+  local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, true)
+  if vim.fn.writefile(lines, copy) ~= 0 then
+    return false
+  end
+  vim.notify('Changed elsewhere too. Yours: ' .. vim.fs.basename(copy), vim.log.levels.WARN)
+  return true
+end
+
+-- Closes the queries of the connection before. Left open, they would run on the
+-- new one, and unsaved they would keep Neovim from quitting.
+local function closeOld(current)
+  for buffer in pairs(vim.deepcopy(stamps)) do
+    if buffer ~= current and vim.api.nvim_buf_is_valid(buffer) then
+      if vim.bo[buffer].modified and stamp(buffer) == stamps[buffer] then
+        save(buffer)
+      end
+      if not vim.bo[buffer].modified or saveCopy(buffer) then
+        vim.api.nvim_buf_delete(buffer, { force = true })
+      end
+    end
+  end
+end
+
+-- Opens the file in the current window.
+local function edit(path)
+  local old = vim.api.nvim_get_current_buf()
+  if stamps[old] then
+    places[vim.api.nvim_buf_get_name(old)] = vim.api.nvim_win_get_cursor(0)
+  end
+  vim.cmd('silent keepalt hide noswapfile edit ' .. vim.fn.fnameescape(path))
+  local buffer = vim.api.nvim_get_current_buf()
+  if buffer ~= old and places[path] then
+    pcall(vim.api.nvim_win_set_cursor, 0, places[path]) -- the file may be shorter now
+  end
+  stamps[buffer] = stamps[buffer] or stamp(buffer)
+  if vim.bo[buffer].filetype == '' then
+    vim.bo[buffer].filetype = 'sql'
+  end
+  return buffer
+end
+
 local function show(path)
   require('nvsql').close_definition() -- it is about the connection before
+  vim.fn.mkdir(vim.fs.dirname(path), 'p', tonumber('700', 8))
   local old = vim.api.nvim_get_current_buf()
   local unnamed = vim.api.nvim_buf_get_name(old) == '' and vim.bo[old].buftype == ''
+  local current
+  for _, buffer in ipairs(vim.api.nvim_list_bufs()) do -- bufnr() would take the path for a pattern
+    if vim.api.nvim_buf_get_name(buffer) == path then
+      current = buffer
+    end
+  end
+  for _, window in ipairs(vim.api.nvim_list_wins()) do
+    local buffer = vim.api.nvim_win_get_buf(window)
+    if stamps[buffer] and buffer ~= current and window ~= vim.api.nvim_get_current_win() then
+      current = vim.api.nvim_win_call(window, function() return edit(path) end)
+    end
+  end
   if not unnamed and not stamps[old] then
+    closeOld(current)
     return -- the user is busy with a file of their own
   end
   local typed = unnamed and vim.bo[old].modified and vim.api.nvim_buf_get_lines(old, 0, -1, true) or {}
 
-  vim.fn.mkdir(vim.fs.dirname(path), 'p', tonumber('700', 8))
-  vim.cmd('silent keepalt hide noswapfile edit ' .. vim.fn.fnameescape(path))
-  local buffer = vim.api.nvim_get_current_buf()
-  stamps[buffer] = stamp(buffer)
-  if vim.bo[buffer].filetype == '' then
-    vim.bo[buffer].filetype = 'sql'
-  end
+  local buffer = edit(path)
+  closeOld(buffer)
 
   if #typed > 0 then
     local empty = vim.api.nvim_buf_line_count(buffer) == 1 and vim.api.nvim_buf_get_lines(buffer, 0, 1, true)[1] == ''

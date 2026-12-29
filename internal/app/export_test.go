@@ -255,7 +255,7 @@ func TestWhileExporting(t *testing.T) {
 		t.Errorf("cancelled: %q", after.Notice)
 	}
 	lost, effects := play(state, []Event{ExportFailed{ID: id, Problem: "gone", ConnectionLost: true}})
-	if lost.Connection.Status != ConnectionFailed || !reflect.DeepEqual(effects, []Effect{CloseConnection{ID: 1}}) {
+	if lost.Connection.Status != Dropped || !reflect.DeepEqual(effects, []Effect{CloseConnection{ID: 1}}) {
 		t.Errorf("lost: %#v", effects)
 	}
 	if after, effects := play(done, []Event{ExportFailed{ID: id, Problem: "gone", ConnectionLost: true}}); effects != nil || after.Connection.Status != Connected {

@@ -78,6 +78,7 @@ const (
 	Choose          Action = "choose"
 	Submit          Action = "submit"
 	Cancel          Action = "cancel"
+	GiveUp          Action = "give up connecting"
 	EraseLetter     Action = "erase letter"
 	EraseAll        Action = "erase all"
 	NextColumn      Action = "next column"
@@ -233,6 +234,7 @@ var (
 // hints in this order and drops the last ones when space runs out.
 var Default = []Binding{
 	{In: []Context{List}, Keys: []string{"enter"}, Action: Choose, Help: "connect", Hint: true},
+	{In: []Context{List, Branch, Table, Routine}, Keys: []string{"ctrl+c"}, Action: GiveUp, Help: "stop"},
 	{In: nodes, Keys: []string{"enter"}, Action: Toggle, Help: "open, close", Hint: true},
 	{In: nodes, Keys: []string{"l", "right"}, Action: Open, Help: "open, close"},
 	{In: tree, Keys: []string{"h", "left"}, Action: Close, Help: "open, close"},

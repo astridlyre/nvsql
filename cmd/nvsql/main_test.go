@@ -231,7 +231,7 @@ func TestPasswordCommands(t *testing.T) {
 func TestExampleConfigIsValid(t *testing.T) {
 	file := config.Example
 	f, err := runWith(nil, &file, "")
-	if err != nil || len(f.started.Profiles) != 2 {
+	if err != nil || len(f.started.Profiles) != 3 {
 		t.Errorf("error %v", err)
 	}
 }
