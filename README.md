@@ -161,7 +161,7 @@ Neovim's own keys work in the query pane, so `:qa` quits as well.
 - The menu offers what can follow: tables, columns, and the words of statements
   such as `show create table`. `ctrl+y` accepts the selected one.
 - After `insert into`, `update`, `delete from` and `create table` it also offers a
-  snippet, below the names and again after a space. `ctrl+j` goes to the next
+  snippet, above the names and again after a space. `ctrl+j` goes to the next
   field and `ctrl+k` back, as do `Tab` and `shift+Tab`. A field you leave empty,
   like `<email>`, makes the database refuse the statement.
 - Undo works across restarts. So what you delete from your queries stays on disk,

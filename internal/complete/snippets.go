@@ -15,6 +15,9 @@ import (
 // maxLabel is as much of a snippet as the menu shows.
 const maxLabel = 40
 
+// maxSnippets leaves room for the names, which come after the snippets.
+const maxSnippets = MaxItems / 2
+
 // field is anything in a snippet that isn't SQL yet.
 var field = regexp.MustCompile(`<\w+>`)
 
@@ -73,7 +76,7 @@ func (s *suggester) snippetsFor(before []item, name item, finished, ended bool) 
 			if finished {
 				fits = strings.EqualFold(table.Name, typed)
 			}
-			if !table.View && len(s.items) < MaxItems && fits && strings.EqualFold(table.Namespace, namespace) {
+			if !table.View && len(s.items) < maxSnippets && fits && strings.EqualFold(table.Namespace, namespace) {
 				s.fill(snippet, table)
 			}
 		}

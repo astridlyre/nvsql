@@ -82,16 +82,16 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 		sameLine: !strings.HasSuffix(strings.TrimRight(before, " \t\r"), "\n"),
 		closed:   typed.open && isClosed(text[cursor:], before[typed.lastStart], syntax),
 	}
-	if len(next) > 0 {
-		s.phrase(next)
-	} else {
-		s.suggest()
-	}
 	// What is on the next lines may be another statement, still without its
 	// semicolon. But when the line goes on, the snippet is filled in already.
 	line, _, _ := strings.Cut(after, "\n")
 	if rest, _ := read(line, syntax); len(rest) == 0 {
 		s.snippets(paragraph(before, left), strings.HasPrefix(strings.TrimLeft(text[cursor:], " \t"), ";"))
+	}
+	if len(next) > 0 {
+		s.phrase(next)
+	} else {
+		s.suggest()
 	}
 	return Completions{Replace: len(before) - typed.lastStart, Items: s.items}
 }

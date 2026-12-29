@@ -204,6 +204,9 @@ func TestHugeSchemas(t *testing.T) {
 		if len(got.Items) == 0 || len(got.Items) > MaxItems {
 			t.Errorf("%q: %d items", text, len(got.Items))
 		}
+		if !slices.ContainsFunc(got.Items, func(it Item) bool { return it.Kind != Snippet }) {
+			t.Errorf("%q: snippets leave no room for names", text)
+		}
 	}
 }
 

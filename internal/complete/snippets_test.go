@@ -77,12 +77,12 @@ func TestSnippets(t *testing.T) {
 	// Neovim shows the match in the text while a snippet is selected.
 	for text, want := range map[string]string{"insert into us": "users", "insert into users ": "(name,", "update users ": "set"} {
 		items := At(text, len(text), filling, known).Items
-		if last := items[len(items)-1]; last.Kind != Snippet || last.Match != want {
-			t.Errorf("%q: %+v, want the match %q", text, last, want)
+		if first := items[0]; first.Kind != Snippet || first.Match != want {
+			t.Errorf("%q: %+v, want the match %q", text, first, want)
 		}
 	}
-	// The plain names come first: ctrl+y must go on doing what it did.
-	if items := At("insert into us", 14, filling, known).Items; len(items) < 3 || items[0].Kind != Table || items[len(items)-1].Kind != Snippet {
+	// Snippets come first, and the plain names after them.
+	if items := At("insert into us", 14, filling, known).Items; len(items) < 3 || items[0].Kind != Snippet || items[1].Kind != Table {
 		t.Errorf("order: %+v", items)
 	}
 }
