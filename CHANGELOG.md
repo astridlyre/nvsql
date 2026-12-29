@@ -6,6 +6,18 @@ What changes for people who use nvsql, newest first, in the form of
 (0.2.0) may change the config file, the keys, the command line or what a Neovim
 config can rely on, and says so here. A patch (0.1.1) never does.
 
+## [Unreleased]
+
+### Added
+
+- `y J`, `y V` and `y M` in the results copy all rows as JSON, CSV or a Markdown
+  table. If the result was cut off, a message says so.
+- `y m` copies the row as a Markdown table.
+
+### Changed
+
+- `y V` copies all rows, not only the one you are on, with the column names above.
+
 ## [0.1.0] - 2026-12-29
 
 The first release. MySQL 8 and later works well, SQLite has the basics.

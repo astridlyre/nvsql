@@ -223,6 +223,7 @@ type DescriptionRequested struct {
 // was asked to do it, which never says whether it did.
 type Copied struct {
 	What   string
+	Rest   string // as in Copy
 	Unsure bool
 }
 

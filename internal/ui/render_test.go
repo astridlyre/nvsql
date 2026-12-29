@@ -204,8 +204,8 @@ func TestStatusLine(t *testing.T) {
 	}{
 		{"results", working(app.Results), " work   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
 		{"no rows", base(func(s *app.State) { s.Run = app.Run{} }), " work", "ctrl+w ? keys"},
-		{"after y", base(func(s *app.State) { s.PendingKeys = "y" }), " work   c value   j as JSON   v as CSV   V CSV with names", "y"},
-		{"after e", base(func(s *app.State) { s.PendingKeys = "e" }), " work   j JSON   v CSV", "e"},
+		{"after y", base(func(s *app.State) { s.PendingKeys = "y" }), " work   c value   j as JSON   v as CSV   m as Markdown   J V M all rows", "y"},
+		{"after e", base(func(s *app.State) { s.PendingKeys = "e" }), " work   j v JSON, CSV", "e"},
 		{"evil notice", base(func(s *app.State) { s.Notice = "a\x1b[2J" }), " work    a␛[2J", "ctrl+w ? keys"},
 		{"query", working(app.Query), " work   enter run", "ctrl+w ? keys"},
 		{"sidebar", working(app.Sidebar), " work   enter open, close   ctrl+l refresh names   - connections", "ctrl+w ? keys"},

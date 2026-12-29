@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -17,6 +18,17 @@ func showing(values ...db.Value) State {
 	}
 	state, _ := play(browsing(), append([]Event{request, QueryFinished{ID: 1, Result: result}}, keys("ctrl+w l ctrl+w j")...))
 	return state
+}
+
+// numbered is a table whose values all differ.
+func numbered(rows, columns int) db.Result {
+	result := table(rows, columns)
+	for i, row := range result.Rows {
+		for j := range row {
+			row[j].Text = fmt.Sprintf("<%d.%d>", i, j)
+		}
+	}
+	return result
 }
 
 func TestCopyValue(t *testing.T) {
@@ -47,7 +59,10 @@ func TestCopyRow(t *testing.T) {
 	for typed, want := range map[string]Copy{
 		"l y j": {What: "the row as JSON", Text: `{"a":1,"b":"x, y","c":null}`},
 		"l y v": {What: "the row as CSV", Text: `1,"x, y",`},
-		"l y V": {What: "the row as CSV with names", Text: "a,b,c\n1,\"x, y\","},
+		"l y m": {What: "the row as Markdown", Text: "|   a | b    | c    |\n| --: | ---- | ---- |\n|   1 | x, y | NULL |"},
+		"l y J": {What: "1 row as JSON", Text: "[\n{\"a\":1,\"b\":\"x, y\",\"c\":null}\n]"},
+		"l y V": {What: "1 row as CSV", Text: "a,b,c\n1,\"x, y\","},
+		"l y M": {What: "1 row as Markdown", Text: "|   a | b    | c    |\n| --: | ---- | ---- |\n|   1 | x, y | NULL |"},
 	} {
 		if _, effects := play(state, keys(typed)); !reflect.DeepEqual(effects, []Effect{want}) {
 			t.Errorf("%s: %q", typed, effects)
@@ -55,12 +70,74 @@ func TestCopyRow(t *testing.T) {
 	}
 }
 
+// It is all rows, wherever the cursor is and whatever fits on the screen.
+func TestCopyAllRows(t *testing.T) {
+	result := numbered(1000, 2)
+	for _, truncated := range []bool{false, true} {
+		result.Truncated = truncated
+		for _, statement := range []string{"select 1", "select @n := @n + 1"} {
+			state := having(statement, truncated)
+			state.Run.Result = result
+			for _, place := range []string{"", "j j l", "j enter"} { // the last is a whole row
+				at, _ := play(state, keys(strings.TrimSpace(place)))
+				if place == "j j l" && Shown(at).Row != 2 {
+					t.Fatalf("the cursor is in row %d", Shown(at).Row)
+				}
+				for key, format := range map[string]string{"J": "JSON", "V": "CSV", "M": "Markdown"} {
+					_, effects := play(at, keys("y "+key))
+					if len(effects) != 1 {
+						t.Fatalf("%s: %v", key, effects)
+					}
+					copy := effects[0].(Copy)
+					for _, value := range []string{result.Rows[0][0].Text, result.Rows[999][1].Text} {
+						if !strings.Contains(copy.Text, value) {
+							t.Errorf("%s at %q: %q is missing", key, place, value)
+						}
+					}
+					what, rest := "1,000 rows as "+format, ""
+					if truncated {
+						what, rest = "only the first 1,000 rows", "e exports all."
+						if statement != "select 1" { // an export would have no more either
+							rest = "The result has more."
+						}
+					}
+					if copy.What != what || copy.Rest != rest {
+						t.Errorf("%s of %q, cut off %v: %q, %q", key, statement, truncated, copy.What, copy.Rest)
+					}
+				}
+				// One row is there as a whole.
+				if _, effects := play(at, keys("y j")); effects[0].(Copy).Rest != "" {
+					t.Errorf("one row: %+v", effects)
+				}
+			}
+		}
+	}
+}
+
+// Where null only means that there is nothing to tell, the panes show nothing.
+func TestCopyLeavesOutWhatIsNotShown(t *testing.T) {
+	run := Run{Status: Succeeded, HideNull: true, Result: db.Result{Columns: []string{"a", "b"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "x"}, {}}}}}
+	for _, action := range []keymap.Action{keymap.CopyMarkdown, keymap.CopyAllMarkdown} {
+		if got := copies[action](run).Text; strings.Contains(got, "NULL") || !strings.Contains(got, "x") {
+			t.Errorf("%s:\n%s", action, got)
+		}
+	}
+	if run.Result.Rows[0][1] != (db.Value{}) {
+		t.Error("the result changed")
+	}
+}
+
 func TestCopyTakesTheSelectedOne(t *testing.T) {
-	state, _ := play(browsing(), []Event{request, QueryFinished{ID: 1, Result: table(50, 3)}})
+	state, _ := play(browsing(), []Event{request, QueryFinished{ID: 1, Result: numbered(50, 3)}})
 	state, _ = play(state, keys("ctrl+w l ctrl+w j j j j l"))
 	want := state.Run.Result.Rows[3][1].Text
 	if _, effects := play(state, keys("y c")); len(effects) != 1 || effects[0].(Copy).Text != want {
 		t.Errorf("effects %v, want %q", effects, want)
+	}
+	for _, key := range []string{"j", "v", "m"} {
+		if _, effects := play(state, keys("y "+key)); len(effects) != 1 || !strings.Contains(effects[0].(Copy).Text, want) {
+			t.Errorf("y %s: %v, want the row with %q", key, effects, want)
+		}
 	}
 	// What covers the result is what counts.
 	state, _ = play(state, append(keys("ctrl+w h j i"), Inspected{ID: 1, About: db.About{Indexes: []db.Index{{Name: "by_email"}}}}))
@@ -114,6 +191,8 @@ func TestCopyIsConfirmed(t *testing.T) {
 	}{
 		{Copied{What: "email"}, "Copied email."},
 		{Copied{What: "email", Unsure: true}, "terminal"},
+		{Copied{What: "only the first 9 rows", Rest: "e exports all."}, "Copied only the first 9 rows. e exports all."},
+		{Copied{What: "only the first 9 rows", Rest: "e exports all.", Unsure: true}, "to copy only the first 9 rows. e exports all."},
 		{CopyFailed{Problem: "wl-copy: exit status 1"}, "wl-copy: exit status 1"},
 	} {
 		if got, _ := play(state, []Event{tt.event}); !strings.Contains(got.Notice, tt.want) {

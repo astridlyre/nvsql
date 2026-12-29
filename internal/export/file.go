@@ -1,6 +1,10 @@
 package export
 
-import "flat9.dev/nvsql/internal/db"
+import (
+	"strings"
+
+	"flat9.dev/nvsql/internal/db"
+)
 
 // Format is a kind of file. It is also what the file's name ends with.
 type Format string
@@ -31,4 +35,15 @@ var Layouts = map[Format]func(columns []string) Layout{
 			return `""` // a NULL alone would be an empty line, which readers skip
 		}}
 	},
+}
+
+// Text writes all rows as a file of that format would have them, but without the
+// last line end.
+func Text(format Format, columns []string, rows [][]db.Value) string {
+	layout := Layouts[format](columns)
+	lines := make([]string, len(rows))
+	for i, row := range rows {
+		lines[i] = layout.Row(row)
+	}
+	return strings.TrimSuffix(layout.Head+layout.First+strings.Join(lines, layout.Between)+layout.Tail, "\n")
 }

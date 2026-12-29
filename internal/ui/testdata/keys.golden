@@ -1,24 +1,24 @@
 
-  Everywhere                 Results                 Whole row
-  g l             history    enter  whole row        h/l  other rows
-  g s             saved      g d    go to its row
-  ctrl+c          cancel     h/l    left, right      Connections
-  ctrl+w h/j/k/l  move       0/$    first, last      enter  connect
-  ctrl+w p        back       y c    copy value       -      connections
-  ctrl+w ?        all keys   y j    copy as JSON     X      disconnect
-                             y v    copy as CSV
-  Outside the query          y V    CSV with names   Tables
-  ctrl+w o  zoom             e j    export JSON      enter/l/h  open, close
-  ctrl+w q  hide             e v    export CSV       p          first rows
-  :         command line                             i/I        about
-  ctrl+q    quit             Several statements      s          create table
-                             enter  its result       ctrl+l     refresh names
+  Everywhere                Results                    Whole row
+  g l             history   enter    whole row         h/l  other rows
+  g s             saved     g d      go to its row
+  ctrl+c          cancel    h/l      left, right       Connections
+  ctrl+w h/j/k/l  move      0/$      first, last       enter  connect
+  ctrl+w p        back      y c      copy value        -      connections
+  ctrl+w ?        all keys  y j      copy as JSON      X      disconnect
+                            y v      copy as CSV
+  Outside the query         y m      copy as Markdown  Tables
+  ctrl+w o  zoom            y J/V/M  copy all rows     enter/l/h  open, close
+  ctrl+w q  hide            e j/v    export JSON, CSV  p          first rows
+  :         command line                               i/I        about
+  ctrl+q    quit            Several statements         s          create table
+                            enter  its result          ctrl+l     refresh names
   Lists and results
-  esc            back        History                 Procedures, events
-  j/k            down, up    enter  put in query     s  definition
-  g g            first       P      put its block
-  G              last        s      save as          Query
-  /              search                              enter    run
-  n/N            matches     Saved queries           gK       explain
-  ctrl+d/ctrl+u  half page   D  delete               g enter  run and explain
+  esc            back       History                    Procedures, events
+  j/k            down, up   enter  put in query        s  definition
+  g g            first      P      put its block
+  G              last       s      save as             Query
+  /              search                                enter    run
+  n/N            matches    Saved queries              gK       explain
+  ctrl+d/ctrl+u  half page  D  delete                  g enter  run and explain
  no connection   any key closes this

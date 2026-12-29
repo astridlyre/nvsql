@@ -137,7 +137,10 @@ const (
 	CopyValue        Action = "copy value"
 	CopyJSON         Action = "copy row as JSON"
 	CopyCSV          Action = "copy row as CSV"
-	CopyNamedCSV     Action = "copy row as CSV with names"
+	CopyMarkdown     Action = "copy row as Markdown"
+	CopyAllJSON      Action = "copy all rows as JSON"
+	CopyAllCSV       Action = "copy all rows as CSV"
+	CopyAllMarkdown  Action = "copy all rows as Markdown"
 	RunStatement     Action = "run statement"     // carried out by Neovim
 	ExplainStatement Action = "explain statement" // carried out by Neovim
 	MeasureStatement Action = "measure statement" // carried out by Neovim
@@ -375,9 +378,12 @@ var Default = []Binding{
 	{In: rows, Keys: []string{"y c"}, Action: CopyValue, Help: "copy value", Hint: true},
 	{In: rows, Keys: []string{"y j"}, Action: CopyJSON, Help: "copy as JSON"},
 	{In: rows, Keys: []string{"y v"}, Action: CopyCSV, Help: "copy as CSV"},
-	{In: rows, Keys: []string{"y V"}, Action: CopyNamedCSV, Help: "CSV with names"},
-	{In: rows, Keys: []string{"e j"}, Action: ExportJSON, Help: "export JSON", Hint: true},
-	{In: rows, Keys: []string{"e v"}, Action: ExportCSV, Help: "export CSV"},
+	{In: rows, Keys: []string{"y m"}, Action: CopyMarkdown, Help: "copy as Markdown"},
+	{In: rows, Keys: []string{"y J"}, Action: CopyAllJSON, Help: "copy all rows"},
+	{In: rows, Keys: []string{"y V"}, Action: CopyAllCSV, Help: "copy all rows"},
+	{In: rows, Keys: []string{"y M"}, Action: CopyAllMarkdown, Help: "copy all rows"},
+	{In: rows, Keys: []string{"e j"}, Action: ExportJSON, Help: "export JSON, CSV", Hint: true},
+	{In: rows, Keys: []string{"e v"}, Action: ExportCSV, Help: "export JSON, CSV"},
 	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext, Help: "down, up"},
 	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
 	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},

@@ -63,6 +63,17 @@ func TestCopyingFails(t *testing.T) {
 	term.waitFor("Not copied. no display")
 }
 
+// What is missing has to reach the user on every way.
+func TestCopyingSaysWhatIsMissing(t *testing.T) {
+	for name, clipboard := range map[string]Clipboard{"a program": &fakeClipboard{}, "the terminal": nil} {
+		s := &shell{config: Config{Clipboard: clipboard}}
+		effect := app.Copy{What: "a part", Text: "x", Rest: "There is more."}
+		if got := s.copied(effect); got.What != effect.What || got.Rest != effect.Rest || got.Unsure != (clipboard == nil) {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
 // Over SSH only the terminal can reach the clipboard.
 func TestTheTerminalCopies(t *testing.T) {
 	term := withResult(t, nil)

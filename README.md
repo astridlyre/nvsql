@@ -209,8 +209,8 @@ These get you started:
 |                   | `g d`                        | go to the row that a foreign key refers to           |
 |                   | `esc`, `q` or `ctrl+o`       | go back one step                                     |
 |                   | `y c`                        | copy the value                                       |
-|                   | `y j`                        | copy the row as JSON                                 |
-|                   | `y v`                        | copy the row as CSV; `y V` adds the column names     |
+|                   | `y j` `y v` `y m`            | copy the row as JSON, CSV or a Markdown table        |
+|                   | `y J` `y V` `y M`            | the same for all rows; CSV gets the column names     |
 | | `e j` | export all rows as JSON |
 | | `e v` | export all rows as CSV |
 | Outside the query | `ctrl+q`                     | quit                                                 |

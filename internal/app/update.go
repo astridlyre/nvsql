@@ -335,7 +335,7 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return moveSelection(state, action), nil
 	case keymap.NextColumn, keymap.PreviousColumn, keymap.FirstColumn, keymap.LastColumn:
 		return moveColumn(state, action), nil
-	case keymap.CopyValue, keymap.CopyJSON, keymap.CopyCSV, keymap.CopyNamedCSV:
+	case keymap.CopyValue, keymap.CopyJSON, keymap.CopyCSV, keymap.CopyMarkdown, keymap.CopyAllJSON, keymap.CopyAllCSV, keymap.CopyAllMarkdown:
 		return copyResults(state, action)
 	case keymap.ExportJSON, keymap.ExportCSV:
 		return askForName(state, exports[action]), nil

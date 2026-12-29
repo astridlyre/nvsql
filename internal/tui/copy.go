@@ -11,10 +11,14 @@ import (
 
 const copyTimeout = 5 * time.Second
 
+func (s *shell) copied(effect app.Copy) app.Copied {
+	return app.Copied{What: effect.What, Rest: effect.Rest, Unsure: s.config.Clipboard == nil}
+}
+
 // copy never logs the text, nor an error that might quote it.
 func (s *shell) copy(effect app.Copy) tea.Cmd {
 	if s.config.Clipboard == nil {
-		done := func() tea.Msg { return app.Copied{What: effect.What, Unsure: true} }
+		done := func() tea.Msg { return s.copied(effect) }
 		return tea.Sequence(tea.SetClipboard(effect.Text), done)
 	}
 	before, done := s.copying, make(chan struct{})
@@ -29,6 +33,6 @@ func (s *shell) copy(effect app.Copy) tea.Cmd {
 		if err := s.config.Clipboard.Copy(ctx, effect.Text); err != nil {
 			return app.CopyFailed{Problem: err.Error()}
 		}
-		return app.Copied{What: effect.What}
+		return s.copied(effect)
 	}
 }

@@ -162,6 +162,8 @@ Create a package only when a test needs it.
 ### Copying
 - `y` in the results starts a copy, and the key after it says of what. Only `y copy` is a hint (`families` in the keymap); the choices show after `y`. Each kind is a binding plus a row in `copies` in `app/copy.go`, which turns a `Run` into text. Copy whole values (`grid.Whole`), never what fits on the screen.
 - `internal/clipboard` has the table of programs, such as `wl-copy`. Without one, for example over SSH, the terminal is asked (OSC 52). It never answers, so the message must not claim success.
+- Small letters copy the row, capitals all rows we have. We never run a query to copy: if the result was cut off, `Copy.Rest` says so, and points to the export if that would get more.
+- `export.Markdown` puts a backslash only before what Markdown would take for its own, so that the text still reads well as it is. After a change, let `cmark-gfm` with its extensions read random cells and compare.
 - Never log what is copied. Copies run one after the other, so that the last one wins.
 
 ### Search

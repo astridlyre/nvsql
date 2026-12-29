@@ -1,6 +1,10 @@
 package app
 
 import (
+	"slices"
+	"strings"
+
+	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/export"
 	"flat9.dev/nvsql/internal/grid"
 	"flat9.dev/nvsql/internal/keymap"
@@ -16,8 +20,17 @@ var copies = map[keymap.Action]func(Run) Copy{
 	keymap.CopyCSV: func(run Run) Copy {
 		return Copy{What: "the row as CSV", Text: export.CSV(run.Result.Rows[run.Row])}
 	},
-	keymap.CopyNamedCSV: func(run Run) Copy {
-		return Copy{What: "the row as CSV with names", Text: export.CSVNames(run.Result.Columns) + "\n" + export.CSV(run.Result.Rows[run.Row])}
+	keymap.CopyMarkdown: func(run Run) Copy {
+		return Copy{What: "the row as Markdown", Text: markdown(run, run.Result.Rows[run.Row:run.Row+1])}
+	},
+	keymap.CopyAllJSON: func(run Run) Copy {
+		return copyAll(run, "JSON", export.Text(export.JSONFile, run.Result.Columns, run.Result.Rows))
+	},
+	keymap.CopyAllCSV: func(run Run) Copy {
+		return copyAll(run, "CSV", export.Text(export.CSVFile, run.Result.Columns, run.Result.Rows))
+	},
+	keymap.CopyAllMarkdown: func(run Run) Copy {
+		return copyAll(run, "Markdown", markdown(run, run.Result.Rows))
 	},
 }
 
@@ -32,19 +45,51 @@ func copyValue(run Run) Copy {
 	return Copy{What: run.Result.Columns[run.Column], Text: grid.Whole(run.Result.Rows[run.Row][run.Column])}
 }
 
+// copyAll copies the rows we have. If the result was cut off, it says so.
+func copyAll(run Run, format, text string) Copy {
+	rows := grid.Count(len(run.Result.Rows), "row")
+	if run.Result.Truncated {
+		return Copy{What: "only the first " + rows, Text: text, Rest: "The result has more."}
+	}
+	return Copy{What: rows + " as " + format, Text: text}
+}
+
+// markdown leaves cells empty where the pane does. NULL would say more there than
+// we mean.
+func markdown(run Run, rows [][]db.Value) string {
+	if !run.HideNull {
+		return export.Markdown(run.Result.Columns, rows)
+	}
+	shown := make([][]db.Value, len(rows))
+	for i, row := range rows {
+		shown[i] = slices.Clone(row)
+		for j, value := range row {
+			if value.Kind == db.Null {
+				shown[i][j] = db.Value{Kind: db.Text}
+			}
+		}
+	}
+	return export.Markdown(run.Result.Columns, shown)
+}
+
 func copyResults(state State, action keymap.Action) (State, []Effect) {
 	run := Shown(state)
 	if run.Status != Succeeded || len(run.Result.Rows) == 0 {
 		state.Notice = "There is nothing here to copy."
 		return state, nil
 	}
-	return state, []Effect{copies[action](run)}
+	copy := copies[action](run)
+	if copy.Rest != "" && source(state, run).Statement != "" { // an export can get them
+		copy.Rest = "e exports all."
+	}
+	return state, []Effect{copy}
 }
 
 func copied(state State, event Copied) State {
-	state.Notice = "Copied " + event.What + "."
+	parts := []string{"Copied " + event.What + ".", event.Rest}
 	if event.Unsure {
-		state.Notice = "Asked the terminal to copy " + event.What + ". Not every terminal does."
+		parts = []string{"Asked the terminal to copy " + event.What + ".", event.Rest, "Not every terminal does."}
 	}
+	state.Notice = strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "" }), " ")
 	return state
 }

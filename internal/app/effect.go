@@ -162,6 +162,7 @@ type OfferDescription struct {
 type Copy struct {
 	What string // for the message about it
 	Text string
+	Rest string // what to say about rows that aren't in it, if there are any
 }
 
 // Explain asks how the database would carry out a statement. The answer is

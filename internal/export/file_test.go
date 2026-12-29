@@ -53,3 +53,14 @@ func TestNoRowGetsLost(t *testing.T) {
 		}
 	}
 }
+
+// What is copied is what a file would have, so that both read the same.
+func TestText(t *testing.T) {
+	columns, rows := []string{"a", "b"}, [][]db.Value{{number("1"), text("x")}, {{}, text("y\n")}}
+	for format := range Layouts {
+		file := write(format, columns, rows...)
+		if got := Text(format, columns, rows); got == "" || got+"\n" != file {
+			t.Errorf("%s: %q, want %q", format, got, file)
+		}
+	}
+}
