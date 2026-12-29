@@ -23,6 +23,12 @@ type Config struct {
 	Groups    map[string]map[string]any // highlight groups for Neovim
 	Adapters  []db.Adapter
 	Passwords PasswordFinder
+	Clipboard Clipboard // without one the terminal is asked to copy
+}
+
+// Clipboard copies text for other programs.
+type Clipboard interface {
+	Copy(ctx context.Context, text string) error
 }
 
 // PasswordFinder looks up stored passwords. It returns keyring.ErrMissing if
@@ -115,6 +121,7 @@ type shell struct {
 	sessions map[int]db.Session
 	query    *query // the last one started
 
+	copying        chan struct{}                     // closed once the last copy is done
 	stopLoading    func()                            // ends the last loading of a schema
 	stopInspecting map[app.Aspect]context.CancelFunc // gives up on the last question about a table
 }
@@ -133,6 +140,9 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 		s.editor.Resize(effect.Size.Width, effect.Size.Height)
 	case app.SendKeys: // never logged: keys can spell a password
 		s.editor.Input(effect.Keys)
+	case app.Copy:
+		s.log(effect)
+		return s.copy(effect)
 	case app.FindPassword:
 		s.log(effect)
 		return s.findPassword(effect)

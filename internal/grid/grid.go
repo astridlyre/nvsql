@@ -33,6 +33,18 @@ func Text(value db.Value) string {
 	return shorten(Clean(clip(value.Text, clipBytes)))
 }
 
+// Whole returns all of a value, for use elsewhere. It is not safe to print.
+func Whole(value db.Value) string {
+	switch value.Kind {
+	case db.Null:
+		return "NULL"
+	case db.Binary:
+		return "0x" + hex.EncodeToString([]byte(value.Text))
+	case db.Text, db.Number:
+	}
+	return value.Text
+}
+
 // clipBytes is plenty for MaxWidth cells, even of emoji made of many parts.
 const clipBytes = 2048
 

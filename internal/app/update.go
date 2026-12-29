@@ -77,6 +77,10 @@ func handle(state State, event Event) (State, []Effect) {
 		if state.Focus == Query {
 			return focus(state, Sidebar), nil
 		}
+	case Copied:
+		return copied(state, event), nil
+	case CopyFailed:
+		state.Notice = "Not copied. " + event.Problem
 	case EditorColorsChanged:
 		state.Editor.Palette = event.Palette
 	case PasswordFound:
@@ -231,6 +235,8 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return moveSelection(state, action), nil
 	case keymap.NextColumn, keymap.PreviousColumn, keymap.FirstColumn, keymap.LastColumn:
 		return moveColumn(state, action), nil
+	case keymap.CopyValue:
+		return copyResults(state, action)
 	case keymap.CancelQuery:
 		return cancelQuery(state)
 	case keymap.RunStatement: // Neovim answers with QueryRequested

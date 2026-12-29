@@ -195,7 +195,10 @@ func TestStatusLine(t *testing.T) {
 		state       app.State
 		left, right string
 	}{
-		{"results", working(app.Results), " work   row 2 of 3", "ctrl+w ? keys"},
+		{"results", working(app.Results), " work   row 2 of 3   y c copy value", "ctrl+w ? keys"},
+		{"no rows", base(func(s *app.State) { s.Run = app.Run{} }), " work", "ctrl+w ? keys"},
+		{"after y", base(func(s *app.State) { s.PendingKeys = "y" }), " work   c copy value", "y"},
+		{"evil notice", base(func(s *app.State) { s.Notice = "a\x1b[2J" }), " work    a␛[2J", "ctrl+w ? keys"},
 		{"query", working(app.Query), " work   enter run", "ctrl+w ? keys"},
 		{"sidebar", working(app.Sidebar), " work   enter open, close   ctrl+l refresh names", "ctrl+w ? keys"},
 		{"another connection", base(func(s *app.State) { s.Focus, s.Selected.Profile = app.Sidebar, 1 }), " work   enter connect", "ctrl+w ? keys"},
@@ -203,12 +206,12 @@ func TestStatusLine(t *testing.T) {
 		{"reading", base(func(s *app.State) { s.Focus, s.Editor.Reading = app.Query, true }), " work   q close", "ctrl+w ? keys"},
 		{"typing", base(func(s *app.State) { s.Focus, s.Editor.Screen.Mode = app.Query, "insert" }), " work", ""},
 		{"after ctrl+w", base(func(s *app.State) { s.PendingKeys = "ctrl+w" }), " work   h j k l move   p back   o zoom   q hide   ? all keys", "ctrl+w"},
-		{"zoomed", base(func(s *app.State) { s.Zoomed = true }), " work   row 2 of 3", "zoomed   ctrl+w ? keys"},
+		{"zoomed", base(func(s *app.State) { s.Zoomed = true }), " work   row 2 of 3   y c copy value", "zoomed   ctrl+w ? keys"},
 		{"notice", base(func(s *app.State) { s.Notice = "Nothing to run" }), " work    Nothing to run", "ctrl+w ? keys"},
 		{"cancelling", base(func(s *app.State) { s.Run.Status = app.Running }), " work   ctrl+c cancel", "ctrl+w ? keys"},
-		{"not connected", base(func(s *app.State) { s.Connection = app.Connection{} }), " no connection   row 2 of 3", "ctrl+w ? keys"},
-		{"connecting", base(func(s *app.State) { s.Connection.Status = app.Connecting }), " work …   row 2 of 3", "ctrl+w ? keys"},
-		{"failed", base(func(s *app.State) { s.Connection.Status = app.ConnectionFailed }), " ✗ work   row 2 of 3", "ctrl+w ? keys"},
+		{"not connected", base(func(s *app.State) { s.Connection = app.Connection{} }), " no connection   row 2 of 3   y c copy value", "ctrl+w ? keys"},
+		{"connecting", base(func(s *app.State) { s.Connection.Status = app.Connecting }), " work …   row 2 of 3   y c copy value", "ctrl+w ? keys"},
+		{"failed", base(func(s *app.State) { s.Connection.Status = app.ConnectionFailed }), " ✗ work   row 2 of 3   y c copy value", "ctrl+w ? keys"},
 		{"all keys", base(func(s *app.State) { s.Keys = true }), " work   any key closes this", ""},
 	}
 	for _, tt := range tests {

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"os/exec"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -16,6 +17,7 @@ import (
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/cli"
+	"flat9.dev/nvsql/internal/clipboard"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keyring"
@@ -207,9 +209,11 @@ func startTUI(state app.State, editor []string) error {
 	defer func() { _ = closer.Close() }()
 
 	logger.Info("started", "version", version)
-	err = tui.Run(context.Background(), state, tui.Config{
-		Logger: logger, Editor: editor, Adapters: adapters, Passwords: keyring.Keyring{},
-	})
+	settings := tui.Config{Logger: logger, Editor: editor, Adapters: adapters, Passwords: keyring.Keyring{}}
+	if tool := clipboard.Find(os.Getenv, exec.LookPath); tool != nil {
+		settings.Clipboard = tool
+	}
+	err = tui.Run(context.Background(), state, settings)
 	logger.Info("stopped", "error", err)
 	return err
 }

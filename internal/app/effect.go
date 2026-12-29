@@ -81,6 +81,13 @@ type OfferCompletions struct {
 	Completions complete.Completions
 }
 
+// Copy puts text on the clipboard. The answer is Copied or CopyFailed.
+type Copy struct {
+	What string // for the message about it
+	Text string
+}
+
+func (Copy) isEffect()             {}
 func (LoadSchema) isEffect()       {}
 func (ShowDefinition) isEffect()   {}
 func (Inspect) isEffect()          {}

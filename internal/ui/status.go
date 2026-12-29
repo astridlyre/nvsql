@@ -2,12 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/grid"
 	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/theme"
 )
@@ -45,7 +47,7 @@ func statusBar(state app.State) string {
 
 	left := joinFitting(state, statusItems(state), room)
 	if state.Notice != "" && state.PendingKeys == "" {
-		left = over(t, theme.Notice, theme.Surface).Render(ansi.Truncate(" "+state.Notice+" ", room, "…"))
+		left = over(t, theme.Notice, theme.Surface).Render(ansi.Truncate(" "+grid.Clean(state.Notice)+" ", room, "…"))
 	}
 	gap := max(room-lipgloss.Width(left), 0)
 	line := label + surface.Render("  ") + left + surface.Render(strings.Repeat(" ", gap+1)) +
@@ -71,12 +73,17 @@ func statusItems(state app.State) []keymap.Entry {
 	case state.PendingKeys != "":
 		return keymap.Next(keymap.Default, context, state.PendingKeys)
 	}
-	hints := keymap.Hints(keymap.Default, context)
 	run := app.Shown(state)
-	if rows := len(run.Result.Rows); (context == keymap.Grid || context == keymap.Detail) && rows > 0 {
-		hints = append([]keymap.Entry{{Help: fmt.Sprintf("row %s of %s", digits(run.Row+1), digits(rows))}}, hints...)
+	rows := len(run.Result.Rows)
+	if context != keymap.Grid && context != keymap.Detail {
+		return keymap.Hints(keymap.Default, context)
 	}
-	return hints
+	if rows == 0 {
+		useful := slices.DeleteFunc(slices.Clone(keymap.Default), func(b keymap.Binding) bool { return app.Copies(b.Action) })
+		return keymap.Hints(useful, context)
+	}
+	place := keymap.Entry{Help: fmt.Sprintf("row %s of %s", digits(run.Row+1), digits(rows))}
+	return append([]keymap.Entry{place}, keymap.Hints(keymap.Default, context)...)
 }
 
 func statusRight(state app.State) string {

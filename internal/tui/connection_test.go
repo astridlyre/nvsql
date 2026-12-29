@@ -111,11 +111,16 @@ func (p fakePasswords) Get(name string) (db.Secret, error) {
 
 func openWith(t *testing.T, fake *fakeDB, passwords fakePasswords) *terminal {
 	t.Helper()
+	return openConfigured(t, fake, passwords, Config{})
+}
+
+func openConfigured(t *testing.T, fake *fakeDB, passwords fakePasswords, settings Config) *terminal {
+	t.Helper()
+	settings.Editor, settings.Adapters, settings.Passwords = neovim, []db.Adapter{fake}, passwords
 	profile := func(name, mood string) config.Profile {
 		return config.Profile{Name: name, Adapter: "fake", Password: true, Fields: map[string]string{"name": name, "mood": mood}}
 	}
-	term := open(t, app.New(profile("work", ""), profile("other", ""), profile("slow", "slow"), profile("down", "down")),
-		Config{Editor: neovim, Adapters: []db.Adapter{fake}, Passwords: passwords})
+	term := open(t, app.New(profile("work", ""), profile("other", ""), profile("slow", "slow"), profile("down", "down")), settings)
 	term.waitFor("[No Name]")
 	term.typeKeys(ctrlW + "h")
 	term.waitFor("enter connect")

@@ -66,6 +66,7 @@ func open(t *testing.T, state app.State, config Config) *terminal {
 // lockedScreen is an emulator that can be read while the app writes to it.
 type lockedScreen struct {
 	mu       sync.Mutex
+	raw      bytes.Buffer // everything the app wrote
 	emulator *vt.Emulator
 }
 
@@ -74,6 +75,7 @@ type lockedScreen struct {
 func (l *lockedScreen) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	_, _ = l.raw.Write(p)
 	_, err := l.emulator.Write(bytes.ReplaceAll(p, []byte("\n"), []byte("\r\n")))
 	return len(p), err
 }

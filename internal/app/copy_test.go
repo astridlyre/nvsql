@@ -1,0 +1,129 @@
+package app
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keymap"
+)
+
+// showing has the focus on a result with one row.
+func showing(values ...db.Value) State {
+	result := db.Result{Rows: [][]db.Value{values}}
+	for i := range values {
+		result.Columns = append(result.Columns, string(rune('a'+i)))
+	}
+	state, _ := play(browsing(), append([]Event{request, QueryFinished{ID: 1, Result: result}}, keys("ctrl+w l ctrl+w j")...))
+	return state
+}
+
+func TestCopyValue(t *testing.T) {
+	long := strings.Repeat("long ", 10_000)
+	for name, tt := range map[string]struct {
+		value db.Value
+		want  string
+	}{
+		"longer than its column": {db.Value{Kind: db.Text, Text: long}, long},
+		"lines and controls":     {db.Value{Kind: db.Text, Text: "a\n\tb\x1b \n"}, "a\n\tb\x1b \n"},
+		"every digit":            {db.Value{Kind: db.Number, Text: "18446744073709551615.10"}, "18446744073709551615.10"},
+		"empty":                  {db.Value{Kind: db.Text}, ""},
+		"null":                   {db.Value{}, "NULL"},
+		"binary":                 {db.Value{Kind: db.Binary, Text: strings.Repeat("\x00\xff", 500)}, "0x" + strings.Repeat("00ff", 500)},
+	} {
+		state, effects := play(showing(db.Value{Kind: db.Text, Text: "other"}, tt.value), keys("l y c"))
+		if want := []Effect{Copy{What: "b", Text: tt.want}}; !reflect.DeepEqual(effects, want) {
+			t.Errorf("%s: %.200v", name, effects)
+		}
+		if state.PendingKeys != "" || state.Focus != Results {
+			t.Errorf("%s: pending %q, focus %s", name, state.PendingKeys, state.Focus)
+		}
+	}
+}
+
+func TestCopyTakesTheSelectedOne(t *testing.T) {
+	state, _ := play(browsing(), []Event{request, QueryFinished{ID: 1, Result: table(50, 3)}})
+	state, _ = play(state, keys("ctrl+w l ctrl+w j j j j l"))
+	want := state.Run.Result.Rows[3][1].Text
+	if _, effects := play(state, keys("y c")); len(effects) != 1 || effects[0].(Copy).Text != want {
+		t.Errorf("effects %v, want %q", effects, want)
+	}
+	// What covers the result is what counts.
+	state, _ = play(state, append(keys("ctrl+w h j j i"), Inspected{ID: 1, Result: db.Result{Columns: []string{"name"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "by_email"}}}}}))
+	if _, effects := play(state, keys("ctrl+w l ctrl+w j y c")); !reflect.DeepEqual(effects, []Effect{Copy{What: "name", Text: "by_email"}}) {
+		t.Errorf("in the indexes: %v", effects)
+	}
+}
+
+func TestNothingToCopy(t *testing.T) {
+	at := func(events ...Event) State {
+		state, _ := play(browsing(), append(events, keys("ctrl+w l ctrl+w j")...))
+		return state
+	}
+	for name, state := range map[string]State{
+		"no query yet": at(),
+		"no rows":      at(request, QueryFinished{ID: 1, Result: db.Result{Columns: []string{"a"}}}),
+		"no columns":   at(request, QueryFinished{ID: 1, Result: db.Result{Affected: 3}}),
+		"failed":       at(request, QueryFailed{ID: 1, Problem: "no such table"}),
+		"no answer":    at(append(keys("j j i"), Event(Resized{Width: 90, Height: 30}))...),
+	} {
+		after, effects := play(state, keys("y c"))
+		if effects != nil || !strings.Contains(after.Notice, "copy") {
+			t.Errorf("%s: %v, notice %q", name, effects, after.Notice)
+		}
+	}
+	// A running query has nothing yet, and y isn't bound there.
+	if after, effects := play(at(request), keys("y c")); effects != nil || after.PendingKeys != "" {
+		t.Errorf("running: %v, pending %q", effects, after.PendingKeys)
+	}
+}
+
+// After y, any other key ends the copying and does nothing else.
+func TestCopyCanBeCalledOff(t *testing.T) {
+	before := showing(db.Value{Kind: db.Text, Text: "x"})
+	for _, key := range []string{"esc", "x", "j", "ctrl+w", "ctrl+q", "y"} {
+		after, effects := play(before, append(keys("y"), keys(key)...))
+		if effects != nil || !reflect.DeepEqual(after, before) {
+			t.Errorf("y %s: %v, pending %q", key, effects, after.PendingKeys)
+		}
+	}
+}
+
+func TestCopyIsConfirmed(t *testing.T) {
+	state, _ := play(showing(db.Value{}), keys("y c"))
+	if state.Notice != "" {
+		t.Errorf("too early: %q", state.Notice)
+	}
+	for _, tt := range []struct {
+		event Event
+		want  string
+	}{
+		{Copied{What: "email"}, "Copied email."},
+		{Copied{What: "email", Unsure: true}, "terminal"},
+		{CopyFailed{Problem: "wl-copy: exit status 1"}, "wl-copy: exit status 1"},
+	} {
+		if got, _ := play(state, []Event{tt.event}); !strings.Contains(got.Notice, tt.want) {
+			t.Errorf("%#v: %q", tt.event, got.Notice)
+		}
+	}
+}
+
+// Every key that starts with y has to do something.
+func TestCopiesAreBound(t *testing.T) {
+	bound := map[keymap.Action]bool{}
+	for _, binding := range keymap.Default {
+		if strings.HasPrefix(binding.Keys[0], "y ") {
+			bound[binding.Action] = true
+		}
+	}
+	for action := range copies {
+		if !bound[action] {
+			t.Errorf("no key for %s", action)
+		}
+		delete(bound, action)
+	}
+	if len(bound) > 0 {
+		t.Errorf("keys without a meaning: %v", bound)
+	}
+}

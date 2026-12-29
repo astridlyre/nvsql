@@ -75,6 +75,7 @@ const (
 	PreviousColumn  Action = "previous column"
 	FirstColumn     Action = "first column"
 	LastColumn      Action = "last column"
+	CopyValue       Action = "copy value"
 	RunStatement    Action = "run statement" // carried out by Neovim
 	CancelQuery     Action = "cancel query"
 	Quit            Action = "quit"
@@ -225,6 +226,7 @@ var Default = []Binding{
 	{In: tables, Keys: []string{"l", "right"}, Action: NextColumn, Help: "left, right"},
 	{In: tables, Keys: []string{"0", "^"}, Action: FirstColumn, Help: "first, last column"},
 	{In: tables, Keys: []string{"$"}, Action: LastColumn, Help: "first, last column"},
+	{In: tables, Keys: []string{"y c"}, Action: CopyValue, Help: "copy value", Hint: true},
 	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext, Help: "down, up"},
 	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
 	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},

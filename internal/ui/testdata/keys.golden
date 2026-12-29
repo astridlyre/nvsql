@@ -19,6 +19,6 @@
   Results                       Query
   h/l  left, right              enter   run
   0/$  first, last column       ctrl+c  cancel
-
+  y c  copy value
 
  no connection   any key closes this

@@ -43,6 +43,8 @@ linters:
               desc: pure packages must not import the shell
             - pkg: flat9.dev/nvsql/internal/sqlite
               desc: pure packages must not import the shell
+            - pkg: flat9.dev/nvsql/internal/clipboard
+              desc: pure packages must not import the shell
             - pkg: flat9.dev/nvsql/internal/keyring
               desc: pure packages must not import the shell
             - pkg: flat9.dev/nvsql/internal/nvim

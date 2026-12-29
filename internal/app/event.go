@@ -119,6 +119,18 @@ type CompletionRequested struct {
 	Cursor int // byte offset in Text
 }
 
+// Copied reports that text is on the clipboard. Unsure means that the terminal
+// was asked to do it, which never says whether it did.
+type Copied struct {
+	What   string
+	Unsure bool
+}
+
+// CopyFailed reports that the clipboard is as it was.
+type CopyFailed struct{ Problem string }
+
+func (Copied) isEvent()              {}
+func (CopyFailed) isEvent()          {}
 func (SchemaLoaded) isEvent()        {}
 func (EditorReading) isEvent()       {}
 func (DefinitionClosed) isEvent()    {}

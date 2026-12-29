@@ -56,6 +56,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/mysql` | shell | Database adapter for MySQL |
 | `internal/sqlite` | shell | Database adapter for SQLite; thin for now |
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
+| `internal/clipboard` | shell | Puts text on the desktop's clipboard |
 | `internal/logfile` | shell | Opens the log file |
 | `internal/app` | pure | State, events, effects, `Update`, pane layout |
 | `internal/cli` | pure | Options table, argument parsing, usage text |
@@ -102,6 +103,11 @@ Create a package only when a test needs it.
 - One query runs at a time. Cancelling must keep the session, with its transaction and temporary tables; that's why the MySQL adapter sends `KILL QUERY` instead of cancelling the driver's context.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
 - Each connection has a file of queries that saves itself. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
+
+### Copying
+- `y` in the results starts a copy, and the key after it says of what. Each kind is a binding plus a row in `copies` in `app/copy.go`, which turns a `Run` into text. Copy whole values (`grid.Whole`), never what fits on the screen.
+- `internal/clipboard` has the table of programs, such as `wl-copy`. Without one, for example over SSH, the terminal is asked (OSC 52). It never answers, so the message must not claim success.
+- Never log what is copied. Copies run one after the other, so that the last one wins.
 
 ### Sidebar and details
 - `app.Tree` computes the lines of the sidebar from the state. A line is known by its `Node`, its place in the tree, never by its number, so that the selection survives a reload. If it is gone, its parent is selected.

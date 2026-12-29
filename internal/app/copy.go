@@ -1,0 +1,38 @@
+package app
+
+import (
+	"flat9.dev/nvsql/internal/grid"
+	"flat9.dev/nvsql/internal/keymap"
+)
+
+// copies says what each action takes from a result with rows. To copy something
+// else, add a binding and a row.
+var copies = map[keymap.Action]func(Run) Copy{
+	keymap.CopyValue: copyValue,
+}
+
+// Copies says whether an action needs a result with rows to copy from.
+func Copies(action keymap.Action) bool { return copies[action] != nil }
+
+// copyValue takes the selected value whole, though the pane may show only the
+// beginning.
+func copyValue(run Run) Copy {
+	return Copy{What: run.Result.Columns[run.Column], Text: grid.Whole(run.Result.Rows[run.Row][run.Column])}
+}
+
+func copyResults(state State, action keymap.Action) (State, []Effect) {
+	run := Shown(state)
+	if run.Status != Succeeded || len(run.Result.Rows) == 0 {
+		state.Notice = "There is nothing here to copy."
+		return state, nil
+	}
+	return state, []Effect{copies[action](run)}
+}
+
+func copied(state State, event Copied) State {
+	state.Notice = "Copied " + event.What + "."
+	if event.Unsure {
+		state.Notice = "Asked the terminal to copy " + event.What + ". Not every terminal does."
+	}
+	return state
+}
