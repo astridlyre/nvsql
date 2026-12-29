@@ -1,0 +1,202 @@
+// Package nvim runs an embedded Neovim and talks to it over msgpack-RPC. It
+// passes on what Neovim says without interpreting it.
+package nvim
+
+import (
+	_ "embed"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os/exec"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/neovim/go-client/msgpack"
+	"github.com/neovim/go-client/msgpack/rpc"
+)
+
+const (
+	// pasteTimeout is how long keys typed after a paste wait for it to land.
+	pasteTimeout = time.Second
+	// closeTimeout is how long Neovim gets to leave by itself.
+	closeTimeout = time.Second
+)
+
+//go:embed splits.lua
+var reportSplits string
+
+// Handlers receive what Neovim reports. They are called one at a time, from
+// goroutines of the Editor. Exit is always the last call.
+type Handlers struct {
+	Redraw func(events [][]any)      // one complete frame
+	Splits func(directions []string) // which of h, j, k, l lead to another split
+	Exit   func(err error)           // the process ended; nil means a clean exit
+}
+
+// Editor is a running Neovim. Input, Paste and Resize never block, and arrive
+// in the order they were called.
+type Editor struct {
+	process  *exec.Cmd
+	rpc      *rpc.Endpoint
+	requests *queue
+	logger   *slog.Logger
+	done     chan struct{} // closed once the process is gone
+
+	mu       sync.Mutex // guards the fields below and the handler calls
+	handlers Handlers
+	frame    [][]any
+	exited   bool
+}
+
+// Start runs command, which must speak RPC on stdio (nvim --embed), and
+// attaches a screen of the given size.
+func Start(command []string, width, height int, handlers Handlers, logger *slog.Logger) (*Editor, error) {
+	process := exec.Command(command[0], command[1:]...)
+	process.WaitDelay = closeTimeout // don't wait forever for grandchildren
+	stderr := &head{limit: 1024}
+	process.Stderr = stderr
+	stdin, err := process.StdinPipe()
+	if err != nil {
+		return nil, fmt.Errorf("start editor: %w", err)
+	}
+	stdout, err := process.StdoutPipe()
+	if err != nil {
+		return nil, fmt.Errorf("start editor: %w", err)
+	}
+	endpoint, err := rpc.NewEndpoint(stdout, stdin, stdin, rpc.WithExtensions(handles),
+		rpc.WithLogf(func(string, ...any) {})) // its messages could quote the user's text
+	if err != nil {
+		return nil, fmt.Errorf("start editor: %w", err)
+	}
+
+	e := &Editor{
+		process: process, rpc: endpoint, requests: newQueue(), logger: logger,
+		done: make(chan struct{}), handlers: handlers,
+	}
+	err = errors.Join(
+		endpoint.Register("redraw", e.redraw),
+		endpoint.Register("nvsql_splits", e.splits),
+		endpoint.Register("nvim_error_event", e.rejected),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("start editor: %w", err)
+	}
+	if err := process.Start(); err != nil {
+		return nil, fmt.Errorf("start editor: %w", err)
+	}
+
+	go e.requests.run()
+	go e.serve(stderr)
+	e.notify("nvim_ui_attach", width, height, map[string]any{"rgb": true, "ext_linegrid": true})
+	e.notify("nvim_exec_lua", reportSplits, []any{})
+	return e, nil
+}
+
+// handles are Neovim's own types for buffers, windows and tab pages. We don't
+// use them, but they must be readable to get at the events around them.
+var handles = msgpack.ExtensionMap{0: opaque, 1: opaque, 2: opaque}
+
+func opaque([]byte) (any, error) { return nil, nil }
+
+// notify queues a request and does not wait for the answer. While Neovim sits
+// at a prompt it answers nothing but key presses, so waiting would lock up.
+func (e *Editor) notify(method string, args ...any) {
+	e.requests.add(func() { _ = e.rpc.Notify(method, args...) }) // a failure shows up as an exit
+}
+
+// Input types keys, given in Neovim's notation.
+func (e *Editor) Input(keys string) {
+	e.notify("nvim_input", keys)
+}
+
+// Paste inserts text literally, whatever the mode or mappings.
+func (e *Editor) Paste(text string) {
+	// Keys overtake a paste in progress, so hold them back until it is done.
+	e.requests.add(func() {
+		call := e.rpc.Go("nvim_paste", nil, nil, text, true, -1)
+		select {
+		case <-call.Done:
+		case <-time.After(pasteTimeout):
+		}
+	})
+}
+
+// Resize changes the size of the screen.
+func (e *Editor) Resize(width, height int) {
+	e.notify("nvim_ui_try_resize", width, height)
+}
+
+// Close stops Neovim, by force if it does not leave by itself.
+func (e *Editor) Close() {
+	e.requests.close()
+	go func() { _ = e.rpc.Close() }() // Neovim exits when its input ends
+	select {
+	case <-e.done:
+	case <-time.After(closeTimeout):
+		_ = e.process.Process.Kill()
+		<-e.done
+	}
+}
+
+// serve handles messages until the process ends, then reports that.
+func (e *Editor) serve(stderr *head) {
+	if err := e.rpc.Serve(); err != nil {
+		e.logger.Warn("editor connection failed", "type", fmt.Sprintf("%T", err))
+	}
+	err := e.process.Wait()
+	e.requests.close()
+	if message := strings.TrimSpace(stderr.String()); err != nil && message != "" {
+		err = fmt.Errorf("%w: %s", err, message)
+	}
+	close(e.done)
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.exited = true
+	e.handlers.Exit(err)
+}
+
+// redraw collects events until Neovim says the frame is complete, so that we
+// never draw half of one.
+func (e *Editor) redraw(events ...[]any) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, event := range events {
+		if len(event) == 0 || event[0] != "flush" {
+			e.frame = append(e.frame, event)
+			continue
+		}
+		if !e.exited {
+			e.handlers.Redraw(e.frame)
+		}
+		e.frame = nil
+	}
+}
+
+func (e *Editor) splits(directions []string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.Splits(directions)
+	}
+}
+
+// rejected logs a failed request, without the message: it could quote the
+// user's text.
+func (e *Editor) rejected(kind int, _ string) {
+	e.logger.Warn("the editor rejected a request", "kind", kind)
+}
+
+// head keeps the first bytes written to it.
+type head struct {
+	strings.Builder
+	limit int
+}
+
+func (h *head) Write(p []byte) (int, error) {
+	if room := h.limit - h.Len(); room > 0 {
+		_, _ = h.Builder.Write(p[:min(len(p), room)])
+	}
+	return len(p), nil
+}

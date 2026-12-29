@@ -73,7 +73,7 @@ func TestKeys(t *testing.T) {
 			s.Previous, s.SidebarHidden = Sidebar, true
 		}},
 
-		{name: "quit", keys: "ctrl+q", want: func(*State) {}, wantEffects: []Effect{Exit{}}},
+		{name: "quit before Neovim has started", keys: "ctrl+q", want: func(*State) {}, wantEffects: []Effect{Exit{}}},
 		{name: "ordinary keys do nothing", keys: "e q r h j p enter", want: func(*State) {}},
 	}
 
@@ -83,7 +83,7 @@ func TestKeys(t *testing.T) {
 			tt.want(&want)
 
 			state, effects := play(New(), keys(tt.keys))
-			if state != want {
+			if !reflect.DeepEqual(state, want) {
 				t.Errorf("state:\n got %+v\nwant %+v", state, want)
 			}
 			if !reflect.DeepEqual(effects, tt.wantEffects) {
@@ -99,8 +99,9 @@ func TestResizeKeepsEverythingElse(t *testing.T) {
 	want := start
 	want.Width, want.Height = 120, 40
 
+	// The zoomed drawer covers the query pane, so the editor stays idle.
 	got, effects := play(start, []Event{Resized{Width: 80, Height: 24}, Resized{Width: 120, Height: 40}})
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("state:\n got %+v\nwant %+v", got, want)
 	}
 	if effects != nil {

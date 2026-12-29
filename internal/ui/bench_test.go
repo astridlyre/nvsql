@@ -1,0 +1,33 @@
+package ui
+
+import (
+	"testing"
+
+	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/screen"
+)
+
+// Every key press redraws the screen, so this has to stay well under a frame
+// (16 ms) on a large terminal.
+func BenchmarkRenderLargeTerminal(b *testing.B) {
+	state := app.State{Width: 200, Height: 60, Focus: app.Query, ResultsHidden: true}
+	state.Editor.Status = app.EditorRunning
+	color := func(rgb uint32) screen.Color { return screen.Color{Set: true, RGB: rgb} }
+	changes := []screen.Change{
+		screen.Resize{Width: 158, Height: 57},
+		screen.SetDefault{Style: screen.Style{Foreground: color(0xe0e2ea), Background: color(0x14161b)}},
+		screen.DefineStyle{ID: 1, Style: screen.Style{Foreground: color(0x8cf8f7), Bold: true}},
+	}
+	for y := range 57 {
+		var cells []screen.Cell
+		for x := range 158 { // a new style every few characters, like highlighted SQL
+			cells = append(cells, screen.Cell{Text: string(rune('a' + x%26)), Style: x / 6 % 2})
+		}
+		changes = append(changes, screen.Draw{At: screen.Position{Y: y}, Cells: cells})
+	}
+	state.Editor.Screen = screen.Screen{}.Apply(changes)
+
+	for b.Loop() {
+		Render(state)
+	}
+}

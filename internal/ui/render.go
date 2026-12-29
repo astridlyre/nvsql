@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/keymap"
@@ -14,7 +15,6 @@ import (
 // placeholders stand in for panes that have no content yet.
 var placeholders = map[app.Pane]string{
 	app.Sidebar: "No connections yet",
-	app.Query:   "The editor will go here",
 	app.Results: "No results yet",
 }
 
@@ -29,10 +29,20 @@ func Render(state app.State) string {
 	}
 	for _, r := range app.Layout(state) {
 		focused := r.Pane == state.Focus
-		content := frame(title(state, r.Pane), placeholders[r.Pane], r.Width, r.Height, focused)
+		content := frame(title(state, r.Pane), paneContent(state, r), r.Width, r.Height, focused)
 		layers = append(layers, lipgloss.NewLayer(content).X(r.X).Y(r.Y))
 	}
 	return lipgloss.NewCompositor(layers...).Render()
+}
+
+func paneContent(state app.State, r app.Region) string {
+	if r.Pane != app.Query {
+		return placeholders[r.Pane]
+	}
+	if state.Editor.Status == app.EditorStopped {
+		return ansi.Wrap("Neovim stopped: "+state.Editor.Problem, r.Inside().Width, "")
+	}
+	return drawScreen(state.Editor.Screen)
 }
 
 func title(state app.State, pane app.Pane) string {
@@ -49,7 +59,7 @@ func statusBar(state app.State) string {
 	pending := " " + state.PendingKeys
 
 	room := state.Width - lipgloss.Width(name) - lipgloss.Width(pending)
-	hints := keymap.Hints(keymap.Default, app.KeyContext(state.Focus))
+	hints := keymap.Hints(keymap.Default, app.KeyContext(state))
 	keys := hintStyle.Render(joinFitting(hints, " • ", room-1))
 	return fit(name+fit(" "+keys, room)+pending, state.Width)
 }

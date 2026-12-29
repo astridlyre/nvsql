@@ -6,12 +6,14 @@ import (
 	"testing"
 )
 
+var both = []Context{Panel, Query}
+
 func TestResolve(t *testing.T) {
 	bindings := []Binding{
-		{Keys: []string{"ctrl+w h", "ctrl+w left"}, Action: FocusLeft},
-		{In: Panel, Keys: []string{"ctrl+w q"}, Action: HidePane},
-		{In: Panel, Keys: []string{"g g"}, Action: ToggleZoom},
-		{Keys: []string{"ctrl+q"}, Action: Quit},
+		{In: both, Keys: []string{"ctrl+w h", "ctrl+w left"}, Action: FocusLeft},
+		{In: []Context{Panel}, Keys: []string{"ctrl+w q"}, Action: HidePane},
+		{In: []Context{Panel}, Keys: []string{"g g"}, Action: ToggleZoom},
+		{In: both, Keys: []string{"ctrl+q"}, Action: Quit},
 	}
 
 	tests := []struct {
@@ -44,12 +46,12 @@ func TestResolve(t *testing.T) {
 
 func TestHints(t *testing.T) {
 	bindings := []Binding{
-		{Keys: []string{"ctrl+w h", "ctrl+w left"}, Help: "move"},
-		{Keys: []string{"ctrl+q"}, Help: "quit"},
-		{Keys: []string{"ctrl+w l"}, Help: "move"},
-		{Keys: []string{"g m"}, Help: "move"},
-		{In: Panel, Keys: []string{"ctrl+w o"}, Help: "zoom"},
-		{Keys: []string{"x"}},
+		{In: both, Keys: []string{"ctrl+w h", "ctrl+w left"}, Help: "move"},
+		{In: both, Keys: []string{"ctrl+q"}, Help: "quit"},
+		{In: both, Keys: []string{"ctrl+w l"}, Help: "move"},
+		{In: both, Keys: []string{"g m"}, Help: "move"},
+		{In: []Context{Panel}, Keys: []string{"ctrl+w o"}, Help: "zoom"},
+		{In: both, Keys: []string{"x"}},
 	}
 	tests := []struct {
 		in   Context
@@ -76,16 +78,29 @@ func TestDefaultHasNoConflicts(t *testing.T) {
 	}
 	var entries []entry
 	for _, binding := range Default {
-		for _, keys := range binding.Keys {
-			entries = append(entries, entry{binding.In, keys})
+		for _, in := range binding.In {
+			for _, keys := range binding.Keys {
+				entries = append(entries, entry{in, keys})
+			}
 		}
 	}
 	for i, a := range entries {
 		for j, b := range entries {
-			overlap := a.in == b.in || a.in == Anywhere || b.in == Anywhere
-			if i != j && overlap && strings.HasPrefix(b.keys+" ", a.keys+" ") {
+			if i != j && a.in == b.in && strings.HasPrefix(b.keys+" ", a.keys+" ") {
 				t.Errorf("%q (%s) hides %q (%s)", a.keys, a.in, b.keys, b.in)
 			}
+		}
+	}
+}
+
+// While typing, every key belongs to Neovim.
+func TestDefaultBindsNothingWhileTyping(t *testing.T) {
+	if hints := Hints(Default, Typing); len(hints) != 0 {
+		t.Errorf("bound while typing: %q", hints)
+	}
+	for _, key := range []string{"ctrl+w", "ctrl+q", ":", "enter"} {
+		if got := Resolve(Default, Typing, "", key); got != (Match{}) {
+			t.Errorf("%q resolves to %+v", key, got)
 		}
 	}
 }

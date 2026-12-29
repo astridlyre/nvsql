@@ -10,49 +10,59 @@ import (
 type Context string
 
 const (
-	// Anywhere bindings work in every pane.
-	Anywhere Context = ""
-	// Panel bindings work in every pane except the query pane.
+	// Panel is every pane except the query pane.
 	Panel Context = "panel"
-	// Query bindings work only in the query pane.
+	// Query is the query pane while Neovim is ready for commands.
 	Query Context = "query"
+	// Typing is the query pane while text is typed. Every key goes to Neovim,
+	// so nothing is bound here.
+	Typing Context = "typing"
+	// Stopped is the query pane when Neovim is not running.
+	Stopped Context = "stopped"
 )
 
 // Action is what the user meant by a key sequence.
 type Action string
 
 const (
-	FocusLeft     Action = "focus left"
-	FocusDown     Action = "focus down"
-	FocusUp       Action = "focus up"
-	FocusRight    Action = "focus right"
-	FocusPrevious Action = "focus previous"
-	ToggleZoom    Action = "toggle zoom"
-	HidePane      Action = "hide pane"
-	Quit          Action = "quit"
+	FocusLeft       Action = "focus left"
+	FocusDown       Action = "focus down"
+	FocusUp         Action = "focus up"
+	FocusRight      Action = "focus right"
+	FocusPrevious   Action = "focus previous"
+	ToggleZoom      Action = "toggle zoom"
+	HidePane        Action = "hide pane"
+	OpenCommandLine Action = "open command line"
+	RestartEditor   Action = "restart editor"
+	Quit            Action = "quit"
 )
 
 // Binding maps key sequences to an action. Keys use Bubble Tea's names, and
 // the keys of a sequence are separated by a space: "ctrl+w h". The first
 // sequence is the one shown in hints.
 type Binding struct {
-	In     Context
+	In     []Context
 	Keys   []string
 	Action Action
 	Help   string
 }
 
+// moving is where ctrl+w moves between panes.
+var moving = []Context{Panel, Query, Stopped}
+
 // Default is the built-in keymap. Treat it as read-only. The status bar shows
 // hints in this order and drops the last ones when space runs out.
 var Default = []Binding{
-	{Keys: []string{"ctrl+w h", "ctrl+w ctrl+h", "ctrl+w left"}, Action: FocusLeft, Help: "move"},
-	{Keys: []string{"ctrl+w j", "ctrl+w ctrl+j", "ctrl+w down"}, Action: FocusDown, Help: "move"},
-	{Keys: []string{"ctrl+w k", "ctrl+w ctrl+k", "ctrl+w up"}, Action: FocusUp, Help: "move"},
-	{Keys: []string{"ctrl+w l", "ctrl+w ctrl+l", "ctrl+w right"}, Action: FocusRight, Help: "move"},
-	{Keys: []string{"ctrl+w p", "ctrl+w ctrl+p"}, Action: FocusPrevious, Help: "move"},
-	{In: Panel, Keys: []string{"ctrl+w o", "ctrl+w ctrl+o"}, Action: ToggleZoom, Help: "zoom"},
-	{In: Panel, Keys: []string{"ctrl+w q"}, Action: HidePane, Help: "hide"},
-	{Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
+	{In: moving, Keys: []string{"ctrl+w h", "ctrl+w ctrl+h", "ctrl+w left"}, Action: FocusLeft, Help: "move"},
+	{In: moving, Keys: []string{"ctrl+w j", "ctrl+w ctrl+j", "ctrl+w down"}, Action: FocusDown, Help: "move"},
+	{In: moving, Keys: []string{"ctrl+w k", "ctrl+w ctrl+k", "ctrl+w up"}, Action: FocusUp, Help: "move"},
+	{In: moving, Keys: []string{"ctrl+w l", "ctrl+w ctrl+l", "ctrl+w right"}, Action: FocusRight, Help: "move"},
+	{In: moving, Keys: []string{"ctrl+w p", "ctrl+w ctrl+p"}, Action: FocusPrevious, Help: "move"},
+	{In: []Context{Panel}, Keys: []string{"ctrl+w o", "ctrl+w ctrl+o"}, Action: ToggleZoom, Help: "zoom"},
+	{In: []Context{Panel}, Keys: []string{"ctrl+w q"}, Action: HidePane, Help: "hide"},
+	{In: []Context{Panel}, Keys: []string{":"}, Action: OpenCommandLine},
+	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart"},
+	{In: []Context{Panel, Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
 }
 
 // Match is the result of adding one key to the keys already typed. At most one
@@ -111,5 +121,5 @@ func Hints(bindings []Binding, in Context) []string {
 }
 
 func (b Binding) appliesIn(in Context) bool {
-	return b.In == Anywhere || b.In == in
+	return slices.Contains(b.In, in)
 }

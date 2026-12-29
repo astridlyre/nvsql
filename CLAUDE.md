@@ -51,13 +51,21 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 |---|---|---|
 | `cmd/nvsql` | shell | Wiring only |
 | `internal/tui` | shell | Turns Bubble Tea messages into events, runs effects |
+| `internal/nvim` | shell | Runs Neovim and talks to it over RPC |
 | `internal/logfile` | shell | Opens the log file |
 | `internal/app` | pure | State, events, effects, `Update`, pane layout |
 | `internal/cli` | pure | Options table, argument parsing, usage text |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
-| `internal/ui` | pure | Renders state to text |
+| `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
+| `internal/vimkey` | pure | Translates key names to Neovim notation |
+| `internal/ui` | pure | Renders state to text, places the cursor |
 
 Create a package only when a test needs it.
+
+### Neovim
+- Effects start in order, directly from Bubble Tea's `Update`. Never send input through a `tea.Cmd`: those run concurrently and would scramble the keys.
+- Never wait for Neovim to answer on the UI goroutine. At a "Press ENTER" prompt it answers nothing but key presses.
+- Neovim reports its splits, so `app.Update` can decide by itself whether `ctrl+w h` moves inside Neovim or to the next pane.
 
 ### Database adapters
 Assume nothing about how a database behaves. Required operations stay minimal; everything else is an optional interface or data the adapter provides. No driver types leave an adapter, and every adapter passes one shared contract test suite.
@@ -74,7 +82,8 @@ Assume nothing about how a database behaves. Required operations stay minimal; e
 - `app`: play a list of keys or events, then compare the resulting state and effects.
 - Rules that must hold everywhere, such as "panes never overlap", are tested across many inputs, not a few examples.
 - `ui`: golden files in `testdata/`. After an intended change run `go test ./internal/ui -update` and review the diff.
-- Shell: a few integration tests against the real thing.
+- Shell: a few integration tests against the real thing. `nvim` tests compare our grid with what Neovim says is on its screen; `tui` tests run the whole app in a terminal emulator. Both need `nvim` installed.
+- Speed: a key should reach the screen well within 16 ms. Check with `go test ./internal/ui -bench .` on an otherwise idle machine.
 - Don't test getters or the standard library.
 
 ## Product rules

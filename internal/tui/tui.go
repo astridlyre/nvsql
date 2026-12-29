@@ -1,5 +1,5 @@
 // Package tui is the Bubble Tea shell around the pure core. It translates
-// messages into events and effects into commands, and decides nothing itself.
+// messages into events and effects into work, and decides nothing itself.
 package tui
 
 import (
@@ -10,21 +10,34 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/nvim"
+	"flat9.dev/nvsql/internal/screen"
 	"flat9.dev/nvsql/internal/ui"
 )
 
+// Config is what the shell needs besides the state.
+type Config struct {
+	Logger *slog.Logger
+	Editor []string // the command that runs an embedded Neovim
+}
+
 // Run shows the app until the user quits or ctx is cancelled.
-func Run(ctx context.Context, state app.State, logger *slog.Logger, opts ...tea.ProgramOption) error {
+func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
+	sh := &shell{config: config}
 	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
-	if _, err := tea.NewProgram(model{state: state, logger: logger}, opts...).Run(); err != nil {
+	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
+	sh.send = func(event app.Event) { program.Send(event) }
+	defer sh.close()
+
+	if _, err := program.Run(); err != nil {
 		return fmt.Errorf("run tui: %w", err)
 	}
 	return nil
 }
 
 type model struct {
-	state  app.State
-	logger *slog.Logger
+	state app.State
+	shell *shell
 }
 
 func (m model) Init() tea.Cmd { return nil }
@@ -36,40 +49,105 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	state, effects := app.Update(m.state, event)
 	m.state = state
-	return m, m.toCmd(effects)
+	// Effects start here, in order. Bubble Tea runs commands concurrently, so
+	// key presses sent as commands could overtake each other.
+	cmds := make([]tea.Cmd, len(effects))
+	for i, effect := range effects {
+		cmds[i] = m.shell.perform(effect)
+	}
+	return m, tea.Batch(cmds...)
+}
+
+var cursorShapes = map[screen.Shape]tea.CursorShape{
+	screen.Block:      tea.CursorBlock,
+	screen.Horizontal: tea.CursorUnderline,
+	screen.Vertical:   tea.CursorBar,
 }
 
 func (m model) View() tea.View {
 	view := tea.NewView(ui.Render(m.state))
 	view.AltScreen = true
+	if at, caret, ok := ui.Cursor(m.state); ok {
+		view.Cursor = tea.NewCursor(at.X, at.Y)
+		view.Cursor.Shape, view.Cursor.Blink = cursorShapes[caret.Shape], caret.Blink
+	}
 	return view
 }
 
 // toEvent translates the messages the core cares about.
 func toEvent(msg tea.Msg) (app.Event, bool) {
 	switch msg := msg.(type) {
+	case app.Event: // sent by the shell
+		return msg, true
 	case tea.WindowSizeMsg:
 		return app.Resized{Width: msg.Width, Height: msg.Height}, true
 	case tea.KeyPressMsg:
 		return app.KeyPressed{Key: msg.String()}, true
+	case tea.PasteMsg:
+		return app.Pasted{Text: msg.Content}, true
 	}
 	return nil, false
 }
 
-func (m model) toCmd(effects []app.Effect) tea.Cmd {
-	cmds := make([]tea.Cmd, len(effects))
-	for i, effect := range effects {
-		m.logger.Info("effect", "type", fmt.Sprintf("%T", effect))
-		cmds[i] = perform(effect)
-	}
-	return tea.Batch(cmds...)
+// shell holds what effects act on.
+type shell struct {
+	config Config
+	send   func(app.Event) // only for use from other goroutines
+	editor *nvim.Editor
 }
 
-// perform is where effects stop being data and become real work.
-func perform(effect app.Effect) tea.Cmd {
-	switch effect.(type) {
+// perform is where effects stop being data and become real work. It must not
+// block; slow work belongs in the returned command.
+func (s *shell) perform(effect app.Effect) tea.Cmd {
+	switch effect := effect.(type) {
 	case app.Exit:
+		s.log(effect)
 		return tea.Quit
+	case app.StartEditor:
+		s.log(effect)
+		return s.startEditor(effect.Size)
+	case app.ResizeEditor:
+		s.editor.Resize(effect.Size.Width, effect.Size.Height)
+	case app.SendKeys: // never logged: keys can spell a password
+		s.editor.Input(effect.Keys)
+	case app.PasteText: // never logged
+		s.editor.Paste(effect.Text)
 	}
 	return nil
+}
+
+func (s *shell) log(effect app.Effect) {
+	s.config.Logger.Info("effect", "type", fmt.Sprintf("%T", effect))
+}
+
+func (s *shell) startEditor(size app.Size) tea.Cmd {
+	editor, err := nvim.Start(s.config.Editor, size.Width, size.Height, nvim.Handlers{
+		Redraw: func(events [][]any) {
+			changes, err := screen.Decode(events)
+			if err != nil {
+				s.config.Logger.Warn("unreadable redraw events", "error", err)
+			}
+			s.send(app.EditorRedrew{Changes: changes})
+		},
+		Splits: func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
+		Exit:   func(err error) { s.send(exited(err)) },
+	}, s.config.Logger)
+	if err != nil {
+		return func() tea.Msg { return exited(err) }
+	}
+	s.editor = editor
+	return nil
+}
+
+func exited(err error) app.EditorExited {
+	if err == nil {
+		return app.EditorExited{}
+	}
+	return app.EditorExited{Problem: err.Error()}
+}
+
+func (s *shell) close() {
+	if s.editor != nil {
+		s.editor.Close()
+	}
 }

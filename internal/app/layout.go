@@ -6,6 +6,13 @@ type Region struct {
 	X, Y, Width, Height int
 }
 
+// Inside returns the part of the region within its border.
+func (r Region) Inside() Region {
+	r.X, r.Y = r.X+1, r.Y+1
+	r.Width, r.Height = max(r.Width-2, 0), max(r.Height-2, 0)
+	return r
+}
+
 // StatusHeight is the number of rows kept for the status bar at the bottom.
 const StatusHeight = 1
 

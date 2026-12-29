@@ -21,10 +21,12 @@ func TestRenderGolden(t *testing.T) {
 		golden string
 		state  app.State
 	}{
-		{golden: "start", state: app.State{Width: 80, Height: 16, Focus: app.Query, ResultsHidden: true}},
+		{golden: "before_neovim", state: app.State{Width: 80, Height: 8, Focus: app.Query, ResultsHidden: true}},
+		{golden: "editing", state: running()},
 		{golden: "all_panes", state: app.State{Width: 80, Height: 24, Focus: app.Results}},
 		{golden: "sidebar_zoomed", state: app.State{Width: 60, Height: 10, Focus: app.Sidebar, Zoomed: true}},
-		{golden: "pending_keys", state: app.State{Width: 80, Height: 8, Focus: app.Query, ResultsHidden: true, PendingKeys: "ctrl+w"}},
+		{golden: "neovim_stopped", state: app.State{Width: 80, Height: 8, Focus: app.Query, PendingKeys: "ctrl+w",
+			Editor: app.Editor{Status: app.EditorStopped, Problem: "exit status 1: a long message that has to wrap to fit inside"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.golden, func(t *testing.T) {

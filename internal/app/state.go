@@ -2,6 +2,8 @@
 // function that ties them together.
 package app
 
+import "flat9.dev/nvsql/internal/screen"
+
 // Pane is one of the areas of the screen.
 type Pane string
 
@@ -22,7 +24,30 @@ type State struct {
 	SidebarHidden bool
 	ResultsHidden bool
 	PendingKeys   string // an unfinished key sequence, such as "ctrl+w"
+
+	Editor Editor
 }
+
+// EditorStatus says whether Neovim is there to talk to.
+type EditorStatus string
+
+const (
+	EditorIdle    EditorStatus = "" // starts as soon as its pane has a size
+	EditorRunning EditorStatus = "running"
+	EditorStopped EditorStatus = "stopped"
+)
+
+// Editor is what we know about the embedded Neovim.
+type Editor struct {
+	Status  EditorStatus
+	Problem string // why it stopped
+	Size    Size   // the size we last asked for
+	Screen  screen.Screen
+	Splits  []string // directions, out of h, j, k and l, that lead to another split
+}
+
+// Size is measured in cells.
+type Size struct{ Width, Height int }
 
 // New returns the state the app starts in.
 func New() State {

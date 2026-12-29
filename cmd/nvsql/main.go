@@ -15,6 +15,10 @@ import (
 
 const version = "dev"
 
+// editorCommand runs without the user's own Neovim config until nvsql has a
+// config file to choose one.
+var editorCommand = []string{"nvim", "--embed", "--clean"}
+
 func main() {
 	if err := run(os.Args[1:], os.Stdout, startTUI); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -52,7 +56,7 @@ func startTUI(state app.State) error {
 	defer func() { _ = closer.Close() }()
 
 	logger.Info("started", "version", version)
-	err = tui.Run(context.Background(), state, logger)
+	err = tui.Run(context.Background(), state, tui.Config{Logger: logger, Editor: editorCommand})
 	logger.Info("stopped", "error", err)
 	return err
 }

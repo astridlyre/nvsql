@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"reflect"
 	"testing"
 
 	"flat9.dev/nvsql/internal/app"
@@ -40,7 +41,7 @@ func TestRun(t *testing.T) {
 			if out.String() != tt.want {
 				t.Errorf("run() output = %q, want %q", out.String(), tt.want)
 			}
-			if started != tt.wantTUI {
+			if !reflect.DeepEqual(started, tt.wantTUI) {
 				t.Errorf("TUI started with %+v, want %+v", started, tt.wantTUI)
 			}
 		})

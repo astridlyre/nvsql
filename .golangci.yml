@@ -14,7 +14,9 @@ linters:
             - "**/internal/app/*.go"
             - "**/internal/cli/*.go"
             - "**/internal/keymap/*.go"
+            - "**/internal/screen/*.go"
             - "**/internal/ui/*.go"
+            - "**/internal/vimkey/*.go"
             - "!$test"
           deny:
             - pkg: os
@@ -30,6 +32,8 @@ linters:
             - pkg: flat9.dev/nvsql/internal/tui
               desc: pure packages must not import the shell
             - pkg: flat9.dev/nvsql/internal/logfile
+              desc: pure packages must not import the shell
+            - pkg: flat9.dev/nvsql/internal/nvim
               desc: pure packages must not import the shell
             - pkg: log
               desc: logging is I/O; the shell logs effects

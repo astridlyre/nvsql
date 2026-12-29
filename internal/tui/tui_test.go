@@ -5,78 +5,243 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	vt "charm.land/cvt"
 
 	"flat9.dev/nvsql/internal/app"
 )
 
-// Runs the real Bubble Tea loop with a fake terminal and the raw bytes that
-// terminals send, both the old encoding and the newer Kitty one. This confirms
-// that the key names in the keymap are the names Bubble Tea really produces.
-func TestRunUnderstandsTerminalKeys(t *testing.T) {
-	const ctrlW, ctrlQ = "\x17", "\x11"
+const (
+	ctrlW = "\x17"
+	ctrlQ = "\x11"
+	esc   = "\x1b"
+)
 
-	tests := []struct {
-		name  string
-		typed string
-		want  string // appears on screen once the keys have worked
-	}{
-		{name: "letter", typed: ctrlW + "h", want: "SIDEBAR"},
-		{name: "arrow", typed: ctrlW + "\x1b[D", want: "SIDEBAR"},
-		{name: "ctrl held down", typed: ctrlW + "\x08", want: "SIDEBAR"},
-		{name: "ctrl held down, down", typed: ctrlW + "\x0a", want: "RESULTS"},
-		{name: "kitty", typed: "\x1b[119;5u" + "h", want: "SIDEBAR"},
-		{name: "kitty, ctrl held down", typed: "\x1b[119;5u\x1b[106;5u", want: "RESULTS"},
+// terminal runs the whole app, real Neovim included, inside a terminal
+// emulator. Tests type raw bytes and look at the resulting screen.
+type terminal struct {
+	t        *testing.T
+	screen   *lockedScreen
+	keyboard io.Writer
+	done     chan error
+	logs     *bytes.Buffer
+}
+
+func open(t *testing.T, editor ...string) *terminal {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	input, keyboard := io.Pipe()
+	term := &terminal{t: t, screen: &lockedScreen{emulator: vt.NewEmulator(80, 24)}, keyboard: keyboard, done: make(chan error, 1), logs: &bytes.Buffer{}}
+	go func() { _, _ = io.Copy(io.Discard, term.screen.emulator) }() // answers to queries nobody waits for
+
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		term.done <- Run(ctx, app.New(), Config{Logger: slog.New(slog.NewTextHandler(term.logs, nil)), Editor: editor},
+			tea.WithInput(input), tea.WithOutput(term.screen), tea.WithWindowSize(80, 24))
+	}()
+	t.Cleanup(func() {
+		cancel()
+		_ = keyboard.Close()
+		<-finished
+	})
+	return term
+}
+
+// lockedScreen is an emulator that can be read while the app writes to it.
+type lockedScreen struct {
+	mu       sync.Mutex
+	emulator *vt.Emulator
+}
+
+// Write does what the kernel does for a terminal: it turns \n into \r\n.
+// Bubble Tea counts on that when its input is not a real terminal.
+func (l *lockedScreen) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_, err := l.emulator.Write(bytes.ReplaceAll(p, []byte("\n"), []byte("\r\n")))
+	return len(p), err
+}
+
+func (l *lockedScreen) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.emulator.String()
+}
+
+type cursor struct {
+	x, y   int
+	style  vt.CursorStyle
+	hidden bool
+}
+
+func (l *lockedScreen) cursor() cursor {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	at := l.emulator.CursorPosition()
+	style, _ := l.emulator.CursorStyle()
+	return cursor{x: at.X, y: at.Y, style: style, hidden: l.emulator.CursorHidden()}
+}
+
+func openNeovim(t *testing.T) *terminal {
+	t.Helper()
+	term := open(t, "nvim", "--embed", "--clean")
+	term.waitFor("[No Name]")
+	return term
+}
+
+func (term *terminal) typeKeys(bytes string) { _, _ = term.keyboard.Write([]byte(bytes)) }
+
+func (term *terminal) waitFor(want string) {
+	term.t.Helper()
+	term.wait(want, func(screen string) bool { return strings.Contains(screen, want) })
+}
+
+func (term *terminal) wait(what string, ok func(screen string) bool) {
+	term.t.Helper()
+	for deadline := time.Now().Add(4 * time.Second); !ok(term.screen.String()); time.Sleep(3 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			term.t.Fatalf("never saw %s:\n%s", what, term.screen.String())
+		}
+	}
+}
+
+func (term *terminal) waitForExit() {
+	term.t.Helper()
+	select {
+	case err := <-term.done:
+		if err != nil {
+			term.t.Fatalf("Run() error = %v", err)
+		}
+	case <-time.After(4 * time.Second):
+		term.t.Fatalf("did not exit:\n%s", term.screen.String())
+	}
+}
+
+// The raw bytes that terminals send, in both the old encoding and the newer
+// Kitty one, must end up as the keys the keymap knows.
+func TestTerminalKeysMoveBetweenPanes(t *testing.T) {
+	tests := []struct{ name, typed, want string }{
+		{name: "letter", typed: ctrlW + "h", want: " SIDEBAR "},
+		{name: "arrow", typed: ctrlW + "\x1b[D", want: " SIDEBAR "},
+		{name: "ctrl held down", typed: ctrlW + "\x08", want: " SIDEBAR "},
+		{name: "ctrl held down, down", typed: ctrlW + "\x0a", want: " RESULTS "},
+		{name: "kitty", typed: "\x1b[119;5u" + "h", want: " SIDEBAR "},
+		{name: "kitty, ctrl held down", typed: "\x1b[119;5u\x1b[106;5u", want: " RESULTS "},
 		{name: "previous, ctrl held down", typed: ctrlW + "j" + ctrlW + "h" + ctrlW + "\x10" + ctrlW + "o", want: "results (zoomed)"},
-		{name: "after a cancelled sequence", typed: ctrlW + "x" + ctrlW + "j", want: "RESULTS"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-			defer cancel()
+			t.Parallel()
+			term := openNeovim(t)
+			term.typeKeys(tt.typed)
+			term.waitFor(tt.want)
+		})
+	}
+}
 
-			input, keyboard := io.Pipe()
-			defer func() { _ = keyboard.Close() }()
-			screen := &watcher{want: tt.want, seen: make(chan struct{})}
-			go func() {
-				_, _ = keyboard.Write([]byte(tt.typed))
-				select {
-				case <-screen.seen:
-					_, _ = keyboard.Write([]byte(ctrlQ))
-				case <-ctx.Done():
-				}
-			}()
+func TestEditingInTheQueryPane(t *testing.T) {
+	term := openNeovim(t)
 
-			var logs bytes.Buffer
-			err := Run(ctx, app.New(), slog.New(slog.NewTextHandler(&logs, nil)),
-				tea.WithInput(input), tea.WithOutput(screen), tea.WithWindowSize(80, 24))
-			if err != nil {
-				t.Fatalf("never saw %q: %v", tt.want, err)
-			}
-			if !strings.Contains(logs.String(), "app.Exit") {
-				t.Errorf("the exit effect was not logged: %s", logs.String())
+	term.typeKeys("iSELECT 1; -- 日本")
+	term.waitFor("SELECT 1; -- 日本")
+	term.waitFor("-- INSERT --")
+	// Sidebar, border, the narrow characters, then two wide ones.
+	term.wait("the cursor after the text", func(string) bool {
+		want := cursor{x: 20 + 1 + len("SELECT 1; -- ") + 4, y: 1, style: vt.CursorBar}
+		return term.screen.cursor() == want
+	})
+
+	// ctrl+w deletes a word while typing.
+	term.typeKeys("x" + ctrlW + ctrlW)
+	term.wait("the word deleted", func(s string) bool { return strings.Contains(s, "SELECT 1;") && !strings.Contains(s, "日本") })
+
+	// Bracketed paste is literal, even when it looks like keys.
+	term.typeKeys("\x1b[200~pasted <Esc>dd\x1b[201~")
+	term.waitFor("pasted <Esc>dd")
+
+	term.typeKeys(esc)
+	term.wait("normal mode", func(s string) bool {
+		return !strings.Contains(s, "-- INSERT --") && strings.Contains(s, " QUERY  ctrl+w")
+	})
+	term.typeKeys(ctrlW + "h")
+	term.waitFor(" SIDEBAR ")
+	term.wait("a hidden cursor", func(string) bool { return term.screen.cursor().hidden })
+
+	// Unsaved text: Neovim must get the chance to object.
+	term.typeKeys(ctrlQ)
+	term.waitFor("E37")
+	select {
+	case err := <-term.done:
+		t.Fatalf("quit despite unsaved text (error %v)", err)
+	default:
+	}
+}
+
+func TestQuitFromTheSidebar(t *testing.T) {
+	for name, keys := range map[string]string{"ctrl+q": ctrlQ, "command line": ":qa\r"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			term := openNeovim(t)
+			term.typeKeys(ctrlW + "h" + keys)
+			term.waitForExit()
+			if !strings.Contains(term.logs.String(), "app.Exit") {
+				t.Errorf("the exit was not logged: %s", term.logs)
 			}
 		})
 	}
 }
 
-// watcher closes seen once want has been written to it.
-type watcher struct {
-	want string
-	seen chan struct{}
-	text strings.Builder
-	done bool
+// Keys can spell a password, one log line at a time. So the log may hold only
+// lines we know, however little an unknown one seems to say.
+func TestLogsHoldNoTypedText(t *testing.T) {
+	term := openNeovim(t)
+	term.typeKeys("ihunter2")
+	term.waitFor("hunter2")
+	term.typeKeys("\x1b[200~s3cret\x1b[201~")
+	term.waitFor("s3cret")
+	term.typeKeys(esc)
+	term.wait("normal mode", func(s string) bool { return !strings.Contains(s, "-- INSERT --") })
+	term.typeKeys(":qa!\r")
+	term.waitForExit()
+
+	var messages []string
+	for line := range strings.Lines(term.logs.String()) {
+		_, message, _ := strings.Cut(strings.TrimSpace(line), "msg=")
+		messages = append(messages, message)
+	}
+	want := []string{"effect type=app.StartEditor", "effect type=app.Exit"}
+	if !slices.Equal(messages, want) {
+		t.Errorf("log = %q, want %q", messages, want)
+	}
 }
 
-func (w *watcher) Write(p []byte) (int, error) {
-	n, err := w.text.Write(p)
-	if !w.done && strings.Contains(w.text.String(), w.want) {
-		w.done = true
-		close(w.seen)
+// Neovim reports its splits a moment after they change, so this types at a
+// human pace. TestSplitsAreReported covers the reports themselves.
+func TestSplitsComeBeforePanes(t *testing.T) {
+	term := openNeovim(t)
+	pause := func() { time.Sleep(50 * time.Millisecond) }
+	for _, keys := range []string{":vsplit left.sql\r", ctrlW + "l", ctrlW + "h"} {
+		term.typeKeys(keys)
+		pause()
 	}
-	return n, err
+	if screen := term.screen.String(); !strings.Contains(screen, "left.sql") || !strings.Contains(screen, " QUERY ") {
+		t.Fatalf("left the query pane too early:\n%s", screen)
+	}
+	term.typeKeys(ctrlW + "h")
+	term.waitFor(" SIDEBAR ")
+}
+
+func TestWithoutNeovim(t *testing.T) {
+	term := open(t, "no-such-editor")
+	term.waitFor("no-such-editor")
+	term.waitFor("enter restart")
+	term.typeKeys(ctrlQ)
+	term.waitForExit()
 }

@@ -1,8 +1,8 @@
 ┌ sidebar ─────────┐┏ query ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│No connections yet│┃The editor will go here                                   ┃
+│No connections yet│┃                                                          ┃
 │                  │┃                                                          ┃
 │                  │┃                                                          ┃
 │                  │┃                                                          ┃
 │                  │┃                                                          ┃
 └──────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- QUERY  ctrl+w h/j/k/l/p move • ctrl+q quit                               ctrl+w
+ QUERY  ctrl+w h/j/k/l/p move • enter restart • ctrl+q quit
