@@ -143,10 +143,10 @@ func TestMenuKeepsTheOrder(t *testing.T) {
 // What gets inserted can differ from what was typed to find it.
 func TestInsertingSomethingElse(t *testing.T) {
 	s := typing(t, builtIn, func(text string) (int, []Suggestion) {
-		if !strings.Contains(text, "`od|") {
+		if !strings.Contains(text, "`od|`") { // the second one came with the first
 			return 0, nil
 		}
-		return 3, []Suggestion{{Label: "odd name", Match: "`odd name", Insert: "`odd name`", Kind: "column"}}
+		return 3, []Suggestion{{Label: "odd name", Match: "`odd name", Insert: "`odd name", Kind: "column"}}
 	})
 	s.Input("select `od")
 	s.sees("odd name")

@@ -164,6 +164,9 @@ Neovim's own keys work in the query pane, so `:qa` quits as well.
   snippet, above the names and again after a space. `ctrl+j` goes to the next
   field and `ctrl+k` back, as do `Tab` and `shift+Tab`. A field you leave empty,
   like `<email>`, makes the database refuse the statement.
+- Brackets and quotes come in pairs. Typing the closing one goes over it,
+  backspace removes an empty pair, and Enter between brackets opens a line. After
+  a letter, before a word or inside a string you get only what you type.
 - Undo works across restarts. So what you delete from your queries stays on disk,
   in `~/.local/state/nvim/undo`.
 - `K` on a table, an alias or a column shows its columns and types. Press `K` again

@@ -29,9 +29,59 @@ end
 o.complete = 'o'
 o.completeopt = 'menuone,noinsert'
 o.pumheight = 10
+
+-- Brackets and quotes come in pairs. Typing the closing one goes over it,
+-- backspace removes both, and Enter between brackets opens a line.
+local closing = { ['('] = ')', ['['] = ']', ['{'] = '}', ["'"] = "'", ['"'] = '"', ['`'] = '`' }
+
+-- Returns what is left and right of the cursor, and the quote of the string
+-- that it is in.
+local function around()
+  local line, column = vim.api.nvim_get_current_line(), vim.fn.col('.')
+  local quote, escaped = nil, false
+  for char in line:sub(1, column - 1):gmatch('.') do
+    if escaped then
+      escaped = false
+    elseif quote then
+      escaped = char == '\\'
+      if char == quote then quote = nil end
+    elseif closing[char] == char then
+      quote = char
+    end
+  end
+  return line:sub(column - 1, column - 1), line:sub(column, column), quote
+end
+
+local function replacing() return vim.fn.mode():sub(1, 1) == 'R' end
+local function is_word(char) return char:find('[%w_\128-\255]') ~= nil end
+
+for open, close in pairs(closing) do
+  local both = open .. close .. '<C-g>U<Left>' -- ctrl+g U keeps undo and . in one piece
+  vim.keymap.set('i', open, function()
+    if replacing() then return open end
+    local left, right, quote = around()
+    if quote == open and right == open then return '<C-g>U<Right>' end
+    local plain = quote or is_word(right) or open == close and (is_word(left) or right == open)
+    return plain and open or both
+  end, { expr = true })
+  if open ~= close then
+    vim.keymap.set('i', close, function()
+      local _, right, quote = around()
+      return right == close and not quote and '<C-g>U<Right>' or close
+    end, { expr = true })
+  end
+end
+
+vim.keymap.set('i', '<BS>', function()
+  local left, right = around()
+  return right ~= '' and closing[left] == right and not replacing() and '<BS><Del>' or '<BS>'
+end, { expr = true })
+
 -- Enter just starts a new line: ctrl+x ctrl+z closes the menu and keeps the text.
 vim.keymap.set('i', '<CR>', function()
-  return vim.fn.pumvisible() == 1 and '<C-x><C-z><CR>' or '<CR>'
+  local left, right = around()
+  local between = right ~= '' and left ~= right and closing[left] == right
+  return (vim.fn.pumvisible() == 1 and '<C-x><C-z>' or '') .. '<CR>' .. (between and '<C-o>O' or '')
 end, { expr = true })
 
 -- ctrl+j and ctrl+k go to the next and the previous field of a snippet, as Tab
