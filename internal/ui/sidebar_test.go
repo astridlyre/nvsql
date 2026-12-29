@@ -1,0 +1,95 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/config"
+	"flat9.dev/nvsql/internal/db"
+)
+
+func TestDrawSidebar(t *testing.T) {
+	profiles := []config.Profile{{Name: "work"}, {Name: "a very long connection name"}, {Name: "local"}}
+	draw := func(connection app.Connection) string {
+		state := app.New(profiles...)
+		state.Selected, state.Connection = 1, connection
+		return strings.TrimRight(ansi.Strip(drawSidebar(state, 18, 12)), " \n")
+	}
+	tests := []struct {
+		name       string
+		connection app.Connection
+		want       string
+	}{
+		{name: "nothing open", want: "" +
+			"   work\n▸  a very long co…\n   local"},
+		{name: "connected", connection: app.Connection{Status: app.Connected}, want: "" +
+			" ● work\n▸  a very long co…\n   local"},
+		{name: "connecting", connection: app.Connection{Status: app.Connecting, Profile: 1}, want: "" +
+			"   work\n▸… a very long co…\n   local\n\nConnecting"},
+		{name: "failed, with a long reason", connection: app.Connection{Status: app.ConnectionFailed, Profile: 2, Problem: "connection refused by the server"}, want: "" +
+			"   work\n▸  a very long co…\n ✗ local\n\nconnection refused\nby the server"},
+		{name: "asking", connection: app.Connection{Status: app.AskingPassword, Typed: db.NewSecret("日本x")}, want: "" +
+			" ? work\n▸  a very long co…\n   local\n\nPassword:\n•••"},
+		{name: "asking again", connection: app.Connection{Status: app.AskingPassword, Problem: "access denied"}, want: "" +
+			" ? work\n▸  a very long co…\n   local\n\naccess denied\nPassword:"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var lines []string
+			for line := range strings.SplitSeq(draw(tt.connection), "\n") {
+				lines = append(lines, strings.TrimRight(line, " "))
+			}
+			if got := strings.Join(lines, "\n"); got != tt.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDrawSidebarWithoutConnections(t *testing.T) {
+	state := app.New()
+	state.ConfigPath = "/home/me/.config/nvsql/config.toml"
+	got := strings.ReplaceAll(ansi.Strip(drawSidebar(state, 18, 12)), "\n", "")
+	if !strings.Contains(strings.ReplaceAll(got, " ", ""), state.ConfigPath) {
+		t.Errorf("does not say where to add one:\n%s", got)
+	}
+}
+
+// Whatever the size, the selection and the password prompt must be visible,
+// and nothing may be too wide.
+func TestSidebarKeepsTheImportantPartsVisible(t *testing.T) {
+	profiles := make([]config.Profile, 40)
+	for i := range profiles {
+		profiles[i].Name = fmt.Sprintf("db-%02d", i)
+	}
+	for _, status := range []app.ConnectionStatus{app.Disconnected, app.AskingPassword, app.ConnectionFailed} {
+		for selected := range profiles {
+			for height := 4; height < 50; height += 3 {
+				state := app.New(profiles...)
+				state.Selected = selected
+				state.Connection = app.Connection{Status: status, Problem: strings.Repeat("long story ", 20), Typed: db.NewSecret(strings.Repeat("x", 100))}
+				got := ansi.Strip(drawSidebar(state, 18, height))
+				lines := strings.Split(got, "\n")
+				if len(lines) > height {
+					t.Fatalf("height %d: %d lines", height, len(lines))
+				}
+				for _, line := range lines {
+					if lipgloss.Width(line) > 18 {
+						t.Fatalf("too wide: %q", line)
+					}
+				}
+				if !strings.Contains(got, fmt.Sprintf(" db-%02d", selected)) {
+					t.Fatalf("%s, height %d: selected %d is out of sight:\n%s", status, height, selected, got)
+				}
+				if status == app.AskingPassword && !strings.Contains(got, "Password:") {
+					t.Fatalf("height %d: no prompt:\n%s", height, got)
+				}
+			}
+		}
+	}
+}

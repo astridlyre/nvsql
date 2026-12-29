@@ -1,0 +1,204 @@
+// Package config reads nvsql's config file. It is pure: the shell does the
+// reading, this package makes sense of the contents.
+package config
+
+import (
+	_ "embed"
+	"errors"
+	"fmt"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/pelletier/go-toml/v2"
+
+	"flat9.dev/nvsql/internal/db"
+)
+
+// Example is a config file that shows every setting.
+//
+//go:embed example.toml
+var Example string
+
+// Config is the whole config file.
+type Config struct {
+	Editor   Editor
+	Profiles []Profile // in the order of the file
+}
+
+// Editor configures the embedded Neovim.
+type Editor struct {
+	Config string // a Neovim config file; empty means none
+}
+
+// Profile is a saved connection.
+type Profile struct {
+	Name     string
+	Adapter  string
+	Fields   map[string]string // a value for every field the adapter has
+	Password bool              // whether connecting takes a password
+}
+
+// Path returns where the config file lives, following the XDG rules.
+func Path(getenv func(string) string) (string, error) {
+	if dir := getenv("XDG_CONFIG_HOME"); filepath.IsAbs(dir) {
+		return filepath.Join(dir, "nvsql", "config.toml"), nil
+	}
+	if home := getenv("HOME"); home != "" {
+		return filepath.Join(home, ".config", "nvsql", "config.toml"), nil
+	}
+	return "", errors.New("find config file: neither XDG_CONFIG_HOME nor HOME is set")
+}
+
+// Command returns the command that starts Neovim for nvsql.
+func (e Editor) Command(home string) []string {
+	if e.Config == "" {
+		return []string{"nvim", "--embed", "--clean"}
+	}
+	file := e.Config
+	if rest, ok := strings.CutPrefix(file, "~/"); ok {
+		file = filepath.Join(home, rest)
+	}
+	return []string{"nvim", "--embed", "-u", file}
+}
+
+// Parse reads a config file and checks its connections against the adapters.
+// It reports every problem it finds, not just the first.
+func Parse(text []byte, adapters []db.Description) (Config, error) {
+	var file struct {
+		Editor      map[string]any   `toml:"editor"`
+		Connections []map[string]any `toml:"connections"`
+	}
+	if err := toml.Unmarshal(text, &file); err != nil {
+		return Config{}, syntaxError(err)
+	}
+	var top map[string]any
+	_ = toml.Unmarshal(text, &top) // it was fine a moment ago
+
+	errs := unknownKeys("", top, "editor", "connections")
+	errs = append(errs, unknownKeys("editor: ", file.Editor, "config")...)
+	editor, err := toText(file.Editor["config"])
+	if err != nil {
+		errs = append(errs, fmt.Errorf("editor: config %w", err))
+	}
+
+	config := Config{Editor: Editor{Config: editor}}
+	seen := map[string]bool{}
+	for i, settings := range file.Connections {
+		profile, problems := parseProfile(settings, adapters)
+		label := fmt.Sprintf("connection %q", profile.Name)
+		if profile.Name == "" {
+			label = fmt.Sprintf("connection %d", i+1)
+		} else if seen[profile.Name] {
+			problems = append(problems, errors.New("the name is used twice"))
+		}
+		seen[profile.Name] = true
+		for _, problem := range problems {
+			errs = append(errs, fmt.Errorf("%s: %w", label, problem))
+		}
+		config.Profiles = append(config.Profiles, profile)
+	}
+	if len(errs) > 0 {
+		return Config{}, errors.Join(errs...)
+	}
+	return config, nil
+}
+
+// syntaxError says where the problem is. It leaves out the text of the line,
+// which could hold a password someone put there by mistake.
+func syntaxError(err error) error {
+	var decode *toml.DecodeError
+	if errors.As(err, &decode) {
+		line, column := decode.Position()
+		return fmt.Errorf("line %d, column %d: %s", line, column, decode.Error())
+	}
+	return errors.New("not a valid TOML file")
+}
+
+func parseProfile(settings map[string]any, adapters []db.Description) (Profile, []error) {
+	var errs []error
+	text := func(key string) string {
+		value, err := toText(settings[key])
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s %w", key, err))
+		}
+		return value
+	}
+
+	profile := Profile{Name: text("name"), Adapter: text("adapter")}
+	if profile.Name == "" {
+		errs = append(errs, errors.New("name is missing"))
+	}
+	if _, found := settings["password"]; found {
+		errs = append(errs, fmt.Errorf("passwords don't belong in this file; remove it and run: nvsql password set %q", profile.Name))
+	}
+
+	i := slices.IndexFunc(adapters, func(d db.Description) bool { return d.Name == profile.Adapter })
+	if i < 0 {
+		names := make([]string, len(adapters))
+		for i, d := range adapters {
+			names[i] = d.Name
+		}
+		problem := fmt.Errorf("unknown adapter %q, want one of: %s", profile.Adapter, strings.Join(names, ", "))
+		return profile, append(errs, problem)
+	}
+	adapter := adapters[i]
+	profile.Password = adapter.Password
+
+	known := []string{"name", "adapter", "password"}
+	profile.Fields = make(map[string]string, len(adapter.Fields))
+	for _, field := range adapter.Fields {
+		known = append(known, field.Name)
+		value := text(field.Name)
+		if value == "" {
+			value = field.Default
+		}
+		if err := check(field, value); err != nil {
+			errs = append(errs, fmt.Errorf("%s %w", field.Name, err))
+		}
+		profile.Fields[field.Name] = value
+	}
+	return profile, append(errs, unknownKeys("", settings, known...)...)
+}
+
+func check(field db.Field, value string) error {
+	if value == "" {
+		if field.Required {
+			return errors.New("is missing")
+		}
+		return nil
+	}
+	if _, err := strconv.Atoi(value); field.Number && err != nil {
+		return fmt.Errorf("must be a number, not %q", value)
+	}
+	if len(field.Choices) > 0 && !slices.Contains(field.Choices, value) {
+		return fmt.Errorf("can't be %q, want one of: %s", value, strings.Join(field.Choices, ", "))
+	}
+	return nil
+}
+
+func unknownKeys(prefix string, settings map[string]any, known ...string) []error {
+	var errs []error
+	for _, key := range slices.Sorted(maps.Keys(settings)) {
+		if !slices.Contains(known, key) {
+			errs = append(errs, fmt.Errorf("%sunknown setting %q", prefix, key))
+		}
+	}
+	return errs
+}
+
+// toText accepts the plain TOML values, so that port = 3306 and port = "3306"
+// mean the same.
+func toText(value any) (string, error) {
+	switch value := value.(type) {
+	case nil:
+		return "", nil
+	case string:
+		return value, nil
+	case int64, bool:
+		return fmt.Sprint(value), nil
+	}
+	return "", errors.New("must be plain text or a number")
+}

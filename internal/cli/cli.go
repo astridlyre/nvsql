@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
@@ -21,11 +22,17 @@ type (
 	ShowVersion struct{}
 	// ShowUsage prints the usage text.
 	ShowUsage struct{}
+	// SetPassword stores a connection's password in the keyring.
+	SetPassword struct{ Connection string }
+	// DeletePassword removes it from the keyring.
+	DeletePassword struct{ Connection string }
 )
 
-func (StartTUI) isCommand()    {}
-func (ShowVersion) isCommand() {}
-func (ShowUsage) isCommand()   {}
+func (StartTUI) isCommand()       {}
+func (ShowVersion) isCommand()    {}
+func (ShowUsage) isCommand()      {}
+func (SetPassword) isCommand()    {}
+func (DeletePassword) isCommand() {}
 
 type option struct {
 	names   []string
@@ -38,6 +45,18 @@ type option struct {
 var options = []option{
 	{names: []string{"h", "help"}, help: "show this help", command: ShowUsage{}},
 	{names: []string{"version"}, help: "print the version", command: ShowVersion{}},
+}
+
+type command struct {
+	words string
+	help  string
+	build func(connection string) Command
+}
+
+// commands all take the name of a connection.
+var commands = []command{
+	{"password set", "store a connection's password in your keyring", func(name string) Command { return SetPassword{name} }},
+	{"password delete", "remove it again", func(name string) Command { return DeletePassword{name} }},
 }
 
 // Parse maps arguments (without the program name) to a Command.
@@ -55,22 +74,46 @@ func Parse(args []string) (Command, error) {
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
-	if fs.NArg() > 0 {
-		return nil, fmt.Errorf("unexpected argument %q", fs.Arg(0))
-	}
 	for i, opt := range options {
 		if chosen[i] {
 			return opt.command, nil
 		}
 	}
+	if fs.NArg() > 0 {
+		return parseCommand(fs.Args())
+	}
 	return StartTUI{}, nil
+}
+
+// parseCommand never repeats more than the first word in an error, since a
+// later one could be a password.
+func parseCommand(args []string) (Command, error) {
+	for _, c := range commands {
+		words := strings.Fields(c.words)
+		if len(args) < len(words) || !slices.Equal(args[:len(words)], words) {
+			continue
+		}
+		switch rest := args[len(words):]; {
+		case len(rest) == 0 || rest[0] == "":
+			return nil, fmt.Errorf("%s needs a <connection>", c.words)
+		case len(rest) > 1:
+			return nil, fmt.Errorf("too many arguments for %s; it asks for the password itself", c.words)
+		default:
+			return c.build(rest[0]), nil
+		}
+	}
+	return nil, fmt.Errorf("unknown command %q", args[0])
 }
 
 // Usage describes the command line. It has no trailing newline.
 func Usage() string {
-	lines := []string{"Usage: nvsql [options]", "", "Options:"}
+	lines := []string{"Usage: nvsql [options] [command]", "", "Without a command, nvsql opens its interface.", "", "Commands:"}
+	for _, c := range commands {
+		lines = append(lines, fmt.Sprintf("  %-29s  %s", c.words+" <connection>", c.help))
+	}
+	lines = append(lines, "", "Options:")
 	for _, opt := range options {
-		lines = append(lines, fmt.Sprintf("  %-12s  %s", flagList(opt.names), opt.help))
+		lines = append(lines, fmt.Sprintf("  %-29s  %s", flagList(opt.names), opt.help))
 	}
 	return strings.Join(lines, "\n")
 }

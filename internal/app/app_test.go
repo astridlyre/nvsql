@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestKeys(t *testing.T) {
@@ -112,7 +113,14 @@ func TestResizeKeepsEverythingElse(t *testing.T) {
 func keys(sequence string) []Event {
 	var events []Event
 	for _, key := range strings.Fields(sequence) {
-		events = append(events, KeyPressed{Key: key})
+		text := ""
+		if utf8.RuneCountInString(key) == 1 {
+			text = key
+		}
+		if key == "space" {
+			text = " "
+		}
+		events = append(events, KeyPressed{Key: key, Text: text})
 	}
 	return events
 }

@@ -19,7 +19,16 @@ func TestParse(t *testing.T) {
 		{name: "help wins over version", args: []string{"--version", "--help"}, want: ShowUsage{}},
 		{name: "a flag set to false does nothing", args: []string{"--version=false"}, want: StartTUI{}},
 		{name: "unknown flag", args: []string{"--nope"}, wantErr: "-nope"},
-		{name: "stray argument", args: []string{"stray"}, wantErr: `"stray"`},
+		{name: "unknown command", args: []string{"stray"}, wantErr: `"stray"`},
+
+		{name: "store a password", args: []string{"password", "set", "work db"}, want: SetPassword{Connection: "work db"}},
+		{name: "delete a password", args: []string{"password", "delete", "work"}, want: DeletePassword{Connection: "work"}},
+		{name: "half a command", args: []string{"password"}, wantErr: `"password"`},
+		{name: "connection missing", args: []string{"password", "set"}, wantErr: "<connection>"},
+		{name: "connection empty", args: []string{"password", "set", ""}, wantErr: "<connection>"},
+		// People will try this. The password would end up in the shell history.
+		{name: "password as an argument", args: []string{"password", "set", "work", "hunter2"}, wantErr: "too many"},
+		{name: "help beats a command", args: []string{"--help", "password", "set", "work"}, want: ShowUsage{}},
 	}
 
 	for _, tt := range tests {
@@ -38,6 +47,20 @@ func TestParse(t *testing.T) {
 				t.Errorf("command = %#v, want %#v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestErrorsDoNotRepeatPasswords(t *testing.T) {
+	if _, err := Parse([]string{"password", "set", "work", "hunter2"}); err == nil || strings.Contains(err.Error(), "hunter2") {
+		t.Errorf("error = %v", err)
+	}
+}
+
+func TestUsageListsEveryCommand(t *testing.T) {
+	for _, want := range []string{"password set <connection>", "password delete <connection>"} {
+		if !strings.Contains(Usage(), want) {
+			t.Errorf("usage does not mention %q", want)
+		}
 	}
 }
 

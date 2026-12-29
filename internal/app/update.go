@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/vimkey"
 )
@@ -25,8 +26,9 @@ var splitDirections = map[keymap.Action]string{
 }
 
 // commandModes are the Neovim modes in which ctrl+w is a window command. In
-// all others it belongs to the text being typed.
-var commandModes = []string{"normal", "visual", "visual_select"}
+// all others it belongs to the text being typed. The empty mode is Neovim still
+// starting up, which a big config can make slow.
+var commandModes = []string{"", "normal", "visual", "visual_select"}
 
 // openCommandLine works from any mode: it returns to normal mode first.
 const openCommandLine = `<C-\><C-n>:`
@@ -44,10 +46,13 @@ func handle(state State, event Event) (State, []Effect) {
 	case Resized:
 		state.Width, state.Height = event.Width, event.Height
 	case KeyPressed:
-		return pressKey(state, event.Key)
+		return pressKey(state, event)
 	case Pasted:
-		if editorHasFocus(state) {
+		switch {
+		case editorHasFocus(state):
 			return state, []Effect{PasteText(event)}
+		case KeyContext(state) == keymap.Prompt:
+			return pastePassword(state, event.Text), nil
 		}
 	case EditorRedrew:
 		if state.Editor.Status == EditorRunning { // a late frame may follow the exit
@@ -55,6 +60,14 @@ func handle(state State, event Event) (State, []Effect) {
 		}
 	case EditorSplitsChanged:
 		state.Editor.Splits = event.Directions
+	case PasswordFound:
+		return passwordFound(state, event)
+	case PasswordMissing:
+		return passwordMissing(state, event), nil
+	case ConnectionOpened:
+		return connectionOpened(state, event)
+	case ConnectionRefused:
+		return connectionRefused(state, event), nil
 	case EditorExited:
 		if event.Problem == "" {
 			return state, []Effect{Exit{}}
@@ -93,12 +106,14 @@ func editorSize(state State) (Size, bool) {
 	return Size{}, false
 }
 
-func pressKey(state State, key string) (State, []Effect) {
+func pressKey(state State, event KeyPressed) (State, []Effect) {
+	key := event.Key
 	typed := []string{key}
 	if state.PendingKeys != "" {
 		typed = append(strings.Split(state.PendingKeys, " "), key)
 	}
-	match := keymap.Resolve(keymap.Default, KeyContext(state), state.PendingKeys, key)
+	context := KeyContext(state)
+	match := keymap.Resolve(keymap.Default, context, state.PendingKeys, key)
 	state.PendingKeys = match.Pending
 
 	switch {
@@ -106,6 +121,8 @@ func pressKey(state State, key string) (State, []Effect) {
 		return state, nil
 	case editorHasFocus(state) && (match.Action == "" || slices.Contains(state.Editor.Splits, splitDirections[match.Action])):
 		return state, sendKeys(typed)
+	case context == keymap.Prompt && match.Action == "":
+		return typePassword(state, event.Text), nil
 	}
 	return act(state, match.Action)
 }
@@ -129,7 +146,11 @@ func editorHasFocus(state State) bool {
 // KeyContext says which key bindings apply now.
 func KeyContext(state State) keymap.Context {
 	switch {
-	case state.Focus != Query:
+	case state.Focus == Sidebar && state.Connection.Status == AskingPassword:
+		return keymap.Prompt
+	case state.Focus == Sidebar:
+		return keymap.List
+	case state.Focus == Results:
 		return keymap.Panel
 	case state.Editor.Status != EditorRunning:
 		return keymap.Stopped
@@ -159,6 +180,19 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		}
 	case keymap.RestartEditor:
 		state.Editor = Editor{} // idle, so fitEditor starts it
+	case keymap.SelectNext, keymap.SelectPrevious, keymap.SelectFirst, keymap.SelectLast,
+		keymap.SelectPageDown, keymap.SelectPageUp:
+		return selectProfile(state, action), nil
+	case keymap.Choose:
+		return connect(state)
+	case keymap.Submit:
+		return submitPassword(state)
+	case keymap.Cancel:
+		return cancelPassword(state), nil
+	case keymap.EraseLetter:
+		return eraseLetter(state), nil
+	case keymap.EraseAll:
+		state.Connection.Typed = db.Secret{}
 	case keymap.Quit:
 		if state.Editor.Status == EditorRunning {
 			// Neovim quits, and we follow, unless there is unsaved text.

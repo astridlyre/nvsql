@@ -1,0 +1,82 @@
+package ui
+
+import (
+	"strings"
+	"unicode/utf8"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"flat9.dev/nvsql/internal/app"
+)
+
+// connectionMarks show the status of a connection in one character.
+var connectionMarks = map[app.ConnectionStatus]string{
+	app.FindingPassword:  "…",
+	app.AskingPassword:   "?",
+	app.Connecting:       "…",
+	app.Connected:        "●",
+	app.ConnectionFailed: "✗",
+}
+
+// connectionNews says more about a status that will not last.
+var connectionNews = map[app.ConnectionStatus]string{
+	app.FindingPassword: "Asking the keyring",
+	app.Connecting:      "Connecting",
+}
+
+// drawSidebar lists the connections, with news about the current one below.
+func drawSidebar(state app.State, width, height int) string {
+	if len(state.Profiles) == 0 {
+		return ansi.Wrap("No connections yet. Add one to "+state.ConfigPath+", see nvsql --help.", width, "")
+	}
+	news := newsLines(state.Connection, width, height/2)
+	list := listLines(state, width, height-len(news))
+	return strings.Join(append(list, news...), "\n")
+}
+
+// listLines draws as many connections as fit, the selected one among them.
+func listLines(state app.State, width, height int) []string {
+	height = max(height, 1)
+	first := 0
+	if state.Selected >= height {
+		first = state.Selected - height + 1
+	}
+	var lines []string
+	for i := first; i < min(first+height, len(state.Profiles)); i++ {
+		pointer, mark := " ", connectionMarks[state.Connection.Status]
+		if i == state.Selected {
+			pointer = "▸"
+		}
+		if mark == "" || i != state.Connection.Profile {
+			mark = " "
+		}
+		line := ansi.Truncate(pointer+mark+" "+state.Profiles[i].Name, width, "…")
+		if i == state.Selected && state.Focus == app.Sidebar {
+			line = selectedStyle.Render(fit(line, width))
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+// newsLines describes the connection in at most height lines, starting with an
+// empty one. A long problem is cut short rather than the password prompt.
+func newsLines(c app.Connection, width, height int) []string {
+	var prompt []string
+	if c.Status == app.AskingPassword {
+		typed := utf8.RuneCountInString(c.Typed.Reveal())
+		prompt = []string{"Password:", strings.Repeat("•", min(typed, width))}
+	}
+	var lines []string
+	if text := connectionNews[c.Status] + c.Problem; text != "" {
+		lines = strings.Split(ansi.Wrap(text, width, ""), "\n")
+	}
+	if room := max(height-1-len(prompt), 0); len(lines) > room {
+		lines = lines[:room]
+	}
+	lines = append(lines, prompt...)
+	if len(lines) == 0 {
+		return nil
+	}
+	return append([]string{""}, lines...)
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/keymap"
 )
 
@@ -23,6 +24,9 @@ func TestRenderGolden(t *testing.T) {
 	}{
 		{golden: "before_neovim", state: app.State{Width: 80, Height: 8, Focus: app.Query, ResultsHidden: true}},
 		{golden: "editing", state: running()},
+		{golden: "connected", state: app.State{Width: 80, Height: 12, Focus: app.Sidebar, ResultsHidden: true, Selected: 1,
+			Profiles:   []config.Profile{{Name: "work"}, {Name: "staging"}, {Name: "local"}},
+			Connection: app.Connection{Status: app.Connected, Profile: 0}}},
 		{golden: "all_panes", state: app.State{Width: 80, Height: 24, Focus: app.Results}},
 		{golden: "sidebar_zoomed", state: app.State{Width: 60, Height: 10, Focus: app.Sidebar, Zoomed: true}},
 		{golden: "neovim_stopped", state: app.State{Width: 80, Height: 8, Focus: app.Query, PendingKeys: "ctrl+w",
@@ -30,6 +34,7 @@ func TestRenderGolden(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.golden, func(t *testing.T) {
+			tt.state.ConfigPath = "~/.config/nvsql/config.toml"
 			// Colours are stripped so golden files stay readable.
 			got := ansi.Strip(Render(tt.state)) + "\n"
 			path := filepath.Join("testdata", tt.golden+".golden")

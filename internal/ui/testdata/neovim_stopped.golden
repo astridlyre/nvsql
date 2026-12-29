@@ -1,8 +1,8 @@
 ┌ sidebar ─────────┐┏ query ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│No connections yet│┃Neovim stopped: exit status 1: a long message that has to ┃
-│                  │┃wrap to fit inside                                        ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
+│No connections    │┃Neovim stopped: exit status 1: a long message that has to ┃
+│yet. Add one to   │┃wrap to fit inside                                        ┃
+│~/.config/nvsql/co│┃                                                          ┃
+│nfig.toml, see    │┃                                                          ┃
+│nvsql --help.     │┃                                                          ┃
 └──────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  QUERY  ctrl+w h/j/k/l/p move • enter restart • ctrl+q quit               ctrl+w

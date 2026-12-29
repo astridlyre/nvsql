@@ -1,0 +1,141 @@
+package config
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"flat9.dev/nvsql/internal/db"
+)
+
+// Two made-up databases that differ as much as real ones do.
+var adapters = []db.Description{
+	{Name: "server", Password: true, Fields: []db.Field{
+		{Name: "host", Default: "127.0.0.1"},
+		{Name: "port", Default: "1234", Number: true},
+		{Name: "user", Required: true},
+		{Name: "tls", Default: "off", Choices: []string{"on", "off"}},
+	}},
+	{Name: "file", Fields: []db.Field{{Name: "path", Required: true}}},
+}
+
+func TestParse(t *testing.T) {
+	got, err := Parse([]byte(`
+		[editor]
+		config = "~/init.lua"
+
+		[[connections]]
+		name = "work db"
+		adapter = "server"
+		user = "me"
+		port = 3307
+
+		[[connections]]
+		name = "local"
+		adapter = "file"
+		path = "/tmp/x.db"
+	`), adapters)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Config{
+		Editor: Editor{Config: "~/init.lua"},
+		Profiles: []Profile{
+			{Name: "work db", Adapter: "server", Password: true, Fields: map[string]string{"host": "127.0.0.1", "port": "3307", "user": "me", "tls": "off"}},
+			{Name: "local", Adapter: "file", Fields: map[string]string{"path": "/tmp/x.db"}},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("\n got %+v\nwant %+v", got, want)
+	}
+}
+
+func TestParseEmpty(t *testing.T) {
+	if got, err := Parse(nil, adapters); err != nil || len(got.Profiles) != 0 {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+// Each message has to name the connection and what is wrong with it.
+func TestParseRejects(t *testing.T) {
+	connection := func(lines string) string { return "[[connections]]\nname = \"work\"\n" + lines }
+	tests := []struct {
+		name, text string
+		want       []string
+	}{
+		{"broken TOML", "[[connections", []string{"line 1"}},
+		{"unknown setting", "colour = 1", []string{"colour"}},
+		{"unknown editor setting", "[editor]\nconfg = \"x\"", []string{"editor", "confg"}},
+		{"no name", "[[connections]]\nadapter = \"file\"\npath = \"x\"", []string{"connection 1", "name"}},
+		{"name used twice", connection("adapter = \"file\"\npath = \"x\"\n") + connection("adapter = \"file\"\npath = \"y\""), []string{"work", "twice"}},
+		{"no adapter", connection(""), []string{"work", "adapter", "server", "file"}},
+		{"unknown adapter", connection(`adapter = "oracle"`), []string{"work", "oracle", "server", "file"}},
+		{"unknown field", connection("adapter = \"file\"\npath = \"x\"\nhost = \"y\""), []string{"work", "host"}},
+		{"required field missing", connection(`adapter = "server"`), []string{"work", "user"}},
+		{"required field empty", connection("adapter = \"server\"\nuser = \"\""), []string{"work", "user"}},
+		{"not a number", connection("adapter = \"server\"\nuser = \"x\"\nport = \"abc\""), []string{"work", "port", "number"}},
+		{"not a choice", connection("adapter = \"server\"\nuser = \"x\"\ntls = \"maybe\""), []string{"work", "tls", "maybe", "on", "off"}},
+		{"not text", connection("adapter = \"server\"\nuser = [1]"), []string{"work", "user"}},
+		{"several at once", connection("adapter = \"server\"\nport = \"abc\""), []string{"port", "user"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse([]byte(tt.text), adapters)
+			if err == nil {
+				t.Fatal("no error")
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not mention %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+func TestParseRefusesPasswords(t *testing.T) {
+	_, err := Parse([]byte("[[connections]]\nname = \"work\"\nadapter = \"server\"\nuser = \"x\"\npassword = \"hunter2\""), adapters)
+	if err == nil || !strings.Contains(err.Error(), `nvsql password set "work"`) {
+		t.Errorf("error = %v, want it to say how to store the password", err)
+	}
+	if err != nil && strings.Contains(err.Error(), "hunter2") {
+		t.Errorf("the error repeats the password: %v", err)
+	}
+	// A syntax error next to a password must not quote it either.
+	_, err = Parse([]byte("password = \"hunter2\" oops"), adapters)
+	if err == nil || strings.Contains(err.Error(), "hunter2") {
+		t.Errorf("error = %v", err)
+	}
+}
+
+func TestPath(t *testing.T) {
+	tests := []struct {
+		env     map[string]string
+		want    string
+		wantErr bool
+	}{
+		{env: map[string]string{"XDG_CONFIG_HOME": "/cfg", "HOME": "/home/me"}, want: "/cfg/nvsql/config.toml"},
+		{env: map[string]string{"XDG_CONFIG_HOME": "relative", "HOME": "/home/me"}, want: "/home/me/.config/nvsql/config.toml"},
+		{wantErr: true},
+	}
+	for _, tt := range tests {
+		got, err := Path(func(key string) string { return tt.env[key] })
+		if got != tt.want || (err != nil) != tt.wantErr {
+			t.Errorf("%v: got %q, %v", tt.env, got, err)
+		}
+	}
+}
+
+func TestEditorCommand(t *testing.T) {
+	tests := map[string][]string{
+		"":            {"nvim", "--embed", "--clean"},
+		"/x/init.lua": {"nvim", "--embed", "-u", "/x/init.lua"},
+		"~/init.lua":  {"nvim", "--embed", "-u", "/home/me/init.lua"},
+		"~other/x":    {"nvim", "--embed", "-u", "~other/x"},
+	}
+	for file, want := range tests {
+		if got := (Editor{Config: file}).Command("/home/me"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %q, want %q", file, got, want)
+		}
+	}
+}

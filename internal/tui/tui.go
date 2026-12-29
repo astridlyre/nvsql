@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/nvim"
 	"flat9.dev/nvsql/internal/screen"
 	"flat9.dev/nvsql/internal/ui"
@@ -17,13 +18,21 @@ import (
 
 // Config is what the shell needs besides the state.
 type Config struct {
-	Logger *slog.Logger
-	Editor []string // the command that runs an embedded Neovim
+	Logger    *slog.Logger
+	Editor    []string // the command that runs an embedded Neovim
+	Adapters  []db.Adapter
+	Passwords PasswordFinder
+}
+
+// PasswordFinder looks up stored passwords. It returns keyring.ErrMissing if
+// there is none.
+type PasswordFinder interface {
+	Get(connection string) (db.Secret, error)
 }
 
 // Run shows the app until the user quits or ctx is cancelled.
 func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
-	sh := &shell{config: config}
+	sh := &shell{config: config, cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}}
 	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
 	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
 	sh.send = func(event app.Event) { program.Send(event) }
@@ -43,7 +52,7 @@ type model struct {
 func (m model) Init() tea.Cmd { return nil }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	event, ok := toEvent(msg)
+	event, ok := m.shell.toEvent(msg)
 	if !ok {
 		return m, nil
 	}
@@ -75,14 +84,17 @@ func (m model) View() tea.View {
 }
 
 // toEvent translates the messages the core cares about.
-func toEvent(msg tea.Msg) (app.Event, bool) {
+func (s *shell) toEvent(msg tea.Msg) (app.Event, bool) {
 	switch msg := msg.(type) {
 	case app.Event: // sent by the shell
 		return msg, true
+	case opened:
+		s.sessions[msg.id] = msg.session
+		return app.ConnectionOpened{ID: msg.id}, true
 	case tea.WindowSizeMsg:
 		return app.Resized{Width: msg.Width, Height: msg.Height}, true
 	case tea.KeyPressMsg:
-		return app.KeyPressed{Key: msg.String()}, true
+		return app.KeyPressed{Key: msg.String(), Text: msg.Key().Text}, true
 	case tea.PasteMsg:
 		return app.Pasted{Text: msg.Content}, true
 	}
@@ -94,6 +106,10 @@ type shell struct {
 	config Config
 	send   func(app.Event) // only for use from other goroutines
 	editor *nvim.Editor
+
+	// By connection id. Only touched from Bubble Tea's Update.
+	cancels  map[int]context.CancelFunc
+	sessions map[int]db.Session
 }
 
 // perform is where effects stop being data and become real work. It must not
@@ -110,6 +126,15 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 		s.editor.Resize(effect.Size.Width, effect.Size.Height)
 	case app.SendKeys: // never logged: keys can spell a password
 		s.editor.Input(effect.Keys)
+	case app.FindPassword:
+		s.log(effect)
+		return s.findPassword(effect)
+	case app.OpenConnection:
+		s.log(effect)
+		return s.openConnection(effect)
+	case app.CloseConnection:
+		s.log(effect)
+		return s.closeConnection(effect.ID)
 	case app.PasteText: // never logged
 		s.editor.Paste(effect.Text)
 	}
@@ -150,4 +175,5 @@ func (s *shell) close() {
 	if s.editor != nil {
 		s.editor.Close()
 	}
+	s.closeConnections()
 }

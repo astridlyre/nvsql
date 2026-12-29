@@ -14,9 +14,24 @@ build:
 test:
 	go test ./...
 
+# like test, but fail instead of skip when the test database is not running
+test-all:
+	NVSQL_REQUIRE_DB=1 go test -count=1 ./...
+
 lint:
 	go vet ./...
 	golangci-lint run
 
 fix:
 	go fix ./...
+
+# start a throwaway MySQL for the tests on port 3399; its data lives in memory
+test-db:
+	docker run --rm --detach --name nvsql-test-mysql \
+		--publish 127.0.0.1:3399:3306 --tmpfs /var/lib/mysql \
+		--env MYSQL_ROOT_PASSWORD=nvsql-test --env MYSQL_DATABASE=nvsql_test \
+		mysql:8.0
+
+# stop the throwaway MySQL and forget its data
+test-db-stop:
+	docker stop nvsql-test-mysql

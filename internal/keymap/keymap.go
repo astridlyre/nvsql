@@ -10,8 +10,13 @@ import (
 type Context string
 
 const (
-	// Panel is every pane except the query pane.
+	// Panel is a pane without keys of its own.
 	Panel Context = "panel"
+	// List is a pane that shows a list.
+	List Context = "list"
+	// Prompt is a pane that asks for text. Like Neovim's command line, it
+	// takes every key that types something.
+	Prompt Context = "prompt"
 	// Query is the query pane while Neovim is ready for commands.
 	Query Context = "query"
 	// Typing is the query pane while text is typed. Every key goes to Neovim,
@@ -34,6 +39,17 @@ const (
 	HidePane        Action = "hide pane"
 	OpenCommandLine Action = "open command line"
 	RestartEditor   Action = "restart editor"
+	SelectNext      Action = "select next"
+	SelectPrevious  Action = "select previous"
+	SelectFirst     Action = "select first"
+	SelectLast      Action = "select last"
+	SelectPageDown  Action = "select page down"
+	SelectPageUp    Action = "select page up"
+	Choose          Action = "choose"
+	Submit          Action = "submit"
+	Cancel          Action = "cancel"
+	EraseLetter     Action = "erase letter"
+	EraseAll        Action = "erase all"
 	Quit            Action = "quit"
 )
 
@@ -47,22 +63,37 @@ type Binding struct {
 	Help   string
 }
 
-// moving is where ctrl+w moves between panes.
-var moving = []Context{Panel, Query, Stopped}
+var (
+	// panels are the panes outside the editor.
+	panels = []Context{Panel, List}
+	// moving is where ctrl+w moves between panes.
+	moving = []Context{Panel, List, Query, Stopped}
+)
 
 // Default is the built-in keymap. Treat it as read-only. The status bar shows
 // hints in this order and drops the last ones when space runs out.
 var Default = []Binding{
+	{In: []Context{List}, Keys: []string{"enter"}, Action: Choose, Help: "connect"},
+	{In: []Context{List}, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext},
+	{In: []Context{List}, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious},
+	{In: []Context{List}, Keys: []string{"g g", "home"}, Action: SelectFirst},
+	{In: []Context{List}, Keys: []string{"G", "end"}, Action: SelectLast},
+	{In: []Context{List}, Keys: []string{"ctrl+d"}, Action: SelectPageDown},
+	{In: []Context{List}, Keys: []string{"ctrl+u"}, Action: SelectPageUp},
+	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect"},
+	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel"},
+	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter},
+	{In: []Context{Prompt}, Keys: []string{"ctrl+u", "ctrl+w"}, Action: EraseAll},
 	{In: moving, Keys: []string{"ctrl+w h", "ctrl+w ctrl+h", "ctrl+w left"}, Action: FocusLeft, Help: "move"},
 	{In: moving, Keys: []string{"ctrl+w j", "ctrl+w ctrl+j", "ctrl+w down"}, Action: FocusDown, Help: "move"},
 	{In: moving, Keys: []string{"ctrl+w k", "ctrl+w ctrl+k", "ctrl+w up"}, Action: FocusUp, Help: "move"},
 	{In: moving, Keys: []string{"ctrl+w l", "ctrl+w ctrl+l", "ctrl+w right"}, Action: FocusRight, Help: "move"},
 	{In: moving, Keys: []string{"ctrl+w p", "ctrl+w ctrl+p"}, Action: FocusPrevious, Help: "move"},
-	{In: []Context{Panel}, Keys: []string{"ctrl+w o", "ctrl+w ctrl+o"}, Action: ToggleZoom, Help: "zoom"},
-	{In: []Context{Panel}, Keys: []string{"ctrl+w q"}, Action: HidePane, Help: "hide"},
-	{In: []Context{Panel}, Keys: []string{":"}, Action: OpenCommandLine},
+	{In: panels, Keys: []string{"ctrl+w o", "ctrl+w ctrl+o"}, Action: ToggleZoom, Help: "zoom"},
+	{In: panels, Keys: []string{"ctrl+w q"}, Action: HidePane, Help: "hide"},
+	{In: panels, Keys: []string{":"}, Action: OpenCommandLine},
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart"},
-	{In: []Context{Panel, Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
+	{In: []Context{Panel, List, Prompt, Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
 }
 
 // Match is the result of adding one key to the keys already typed. At most one

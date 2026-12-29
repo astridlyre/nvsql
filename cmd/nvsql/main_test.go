@@ -2,48 +2,158 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"reflect"
+	"strings"
 	"testing"
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/cli"
+	"flat9.dev/nvsql/internal/config"
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keyring"
 )
 
-func TestRun(t *testing.T) {
-	usage := cli.Usage() + "\n"
+const goodConfig = `
+	[editor]
+	config = "~/init.lua"
+	[[connections]]
+	name = "work"
+	adapter = "mysql"
+	user = "me"
+`
 
-	tests := []struct {
-		name    string
-		args    []string
-		want    string
-		wantTUI app.State
-		wantErr bool
-	}{
-		{name: "version", args: []string{"--version"}, want: "nvsql dev\n"},
-		{name: "help", args: []string{"--help"}, want: usage},
-		{name: "unknown flag", args: []string{"--nope"}, want: usage, wantErr: true},
-		{name: "no arguments", wantTUI: app.New()},
+// fakeWorld records what run does to the outside world.
+type fakeWorld struct {
+	out       bytes.Buffer
+	started   *app.State
+	editor    []string
+	passwords map[string]string
+}
+
+func (f *fakeWorld) Set(name string, password db.Secret) error {
+	f.passwords[name] = password.Reveal()
+	return nil
+}
+
+func (f *fakeWorld) Delete(name string) error {
+	if _, ok := f.passwords[name]; !ok {
+		return keyring.ErrMissing
+	}
+	delete(f.passwords, name)
+	return nil
+}
+
+// runWith runs nvsql with a config file and answer to a password prompt.
+func runWith(args []string, configFile *string, typed string) (*fakeWorld, error) {
+	f := &fakeWorld{passwords: map[string]string{"old": "x"}}
+	err := run(args, world{
+		getenv: func(key string) string { return map[string]string{"HOME": "/home/me"}[key] },
+		readFile: func(path string) ([]byte, error) {
+			if configFile == nil || path != "/home/me/.config/nvsql/config.toml" {
+				return nil, fs.ErrNotExist
+			}
+			return []byte(*configFile), nil
+		},
+		out:         &f.out,
+		passwords:   f,
+		askPassword: func(string) (db.Secret, error) { return db.NewSecret(typed), nil },
+		startTUI: func(state app.State, editor []string) error {
+			f.started, f.editor = &state, editor
+			return nil
+		},
+	})
+	return f, err
+}
+
+func TestInformationNeedsNoConfig(t *testing.T) {
+	broken := "[[["
+	for arg, want := range map[string]string{"--version": "nvsql dev\n", "--help": cli.Usage()} {
+		f, err := runWith([]string{arg}, &broken, "")
+		if err != nil || !strings.Contains(f.out.String(), want) || f.started != nil {
+			t.Errorf("%s: error %v, output %q", arg, err, f.out.String())
+		}
+	}
+	f, _ := runWith([]string{"--help"}, nil, "")
+	if !strings.Contains(f.out.String(), config.Example) {
+		t.Error("--help does not show an example config")
+	}
+}
+
+func TestUnknownFlagShowsUsage(t *testing.T) {
+	f, err := runWith([]string{"--nope"}, nil, "")
+	if err == nil || f.out.String() != cli.Usage()+"\n" {
+		t.Errorf("error %v, output %q", err, f.out.String())
+	}
+}
+
+func TestStartsWithTheConfig(t *testing.T) {
+	file := goodConfig
+	f, err := runWith(nil, &file, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.started.Profiles) != 1 || f.started.Profiles[0].Fields["port"] != "3306" {
+		t.Errorf("profiles = %+v", f.started.Profiles)
+	}
+	if want := []string{"nvim", "--embed", "-u", "/home/me/init.lua"}; !reflect.DeepEqual(f.editor, want) {
+		t.Errorf("editor = %q, want %q", f.editor, want)
+	}
+}
+
+func TestStartsWithoutAConfig(t *testing.T) {
+	f, err := runWith(nil, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.started.Profiles) != 0 || f.started.ConfigPath != "/home/me/.config/nvsql/config.toml" {
+		t.Errorf("state = %+v", f.started)
+	}
+}
+
+func TestBrokenConfigStopsTheStart(t *testing.T) {
+	file := "[[connections]]\nname = \"work\"\nadapter = \"oracle\""
+	f, err := runWith(nil, &file, "")
+	if err == nil || !strings.Contains(err.Error(), "config.toml") || !strings.Contains(err.Error(), "oracle") {
+		t.Errorf("error = %v", err)
+	}
+	if f.started != nil {
+		t.Error("started anyway")
+	}
+}
+
+func TestPasswordCommands(t *testing.T) {
+	file := goodConfig
+	f, err := runWith([]string{"password", "set", "work"}, &file, "hunter2")
+	if err != nil || f.passwords["work"] != "hunter2" {
+		t.Errorf("set: %v, stored %q", err, f.passwords)
+	}
+	if strings.Contains(f.out.String(), "hunter2") || !strings.Contains(f.out.String(), "work") {
+		t.Errorf("output %q", f.out.String())
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var out bytes.Buffer
-			var started app.State
-			startTUI := func(state app.State) error {
-				started = state
-				return nil
-			}
+	// A typo would otherwise store a password nobody ever finds.
+	if f, err := runWith([]string{"password", "set", "wrok"}, &file, "x"); err == nil || !strings.Contains(err.Error(), "work") || len(f.passwords) != 1 {
+		t.Errorf("unknown connection: error %v, stored %q", err, f.passwords)
+	}
+	if f, err := runWith([]string{"password", "set", "work"}, &file, ""); err == nil || len(f.passwords) != 1 {
+		t.Errorf("empty password: error %v, stored %q", err, f.passwords)
+	}
 
-			err := run(tt.args, &out, startTUI)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("run() error = %v, wantErr %v", err, tt.wantErr)
-			}
-			if out.String() != tt.want {
-				t.Errorf("run() output = %q, want %q", out.String(), tt.want)
-			}
-			if !reflect.DeepEqual(started, tt.wantTUI) {
-				t.Errorf("TUI started with %+v, want %+v", started, tt.wantTUI)
-			}
-		})
+	// Deleting must work for connections that have left the config.
+	if f, err := runWith([]string{"password", "delete", "old"}, nil, ""); err != nil || len(f.passwords) != 0 {
+		t.Errorf("delete: %v, left %q", err, f.passwords)
+	}
+	if _, err := runWith([]string{"password", "delete", "nope"}, nil, ""); !errors.Is(err, keyring.ErrMissing) {
+		t.Errorf("delete unknown: %v", err)
+	}
+}
+
+func TestExampleConfigIsValid(t *testing.T) {
+	file := config.Example
+	f, err := runWith(nil, &file, "")
+	if err != nil || len(f.started.Profiles) != 1 {
+		t.Errorf("error %v", err)
 	}
 }

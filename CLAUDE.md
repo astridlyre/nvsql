@@ -52,9 +52,13 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `cmd/nvsql` | shell | Wiring only |
 | `internal/tui` | shell | Turns Bubble Tea messages into events, runs effects |
 | `internal/nvim` | shell | Runs Neovim and talks to it over RPC |
+| `internal/mysql` | shell | Database adapter for MySQL |
+| `internal/keyring` | shell | Stores passwords in the OS keyring |
 | `internal/logfile` | shell | Opens the log file |
 | `internal/app` | pure | State, events, effects, `Update`, pane layout |
 | `internal/cli` | pure | Options table, argument parsing, usage text |
+| `internal/config` | pure | Parses and checks the config file |
+| `internal/db` | pure | What we need from any database; `dbtest` is the contract suite |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
 | `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
 | `internal/vimkey` | pure | Translates key names to Neovim notation |
@@ -70,6 +74,13 @@ Create a package only when a test needs it.
 ### Database adapters
 Assume nothing about how a database behaves. Required operations stay minimal; everything else is an optional interface or data the adapter provides. No driver types leave an adapter, and every adapter passes one shared contract test suite.
 
+To add a database: write a package that implements `db.Adapter`, run `dbtest.Run` on it, and add it to `adapters` in `cmd/nvsql/main.go`. The config file, password handling and sidebar follow from its `Description`.
+
+### Connections
+- There is one connection at a time. Choosing another closes the old one first, so nobody runs a query on the wrong database.
+- Every attempt has an ID, and answers carry it. `app` ignores late answers and closes connections nobody waits for any more.
+- Passwords travel as `db.Secret`, which prints as `[hidden]`. Call `Reveal` only where the text is really needed.
+
 ## Style
 - **Data over code:** prefer a table that is looped over to a chain of branches. Options and key bindings are tables, and help text is generated from them.
 - **Pure by default:** a function that does I/O belongs in the shell.
@@ -83,6 +94,8 @@ Assume nothing about how a database behaves. Required operations stay minimal; e
 - Rules that must hold everywhere, such as "panes never overlap", are tested across many inputs, not a few examples.
 - `ui`: golden files in `testdata/`. After an intended change run `go test ./internal/ui -update` and review the diff.
 - Shell: a few integration tests against the real thing. `nvim` tests compare our grid with what Neovim says is on its screen; `tui` tests run the whole app in a terminal emulator. Both need `nvim` installed.
+- Database tests use a throwaway MySQL: start it with `just test-db`. Without it `just test` skips them; `just test-all` fails instead. Never test against another database.
+- When breaking code on purpose, start from a green suite. Otherwise "caught" means nothing.
 - Speed: a key should reach the screen well within 16 ms. Check with `go test ./internal/ui -bench .` on an otherwise idle machine.
 - Don't test getters or the standard library.
 
@@ -94,6 +107,6 @@ Assume nothing about how a database behaves. Required operations stay minimal; e
 - Neovim starts with `--clean` unless `editor.config` is set.
 
 ## Commands
-`just run [args]`, `just test`, `just lint`, `just build`.
+`just run [args]`, `just test`, `just test-all`, `just lint`, `just build`, `just test-db`, `just test-db-stop`.
 
 The project is cgo-free: the justfile sets `CGO_ENABLED=0`. Set it yourself when running `go` directly on a machine without C headers. (`go test -race` does need cgo.)

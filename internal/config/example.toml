@@ -1,0 +1,17 @@
+# ~/.config/nvsql/config.toml
+
+[editor]
+# Without this, Neovim starts with --clean.
+# config = "~/.config/nvim/init.lua"
+
+[[connections]]
+name = "local"
+adapter = "mysql"
+host = "127.0.0.1"
+port = 3306
+user = "app"
+database = "shop"  # optional
+tls = "preferred"  # or "true", "false", "skip-verify"
+
+# Passwords never go in this file. Store one in your keyring with:
+#   nvsql password set local

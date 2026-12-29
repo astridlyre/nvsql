@@ -14,7 +14,6 @@ import (
 
 // placeholders stand in for panes that have no content yet.
 var placeholders = map[app.Pane]string{
-	app.Sidebar: "No connections yet",
 	app.Results: "No results yet",
 }
 
@@ -36,11 +35,16 @@ func Render(state app.State) string {
 }
 
 func paneContent(state app.State, r app.Region) string {
-	if r.Pane != app.Query {
+	inside := r.Inside()
+	switch r.Pane {
+	case app.Sidebar:
+		return drawSidebar(state, inside.Width, inside.Height)
+	case app.Results:
 		return placeholders[r.Pane]
+	case app.Query:
 	}
 	if state.Editor.Status == app.EditorStopped {
-		return ansi.Wrap("Neovim stopped: "+state.Editor.Problem, r.Inside().Width, "")
+		return ansi.Wrap("Neovim stopped: "+state.Editor.Problem, inside.Width, "")
 	}
 	return drawScreen(state.Editor.Screen)
 }
@@ -52,16 +56,27 @@ func title(state app.State, pane app.Pane) string {
 	return string(pane)
 }
 
-// statusBar shows the focused pane and its keys on the left, and any
+// statusBar shows the focused pane, the connection and the keys on the left, and any
 // unfinished key sequence on the right.
 func statusBar(state app.State) string {
-	name := focusStyle.Render(" " + strings.ToUpper(string(state.Focus)) + " ")
+	name := focusStyle.Render(" "+strings.ToUpper(string(state.Focus))+" ") + connectionLabel(state)
 	pending := " " + state.PendingKeys
 
 	room := state.Width - lipgloss.Width(name) - lipgloss.Width(pending)
 	hints := keymap.Hints(keymap.Default, app.KeyContext(state))
 	keys := hintStyle.Render(joinFitting(hints, " • ", room-1))
 	return fit(name+fit(" "+keys, room)+pending, state.Width)
+}
+
+// connectionLabel names the current connection. It is always in sight, because
+// it says where a query would run.
+func connectionLabel(state app.State) string {
+	mark := connectionMarks[state.Connection.Status]
+	if mark == "" {
+		return ""
+	}
+	name := state.Profiles[state.Connection.Profile].Name
+	return " " + mark + " " + ansi.Truncate(name, 24, "…") + " "
 }
 
 // joinFitting joins as many leading items as fit in width cells.

@@ -53,7 +53,7 @@ func TestKeysReachTheEditor(t *testing.T) {
 		{name: "moves between splits first", before: []Event{EditorSplitsChanged{Directions: []string{"h"}}}, keys: "ctrl+w h", want: send("<C-w>h"), wantFocus: Query},
 		{name: "and leaves at the edge", before: []Event{EditorSplitsChanged{Directions: []string{"h"}}}, keys: "ctrl+w j", wantFocus: Results},
 		{name: "splits can go away", before: []Event{EditorSplitsChanged{Directions: []string{"h"}}, EditorSplitsChanged{}}, keys: "ctrl+w h", wantFocus: Sidebar},
-		{name: "splits don't matter from another pane", before: []Event{KeyPressed{"ctrl+w"}, KeyPressed{"h"}, EditorSplitsChanged{Directions: []string{"l"}}}, keys: "ctrl+w l", wantFocus: Query},
+		{name: "splits don't matter from another pane", before: append(keys("ctrl+w h"), EditorSplitsChanged{Directions: []string{"l"}}), keys: "ctrl+w l", wantFocus: Query},
 
 		{name: "keys in the sidebar stay there", keys: "ctrl+w h d d", wantFocus: Sidebar},
 		{name: "colon in the sidebar opens the command line", keys: "ctrl+w h : q", want: send(commandLine, "q"), wantFocus: Query},
@@ -110,7 +110,7 @@ func TestEditorSizeFollowsTheLayout(t *testing.T) {
 					t.Fatalf("after %#v: told size %v twice", event, told)
 				}
 				told = effect.Size
-			case Exit, SendKeys, PasteText:
+			case Exit, SendKeys, PasteText, FindPassword, OpenConnection, CloseConnection:
 			}
 		}
 		for _, r := range Layout(state) {
@@ -126,6 +126,14 @@ func TestEditorIsNotStartedWithoutRoom(t *testing.T) {
 		if state, effects := play(New(), []Event{size}); len(effects) > 0 || state.Editor.Status != EditorIdle {
 			t.Errorf("%+v: effects %#v, status %q", size, effects, state.Editor.Status)
 		}
+	}
+}
+
+// A slow config must not trap the user in the query pane.
+func TestLeavingWhileNeovimStarts(t *testing.T) {
+	state, effects := play(New(), append([]Event{Resized{Width: 80, Height: 24}}, keys("ctrl+w h")...))
+	if state.Focus != Sidebar || len(effects) != 1 {
+		t.Errorf("focus %s, effects %#v", state.Focus, effects)
 	}
 }
 

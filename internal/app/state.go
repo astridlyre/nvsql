@@ -2,7 +2,11 @@
 // function that ties them together.
 package app
 
-import "flat9.dev/nvsql/internal/screen"
+import (
+	"flat9.dev/nvsql/internal/config"
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/screen"
+)
 
 // Pane is one of the areas of the screen.
 type Pane string
@@ -26,6 +30,12 @@ type State struct {
 	PendingKeys   string // an unfinished key sequence, such as "ctrl+w"
 
 	Editor Editor
+
+	ConfigPath string // where to add connections, for the empty list
+	Profiles   []config.Profile
+	Selected   int // index into Profiles
+	Connection Connection
+	Passwords  map[string]db.Secret // typed in this session, by profile name
 }
 
 // EditorStatus says whether Neovim is there to talk to.
@@ -50,6 +60,6 @@ type Editor struct {
 type Size struct{ Width, Height int }
 
 // New returns the state the app starts in.
-func New() State {
-	return State{Focus: Query, ResultsHidden: true}
+func New(profiles ...config.Profile) State {
+	return State{Focus: Query, ResultsHidden: true, Profiles: profiles}
 }

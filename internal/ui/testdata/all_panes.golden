@@ -1,9 +1,9 @@
 ┌ sidebar ─────────┐┌ query ───────────────────────────────────────────────────┐
-│No connections yet││                                                          │
-│                  ││                                                          │
-│                  ││                                                          │
-│                  ││                                                          │
-│                  ││                                                          │
+│No connections    ││                                                          │
+│yet. Add one to   ││                                                          │
+│~/.config/nvsql/co││                                                          │
+│nfig.toml, see    ││                                                          │
+│nvsql --help.     ││                                                          │
 │                  ││                                                          │
 │                  ││                                                          │
 │                  ││                                                          │

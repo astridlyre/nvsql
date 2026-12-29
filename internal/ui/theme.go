@@ -6,8 +6,9 @@ import "charm.land/lipgloss/v2"
 var (
 	accent = lipgloss.Color("6")
 
-	focusStyle = lipgloss.NewStyle().Bold(true).Reverse(true).Foreground(accent)
-	hintStyle  = lipgloss.NewStyle().Faint(true)
+	focusStyle    = lipgloss.NewStyle().Bold(true).Reverse(true).Foreground(accent)
+	hintStyle     = lipgloss.NewStyle().Faint(true)
+	selectedStyle = lipgloss.NewStyle().Reverse(true)
 )
 
 // frameLook is how a pane's border looks.

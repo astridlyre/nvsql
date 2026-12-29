@@ -23,6 +23,8 @@ const (
 	esc   = "\x1b"
 )
 
+var neovim = []string{"nvim", "--embed", "--clean"}
+
 // terminal runs the whole app, real Neovim included, inside a terminal
 // emulator. Tests type raw bytes and look at the resulting screen.
 type terminal struct {
@@ -33,17 +35,19 @@ type terminal struct {
 	logs     *bytes.Buffer
 }
 
-func open(t *testing.T, editor ...string) *terminal {
+func open(t *testing.T, state app.State, config Config) *terminal {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	input, keyboard := io.Pipe()
 	term := &terminal{t: t, screen: &lockedScreen{emulator: vt.NewEmulator(80, 24)}, keyboard: keyboard, done: make(chan error, 1), logs: &bytes.Buffer{}}
 	go func() { _, _ = io.Copy(io.Discard, term.screen.emulator) }() // answers to queries nobody waits for
 
+	config.Logger = slog.New(slog.NewTextHandler(term.logs, nil))
+
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
-		term.done <- Run(ctx, app.New(), Config{Logger: slog.New(slog.NewTextHandler(term.logs, nil)), Editor: editor},
+		term.done <- Run(ctx, state, config,
 			tea.WithInput(input), tea.WithOutput(term.screen), tea.WithWindowSize(80, 24))
 	}()
 	t.Cleanup(func() {
@@ -91,7 +95,7 @@ func (l *lockedScreen) cursor() cursor {
 
 func openNeovim(t *testing.T) *terminal {
 	t.Helper()
-	term := open(t, "nvim", "--embed", "--clean")
+	term := open(t, app.New(), Config{Editor: neovim})
 	term.waitFor("[No Name]")
 	return term
 }
@@ -239,7 +243,7 @@ func TestSplitsComeBeforePanes(t *testing.T) {
 }
 
 func TestWithoutNeovim(t *testing.T) {
-	term := open(t, "no-such-editor")
+	term := open(t, app.New(), Config{Editor: []string{"no-such-editor"}})
 	term.waitFor("no-such-editor")
 	term.waitFor("enter restart")
 	term.typeKeys(ctrlQ)

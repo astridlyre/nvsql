@@ -1,52 +1,163 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
+	"strings"
+
+	"golang.org/x/term"
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/cli"
+	"flat9.dev/nvsql/internal/config"
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keyring"
 	"flat9.dev/nvsql/internal/logfile"
+	"flat9.dev/nvsql/internal/mysql"
 	"flat9.dev/nvsql/internal/tui"
 )
 
 const version = "dev"
 
-// editorCommand runs without the user's own Neovim config until nvsql has a
-// config file to choose one.
-var editorCommand = []string{"nvim", "--embed", "--clean"}
+// adapters lists the databases nvsql can talk to.
+var adapters = []db.Adapter{mysql.Adapter{}}
+
+// world is everything run needs from outside, so that tests can replace it.
+type world struct {
+	getenv      func(string) string
+	readFile    func(string) ([]byte, error)
+	out         io.Writer
+	passwords   passwordStore
+	askPassword func(prompt string) (db.Secret, error)
+	startTUI    func(state app.State, editor []string) error
+}
+
+type passwordStore interface {
+	Set(connection string, password db.Secret) error
+	Delete(connection string) error
+}
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout, startTUI); err != nil {
+	err := run(os.Args[1:], world{
+		getenv:      os.Getenv,
+		readFile:    os.ReadFile,
+		out:         os.Stdout,
+		passwords:   keyring.Keyring{},
+		askPassword: askPassword,
+		startTUI:    startTUI,
+	})
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-// run carries out the parsed command. startTUI is a parameter so tests don't
-// need a terminal.
-func run(args []string, out io.Writer, startTUI func(app.State) error) error {
+// run carries out the parsed command.
+func run(args []string, w world) error {
 	command, err := cli.Parse(args)
 	if err != nil {
-		_, _ = fmt.Fprintln(out, cli.Usage())
+		_, _ = fmt.Fprintln(w.out, cli.Usage())
 		return err
 	}
 
-	switch command.(type) {
+	switch command := command.(type) {
 	case cli.ShowVersion:
-		_, err = fmt.Fprintln(out, "nvsql", version)
+		_, err = fmt.Fprintln(w.out, "nvsql", version)
 	case cli.ShowUsage:
-		_, err = fmt.Fprintln(out, cli.Usage())
+		_, err = fmt.Fprintf(w.out, "%s\n\nExample config file:\n\n%s", cli.Usage(), config.Example)
+	case cli.SetPassword:
+		err = setPassword(command.Connection, w)
+	case cli.DeletePassword:
+		err = w.passwords.Delete(command.Connection)
 	case cli.StartTUI:
-		err = startTUI(app.New())
+		err = start(w)
 	}
 	return err
 }
 
-func startTUI(state app.State) error {
+func start(w world) error {
+	settings, path, err := loadConfig(w)
+	if err != nil {
+		return err
+	}
+	state := app.New(settings.Profiles...)
+	state.ConfigPath = path
+	return w.startTUI(state, settings.Editor.Command(w.getenv("HOME")))
+}
+
+func setPassword(connection string, w world) error {
+	settings, _, err := loadConfig(w)
+	if err != nil {
+		return err
+	}
+	var names []string
+	known := false
+	for _, profile := range settings.Profiles {
+		names = append(names, profile.Name)
+		known = known || profile.Name == connection
+	}
+	if !known {
+		return fmt.Errorf("no connection %q in the config, only: %s", connection, strings.Join(names, ", "))
+	}
+
+	password, err := w.askPassword(fmt.Sprintf("Password for %s: ", connection))
+	if err != nil {
+		return fmt.Errorf("read password: %w", err)
+	}
+	if password.Reveal() == "" {
+		return errors.New("no password given")
+	}
+	if err := w.passwords.Set(connection, password); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(w.out, "Stored the password for %s.\n", connection)
+	return err
+}
+
+// loadConfig reads the config file. A missing one is the same as an empty one.
+func loadConfig(w world) (config.Config, string, error) {
+	path, err := config.Path(w.getenv)
+	if err != nil {
+		return config.Config{}, "", err
+	}
+	text, err := w.readFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return config.Config{}, path, err
+	}
+	descriptions := make([]db.Description, len(adapters))
+	for i, adapter := range adapters {
+		descriptions[i] = adapter.Describe()
+	}
+	settings, err := config.Parse(text, descriptions)
+	if err != nil {
+		return config.Config{}, path, fmt.Errorf("%s:\n%w", path, err)
+	}
+	return settings, path, nil
+}
+
+// askPassword reads a password without showing it, or a line from a pipe.
+func askPassword(prompt string) (db.Secret, error) {
+	stdin := int(os.Stdin.Fd())
+	if !term.IsTerminal(stdin) {
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return db.Secret{}, err
+		}
+		return db.NewSecret(strings.TrimRight(line, "\r\n")), nil
+	}
+	fmt.Fprint(os.Stderr, prompt)
+	text, err := term.ReadPassword(stdin)
+	fmt.Fprintln(os.Stderr)
+	return db.NewSecret(string(text)), err
+}
+
+func startTUI(state app.State, editor []string) error {
 	logger, closer, err := openLog()
 	if err != nil {
 		// Logging is not worth refusing to start over.
@@ -56,7 +167,9 @@ func startTUI(state app.State) error {
 	defer func() { _ = closer.Close() }()
 
 	logger.Info("started", "version", version)
-	err = tui.Run(context.Background(), state, tui.Config{Logger: logger, Editor: editorCommand})
+	err = tui.Run(context.Background(), state, tui.Config{
+		Logger: logger, Editor: editor, Adapters: adapters, Passwords: keyring.Keyring{},
+	})
 	logger.Info("stopped", "error", err)
 	return err
 }

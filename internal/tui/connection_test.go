@@ -1,0 +1,164 @@
+package tui
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/config"
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keyring"
+)
+
+// fakeDB accepts the password "letmein". A profile can ask it to be slow or
+// down through its "mood" field. It records what happens to its connections.
+type fakeDB struct {
+	mu     sync.Mutex
+	events []string
+}
+
+func (f *fakeDB) record(event string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events = append(f.events, event)
+}
+
+func (f *fakeDB) saw(event string) func(string) bool {
+	return func(string) bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return strings.Contains(strings.Join(f.events, "\n"), event)
+	}
+}
+
+func (f *fakeDB) Describe() db.Description { return db.Description{Name: "fake", Password: true} }
+
+func (f *fakeDB) Open(ctx context.Context, target db.Target) (db.Session, error) {
+	name := target.Fields["name"]
+	switch target.Fields["mood"] {
+	case "slow":
+		f.record("waiting " + name)
+		<-ctx.Done()
+		f.record("gave up " + name)
+		return nil, ctx.Err()
+	case "down":
+		return nil, errors.New("the server is down")
+	}
+	if target.Password.Reveal() != "letmein" {
+		return nil, errors.Join(errors.New("access denied"), db.ErrPasswordRejected)
+	}
+	f.record("open " + name)
+	return fakeSession{f, name}, nil
+}
+
+type fakeSession struct {
+	db   *fakeDB
+	name string
+}
+
+func (s fakeSession) Ping(context.Context) error { return nil }
+func (s fakeSession) Close() error {
+	s.db.record("close " + s.name)
+	return nil
+}
+
+type fakePasswords map[string]string
+
+func (p fakePasswords) Get(name string) (db.Secret, error) {
+	if text, ok := p[name]; ok {
+		return db.NewSecret(text), nil
+	}
+	if p == nil {
+		return db.Secret{}, errors.New("no bus")
+	}
+	return db.Secret{}, keyring.ErrMissing
+}
+
+func openWith(t *testing.T, fake *fakeDB, passwords fakePasswords) *terminal {
+	t.Helper()
+	profile := func(name, mood string) config.Profile {
+		return config.Profile{Name: name, Adapter: "fake", Password: true, Fields: map[string]string{"name": name, "mood": mood}}
+	}
+	term := open(t, app.New(profile("work", ""), profile("other", ""), profile("slow", "slow"), profile("down", "down")),
+		Config{Editor: neovim, Adapters: []db.Adapter{fake}, Passwords: passwords})
+	term.waitFor("[No Name]")
+	term.typeKeys(ctrlW + "h")
+	term.waitFor(" SIDEBAR ")
+	return term
+}
+
+func TestConnectWithStoredPassword(t *testing.T) {
+	fake := &fakeDB{}
+	term := openWith(t, fake, fakePasswords{"work": "letmein", "other": "letmein"})
+	term.typeKeys("\r")
+	term.waitFor("● work")
+
+	term.typeKeys("j\r")
+	term.waitFor("● other")
+	term.wait("the first connection closed", fake.saw("close work"))
+
+	term.typeKeys(ctrlQ)
+	term.waitForExit()
+	if !fake.saw("close other")("") {
+		t.Error("quitting left the connection open")
+	}
+}
+
+func TestConnectByTypingThePassword(t *testing.T) {
+	fake := &fakeDB{}
+	term := openWith(t, fake, fakePasswords{})
+	term.typeKeys("\r")
+	term.waitFor("Password")
+	term.typeKeys("wrong\r")
+	term.waitFor("access denied")
+	term.typeKeys("\x1b[200~letmein\x1b[201~")
+	term.waitFor("•••••••")
+	if strings.Contains(term.screen.String(), "letmein") {
+		t.Error("the password is on the screen")
+	}
+	term.typeKeys("\r")
+	term.waitFor("● work")
+	term.typeKeys(ctrlQ)
+	term.waitForExit()
+	for _, password := range []string{"letmein", "wrong"} {
+		if strings.Contains(term.logs.String(), password) {
+			t.Errorf("the log contains %q:\n%s", password, term.logs)
+		}
+	}
+}
+
+func TestBrokenKeyringIsExplained(t *testing.T) {
+	term := openWith(t, &fakeDB{}, nil)
+	term.typeKeys("\r")
+	term.waitFor("no bus")
+	term.waitFor("Password")
+}
+
+func TestConnectionProblemIsShown(t *testing.T) {
+	term := openWith(t, &fakeDB{}, fakePasswords{"down": "letmein"})
+	term.typeKeys("G\r")
+	term.waitFor("server is down")
+}
+
+// Leaving a slow connection must stop it, and must not hold up quitting.
+func TestSlowConnectionsAreAbandoned(t *testing.T) {
+	fake := &fakeDB{}
+	term := openWith(t, fake, fakePasswords{"slow": "letmein", "work": "letmein"})
+	term.typeKeys("jj\r")
+	term.wait("the slow attempt", fake.saw("waiting slow"))
+	term.typeKeys("gg\r")
+	term.waitFor("● work")
+	term.wait("the slow attempt stopped", fake.saw("gave up slow"))
+
+	term.typeKeys("jj\r")
+	begin := time.Now()
+	term.typeKeys(ctrlQ)
+	term.waitForExit()
+	if took := time.Since(begin); took > 2*time.Second {
+		t.Errorf("quitting took %v", took)
+	}
+}

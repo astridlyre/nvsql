@@ -1,9 +1,9 @@
 ┌ sidebar ─────────┐┏ query ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│No connections yet│┃@                                                         ┃
-│                  │┃ab#                                                       ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
-│                  │┃                                                          ┃
+│No connections    │┃@                                                         ┃
+│yet. Add one to   │┃ab#                                                       ┃
+│~/.config/nvsql/co│┃                                                          ┃
+│nfig.toml, see    │┃                                                          ┃
+│nvsql --help.     │┃                                                          ┃
 │                  │┃                                                          ┃
 │                  │┃                                                          ┃
 │                  │┃                                                          ┃
@@ -21,4 +21,4 @@
 │                  │┃                                                          ┃
 │                  │┃                                                          ┃
 └──────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- QUERY 
+ QUERY  ctrl+w h/j/k/l/p move

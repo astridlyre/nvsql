@@ -1,6 +1,9 @@
 package app
 
-import "flat9.dev/nvsql/internal/screen"
+import (
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/screen"
+)
 
 // Event describes something that happened.
 //
@@ -10,8 +13,9 @@ type Event interface{ isEvent() }
 // Resized reports the terminal size in cells.
 type Resized struct{ Width, Height int }
 
-// KeyPressed reports a key, named as Bubble Tea names it.
-type KeyPressed struct{ Key string }
+// KeyPressed reports a key, named as Bubble Tea names it. Text is what it
+// types, if anything.
+type KeyPressed struct{ Key, Text string }
 
 // Pasted reports text pasted into the terminal.
 type Pasted struct{ Text string }
@@ -25,9 +29,36 @@ type EditorSplitsChanged struct{ Directions []string }
 // EditorExited reports that Neovim ended. Problem is empty after a normal quit.
 type EditorExited struct{ Problem string }
 
+// PasswordFound reports the stored password for a connection attempt.
+type PasswordFound struct {
+	ID       int
+	Password db.Secret
+}
+
+// PasswordMissing reports that none could be read. Problem is empty if there
+// simply is none.
+type PasswordMissing struct {
+	ID      int
+	Problem string
+}
+
+// ConnectionOpened reports that a connection attempt succeeded.
+type ConnectionOpened struct{ ID int }
+
+// ConnectionRefused reports that a connection attempt failed.
+type ConnectionRefused struct {
+	ID               int
+	Problem          string
+	PasswordRejected bool // another password might work
+}
+
 func (Resized) isEvent()             {}
 func (KeyPressed) isEvent()          {}
 func (Pasted) isEvent()              {}
 func (EditorRedrew) isEvent()        {}
 func (EditorSplitsChanged) isEvent() {}
 func (EditorExited) isEvent()        {}
+func (PasswordFound) isEvent()       {}
+func (PasswordMissing) isEvent()     {}
+func (ConnectionOpened) isEvent()    {}
+func (ConnectionRefused) isEvent()   {}

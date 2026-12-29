@@ -1,0 +1,141 @@
+// Package dbtest holds the tests that every database adapter must pass.
+package dbtest
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"flat9.dev/nvsql/internal/db"
+)
+
+// Subject is an adapter and what the tests need to exercise it.
+type Subject struct {
+	Adapter db.Adapter
+	// Good is a target that works.
+	Good db.Target
+	// Broken are targets that can't work, for reasons other than the password.
+	Broken map[string]db.Target
+}
+
+// Run checks an adapter against the contract in package db.
+func Run(t *testing.T, subject Subject) {
+	t.Run("description", func(t *testing.T) { Describes(t, subject.Adapter) })
+	t.Run("open, ping, close", subject.opens)
+	t.Run("wrong password", subject.rejectsPassword)
+	t.Run("broken targets", subject.reportsBroken)
+	t.Run("cancelled", subject.honoursCancel)
+}
+
+// Describes checks an adapter's description. It needs no database.
+func Describes(t *testing.T, adapter db.Adapter) {
+	description := adapter.Describe()
+	if description.Name == "" || description.Name != strings.ToLower(description.Name) {
+		t.Errorf("name %q should be lower case and not empty", description.Name)
+	}
+	// These have a meaning of their own in the config file.
+	seen := []string{"name", "adapter", "password", "setup", "auto_reconnect"}
+	for _, field := range description.Fields {
+		if field.Name == "" || slices.Contains(seen, field.Name) {
+			t.Errorf("field name %q is empty, reserved or used twice", field.Name)
+		}
+		seen = append(seen, field.Name)
+		if field.Default == "" {
+			continue
+		}
+		if field.Required {
+			t.Errorf("%s is required, so its default is never used", field.Name)
+		}
+		if _, err := strconv.Atoi(field.Default); field.Number && err != nil {
+			t.Errorf("%s: default %q is not a number", field.Name, field.Default)
+		}
+		if len(field.Choices) > 0 && !slices.Contains(field.Choices, field.Default) {
+			t.Errorf("%s: default %q is not one of %q", field.Name, field.Default, field.Choices)
+		}
+	}
+}
+
+func (s Subject) opens(t *testing.T) {
+	opening, opened := context.WithCancel(timeout(t))
+	session, err := s.Adapter.Open(opening, s.Good)
+	opened()
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	ctx := timeout(t) // the context given to Open is only for opening
+	if err := session.Ping(ctx); err != nil {
+		t.Errorf("Ping: %v", err)
+	}
+	if err := session.Close(); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+	if err := session.Ping(ctx); err == nil {
+		t.Error("Ping works after Close")
+	}
+	if err := session.Close(); err != nil {
+		t.Errorf("second Close: %v", err)
+	}
+}
+
+func (s Subject) rejectsPassword(t *testing.T) {
+	if !s.Adapter.Describe().Password {
+		t.Skip("takes no password")
+	}
+	const wrong = "certainly-not-the-password"
+	for _, password := range []string{wrong, ""} {
+		target := db.Target{Fields: maps.Clone(s.Good.Fields), Password: db.NewSecret(password)}
+		session, err := s.Adapter.Open(timeout(t), target)
+		if err == nil {
+			_ = session.Close()
+			t.Fatalf("a wrong password was accepted")
+		}
+		if !errors.Is(err, db.ErrPasswordRejected) {
+			t.Errorf("error %q is not ErrPasswordRejected", err)
+		}
+		if strings.Contains(err.Error(), wrong) {
+			t.Errorf("the error gives the password away: %v", err)
+		}
+	}
+}
+
+func (s Subject) reportsBroken(t *testing.T) {
+	for name, target := range s.Broken {
+		t.Run(name, func(t *testing.T) {
+			session, err := s.Adapter.Open(timeout(t), target)
+			if err == nil {
+				_ = session.Close()
+				t.Fatal("no error")
+			}
+			if errors.Is(err, db.ErrPasswordRejected) {
+				t.Errorf("blames the password: %v", err)
+			}
+			if strings.TrimSpace(err.Error()) == "" {
+				t.Error("the error says nothing")
+			}
+		})
+	}
+}
+
+func (s Subject) honoursCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	begin := time.Now()
+	if session, err := s.Adapter.Open(ctx, s.Good); err == nil {
+		_ = session.Close()
+		t.Error("Open ignores a cancelled context")
+	}
+	if took := time.Since(begin); took > time.Second {
+		t.Errorf("took %v to notice", took)
+	}
+}
+
+func timeout(t *testing.T) context.Context {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	t.Cleanup(cancel)
+	return ctx
+}
