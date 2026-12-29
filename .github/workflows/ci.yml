@@ -76,8 +76,8 @@ jobs:
           echo "$SHA256  nvim-linux-x86_64.tar.gz" | sha256sum --check
           tar --extract --gzip --file nvim-linux-x86_64.tar.gz
           echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
-      - name: Install the shells that nvsql completes in
-        run: sudo apt-get update && sudo apt-get install --yes zsh fish
+      - name: Install man, and the shells that nvsql completes in
+        run: sudo apt-get update && sudo apt-get install --yes man-db zsh fish
       - name: Test with the race detector
         env:
           CGO_ENABLED: "1" # the race detector needs it; nvsql doesn't

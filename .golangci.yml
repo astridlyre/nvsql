@@ -19,6 +19,7 @@ linters:
             - "**/internal/export/*.go"
             - "**/internal/grid/*.go"
             - "**/internal/keymap/*.go"
+            - "**/internal/manual/*.go"
             - "**/internal/screen/*.go"
             - "**/internal/sqltext/*.go"
             - "**/internal/theme/*.go"

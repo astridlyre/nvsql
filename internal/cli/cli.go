@@ -22,6 +22,8 @@ type (
 	ShowVersion struct{}
 	// ShowUsage prints the usage text.
 	ShowUsage struct{}
+	// ShowManual prints the manual page.
+	ShowManual struct{}
 	// ShowExampleConfig prints a config file with every setting.
 	ShowExampleConfig struct{}
 	// ShowExampleTheme prints a theme file to start from.
@@ -39,6 +41,7 @@ type (
 func (StartTUI) isCommand()          {}
 func (ShowVersion) isCommand()       {}
 func (ShowUsage) isCommand()         {}
+func (ShowManual) isCommand()        {}
 func (ShowExampleConfig) isCommand() {}
 func (ShowExampleTheme) isCommand()  {}
 func (SetPassword) isCommand()       {}
@@ -56,6 +59,7 @@ type option struct {
 // first one listed here wins.
 var options = []option{
 	{names: []string{"h", "help"}, help: "show this help", command: ShowUsage{}},
+	{names: []string{"man"}, help: "print the manual page; to read it: nvsql --man | man -l -", command: ShowManual{}},
 	{names: []string{"example-config"}, help: "print a config file with every setting", command: ShowExampleConfig{}},
 	{names: []string{"example-theme"}, help: "print a theme file to start from", command: ShowExampleTheme{}},
 	{names: []string{"version"}, help: "print the version", command: ShowVersion{}},
@@ -80,7 +84,7 @@ const (
 var commands = []command{
 	{"password set", connection, "store a connection's password in your keyring", func(name string) Command { return SetPassword{name} }},
 	{"password delete", connection, "remove it again", func(name string) Command { return DeletePassword{name} }},
-	{"completion", shell, "print a script for bash, zsh or fish; see the README", func(name string) Command { return PrintScript{scripts[name]} }},
+	{"completion", shell, "print a script that completes in bash, zsh or fish", func(name string) Command { return PrintScript{scripts[name]} }},
 }
 
 // Parse maps arguments (without the program name) to a Command.
@@ -136,15 +140,36 @@ func parseCommand(args []string) (Command, error) {
 	return nil, fmt.Errorf("unknown command %q", args[0])
 }
 
+// Entry is a command or an option, as people type it, with what it does.
+type Entry struct{ Typed, Help string }
+
+// Commands describes all commands.
+func Commands() []Entry {
+	list := make([]Entry, len(commands))
+	for i, c := range commands {
+		list[i] = Entry{c.words + " " + string(c.argument), c.help}
+	}
+	return list
+}
+
+// Options describes all options.
+func Options() []Entry {
+	list := make([]Entry, len(options))
+	for i, opt := range options {
+		list[i] = Entry{flagList(opt.names), opt.help}
+	}
+	return list
+}
+
 // Usage describes the command line. It has no trailing newline.
 func Usage() string {
 	lines := []string{"Usage: nvsql [options] [command]", "", "Without a command, nvsql opens its interface.", "", "Commands:"}
-	for _, c := range commands {
-		lines = append(lines, fmt.Sprintf("  %-29s  %s", c.words+" "+string(c.argument), c.help))
+	for _, c := range Commands() {
+		lines = append(lines, fmt.Sprintf("  %-29s  %s", c.Typed, c.Help))
 	}
 	lines = append(lines, "", "Options:")
-	for _, opt := range options {
-		lines = append(lines, fmt.Sprintf("  %-29s  %s", flagList(opt.names), opt.help))
+	for _, opt := range Options() {
+		lines = append(lines, fmt.Sprintf("  %-29s  %s", opt.Typed, opt.Help))
 	}
 	return strings.Join(lines, "\n")
 }

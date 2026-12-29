@@ -71,6 +71,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/export` | pure | Writes rows, and files of them, as JSON and CSV |
 | `internal/theme` | pure | Parses the theme, holds the built-in ones; its table of roles colours the panes and Neovim |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
+| `internal/manual` | pure | Writes the manual page from the tables of options, commands and keys |
 | `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
 | `internal/vimkey` | pure | Translates key names to Neovim notation |
 | `internal/ui` | pure | Renders state to text, places the cursor |
@@ -212,9 +213,10 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 
 ### Command line
 - `options` and `commands` in `internal/cli` drive parsing, the usage text and completion.
+- The manual page is made from the same tables, the example config and the functions that find our files. A test gives it to the real `man`, which must not complain, and looks for every entry in what it shows.
 - The scripts in `cli/scripts` know no commands: they call `nvsql __complete` with the words so far, and `cli.Suggestions` decides. So an installed script stays right after an update. Keep that call as it is, because old scripts use it.
 - It must write nothing but suggestions, not even if the config is broken: that would land in the line being typed.
-- A connection's name can hold anything. `TestShellsComplete` types into real shells and compares the arguments that arrive. Without zsh or fish it skips them, unless `NVSQL_REQUIRE_SHELLS` is set, as in CI.
+- A connection's name can hold anything. `TestShellsComplete` types into real shells and compares the arguments that arrive. Without zsh, fish or `man` the tests skip them, unless `NVSQL_REQUIRE_SHELLS` is set, as in CI.
 
 ## Style
 - **Data over code:** prefer a table that is looped over to a chain of branches. Options and key bindings are tables, and help text is generated from them.

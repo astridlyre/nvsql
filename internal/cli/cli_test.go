@@ -19,6 +19,7 @@ func TestParse(t *testing.T) {
 		{name: "short help", args: []string{"-h"}, want: ShowUsage{}},
 		{name: "help wins over version", args: []string{"--version", "--help"}, want: ShowUsage{}},
 		{name: "a flag set to false does nothing", args: []string{"--version=false"}, want: StartTUI{}},
+		{name: "manual", args: []string{"--man"}, want: ShowManual{}},
 		{name: "example config", args: []string{"--example-config"}, want: ShowExampleConfig{}},
 		{name: "example theme", args: []string{"--example-theme"}, want: ShowExampleTheme{}},
 		{name: "unknown flag", args: []string{"--nope"}, wantErr: "-nope"},

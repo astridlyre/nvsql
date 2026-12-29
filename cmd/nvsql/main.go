@@ -24,6 +24,7 @@ import (
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keyring"
 	"flat9.dev/nvsql/internal/logfile"
+	"flat9.dev/nvsql/internal/manual"
 	"flat9.dev/nvsql/internal/mysql"
 	"flat9.dev/nvsql/internal/sqlite"
 	"flat9.dev/nvsql/internal/theme"
@@ -81,6 +82,11 @@ func run(args []string, w world) error {
 		_, err = fmt.Fprintln(w.out, "nvsql", version)
 	case cli.ShowUsage:
 		_, err = fmt.Fprintln(w.out, cli.Usage())
+	case cli.ShowManual:
+		var page string
+		if page, err = manualPage(); err == nil {
+			_, err = fmt.Fprint(w.out, page)
+		}
 	case cli.ShowExampleConfig:
 		_, err = fmt.Fprint(w.out, config.Example)
 	case cli.ShowExampleTheme:
@@ -147,6 +153,29 @@ func loadTheme(path string, w world) (theme.Theme, error) {
 		return theme.Theme{}, fmt.Errorf("%s:\n%w", path, err)
 	}
 	return t, nil
+}
+
+// manualPage is the same for everyone, so it writes ~ for the home folder.
+func manualPage() (string, error) {
+	home := func(key string) string { return map[string]string{"HOME": "~"}[key] }
+	var files []manual.File
+	for _, file := range []struct {
+		path func(func(string) string) (string, error)
+		help string
+	}{
+		{config.Path, "the config file"},
+		{config.QueryDir, "the queries in the editor, a file for each connection"},
+		{config.SavedDir, "saved queries, a folder for each connection"},
+		{config.HistoryDir, "the statements that ran, unless history = false"},
+		{logfile.Path, "the log; it holds no statements and no passwords"},
+	} {
+		path, err := file.path(home)
+		if err != nil {
+			return "", err
+		}
+		files = append(files, manual.File{Path: path, Help: file.help})
+	}
+	return manual.Page(version, files), nil
 }
 
 // connections lists those in the config, for a shell. It has no place for a

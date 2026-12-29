@@ -10,8 +10,8 @@ func TestSuggestions(t *testing.T) {
 	for typed, want := range map[string]string{
 		"":                    "password completion",
 		"pass":                "password completion",
-		"-":                   "-h --help --example-config --example-theme --version",
-		"--ver":               "-h --help --example-config --example-theme --version",
+		"-":                   "-h --help --man --example-config --example-theme --version",
+		"--ver":               "-h --help --man --example-config --example-theme --version",
 		"password ":           "set delete",
 		"password s":          "set delete",
 		"password set ":       "work home",

@@ -79,6 +79,18 @@ func TestInformationNeedsNoConfig(t *testing.T) {
 	}
 }
 
+func TestManual(t *testing.T) {
+	f, err := runWith([]string{"--man"}, nil, "")
+	if err != nil || f.started != nil {
+		t.Fatalf("error %v, started %v", err, f.started)
+	}
+	for _, want := range []string{"nvsql dev", "/.config/nvsql/config.toml", "/.local/share/nvsql/queries", "/.local/share/nvsql/saved", "/.local/state/nvsql/history", "/.local/state/nvsql/nvsql.log"} {
+		if !strings.Contains(f.out.String(), want) {
+			t.Errorf("%s is missing", want)
+		}
+	}
+}
+
 // People redirect it into a file, so it has to work as it is.
 func TestExampleTheme(t *testing.T) {
 	f, err := runWith([]string{"--example-theme"}, nil, "")
