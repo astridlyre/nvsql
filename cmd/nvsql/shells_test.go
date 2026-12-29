@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -117,8 +118,9 @@ func openShell(t *testing.T, shell string) (io.Writer, *output, string) {
 	startup := startups[shell]
 	write(startup.file, startup.text, 0o600)
 
-	ctx, cancel := context.WithCancel(t.Context())
-	command := exec.CommandContext(ctx, "script", "-qfec", startup.command, "/dev/null")
+	// t.Context() ends before the cleanup, which needs script to be there.
+	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
+	command := exec.CommandContext(ctx, "script", "-qfec", "echo $$ > pid; exec "+startup.command, "/dev/null")
 	command.Dir = dir
 	command.Env = []string{
 		"HOME=" + dir, "ZDOTDIR=" + dir, "XDG_CONFIG_HOME=" + dir, "XDG_DATA_HOME=" + dir, "XDG_CACHE_HOME=" + dir, "XDG_STATE_HOME=" + dir,
@@ -134,9 +136,30 @@ func openShell(t *testing.T, shell string) (io.Writer, *output, string) {
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { cancel(); _ = command.Wait() })
+	t.Cleanup(func() {
+		// A shell that only loses its terminal still saves its history, into a folder
+		// that is being deleted. This way it can't, and script ends after it.
+		pid := shellIn(dir)
+		if pid > 0 {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+		stop := time.AfterFunc(5*time.Second, cancel)
+		defer stop.Stop()
+		_ = command.Wait()
+		cancel()
+		if pid <= 0 || syscall.Kill(pid, 0) == nil {
+			t.Errorf("the shell is still there: process %d", pid)
+		}
+	})
 	until(t, shown, "the prompt", func() bool { return strings.Contains(shown.String(), "READY") })
 	return keys, shown, dir
+}
+
+// shellIn returns the process of the shell, or 0 if it never started.
+func shellIn(dir string) int {
+	text, _ := os.ReadFile(filepath.Join(dir, "pid"))
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(text)))
+	return pid
 }
 
 func until(t *testing.T, shown *output, what string, done func() bool) {
