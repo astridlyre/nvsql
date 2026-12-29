@@ -151,7 +151,7 @@ These get you started:
 |                   | `ctrl+l`                     | load the names again                                 |
 |                   | `ctrl+c`                     | stop connecting                                      |
 | Results           | `enter`                      | show the whole row; `h` and `l` go to the next ones  |
-|                   | `esc`                        | go back to the table                                 |
+|                   | `esc` or `q`                 | go back to the table                                 |
 |                   | `y c`                        | copy the value                                       |
 |                   | `y j`                        | copy the row as JSON                                 |
 |                   | `y v`                        | copy the row as CSV; `y V` adds the column names     |

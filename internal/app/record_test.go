@@ -64,6 +64,8 @@ func TestWholeRow(t *testing.T) {
 		{"enter h", 0, 0, 0, true},
 		{"enter l l j ctrl+d", 2, 1, 6, true},
 		{"enter j j esc", 0, 1, 0, false},
+		{"enter j j q", 0, 1, 0, false},
+		{"enter q q j", 1, 0, 0, false}, // one too many does no harm
 		{"enter j l l esc j l", 2, 2, 0, false},
 		{"enter ctrl+w k ctrl+w j j", 0, 1, 1, true}, // still there when we come back
 	} {
@@ -119,9 +121,14 @@ func TestWholeRowGoesWithItsResult(t *testing.T) {
 	if got := texts(state); !InRecord(state) || !slices.Contains(got, "Other") {
 		t.Errorf("a step: %q", got)
 	}
-	state, _ = play(state, keys("esc"))
-	if InRecord(state) || KeyContext(state) != keymap.Detail {
-		t.Error("one esc goes one step back")
+	for _, key := range []string{"esc", "q"} {
+		back, _ := play(state, keys(key))
+		if InRecord(back) || KeyContext(back) != keymap.Detail {
+			t.Errorf("one %s goes one step back", key)
+		}
+		if back, _ = play(back, keys(key)); back.Detail.Open {
+			t.Errorf("the second %s closes the plan", key)
+		}
 	}
 }
 

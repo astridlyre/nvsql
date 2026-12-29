@@ -253,7 +253,7 @@ var Default = []Binding{
 	{In: []Context{Table}, Keys: []string{"i"}, Action: ShowIndexes, Help: "indexes", Hint: true},
 	{In: []Context{Table}, Keys: []string{"s"}, Action: ShowDefinition, Help: "create table", Hint: true},
 	{In: []Context{Routine}, Keys: []string{"s", "enter"}, Action: ShowDefinition, Help: "definition", Hint: true},
-	{In: []Context{Detail}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results", Hint: true},
+	{In: []Context{Detail}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back to results", Hint: true},
 	{In: tree, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results"},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
@@ -286,7 +286,7 @@ var Default = []Binding{
 	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
 
 	{In: tables, Keys: []string{"enter"}, Action: OpenRecord, Help: "whole row", Hint: true},
-	{In: []Context{Record}, Keys: []string{"esc"}, Action: CloseRecord, Help: "back", Hint: true},
+	{In: []Context{Record}, Keys: []string{"esc", "q"}, Action: CloseRecord, Help: "back", Hint: true},
 	{In: []Context{Record}, Keys: []string{"h", "left"}, Action: PreviousRow, Help: "other rows", Hint: true},
 	{In: []Context{Record}, Keys: []string{"l", "right"}, Action: NextRow, Help: "other rows", Hint: true},
 	{In: tables, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},
