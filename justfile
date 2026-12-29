@@ -45,3 +45,11 @@ test-db:
 # stop the throwaway MySQL and forget its data
 test-db-stop:
 	docker stop nvsql-test-mysql
+
+# try nvsql on an invented bookshop, apart from your own settings; needs test-db
+demo theme="dark":
+	./scripts/demo.sh {{theme}}
+
+# take the README's pictures on Hyprland; --annotate opens them in satty
+screenshots *args:
+	./scripts/screenshots.sh {{args}}
