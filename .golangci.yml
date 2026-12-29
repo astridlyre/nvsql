@@ -3,6 +3,7 @@ version: "2"
 linters:
   enable:
     - depguard
+    - exhaustive
     - gochecksumtype
   settings:
     depguard:
@@ -28,3 +29,9 @@ linters:
               desc: only internal/tui talks to Bubble Tea
             - pkg: flat9.dev/nvsql/internal/tui
               desc: pure packages must not import the shell
+            - pkg: flat9.dev/nvsql/internal/logfile
+              desc: pure packages must not import the shell
+            - pkg: log
+              desc: logging is I/O; the shell logs effects
+            - pkg: charm.land/log
+              desc: logging is I/O; the shell logs effects

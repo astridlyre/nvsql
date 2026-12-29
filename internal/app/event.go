@@ -5,11 +5,11 @@ package app
 //sumtype:decl
 type Event interface{ isEvent() }
 
-// Resize reports the terminal size in cells.
-type Resize struct{ Width, Height int }
+// Resized reports the terminal size in cells.
+type Resized struct{ Width, Height int }
 
-// Quit reports that the user asked to leave.
-type Quit struct{}
+// KeyPressed reports a key, named as Bubble Tea names it.
+type KeyPressed struct{ Key string }
 
-func (Resize) isEvent() {}
-func (Quit) isEvent()   {}
+func (Resized) isEvent()    {}
+func (KeyPressed) isEvent() {}

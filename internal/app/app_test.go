@@ -2,42 +2,106 @@ package app
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
-func TestUpdate(t *testing.T) {
-	start := State{Version: "test", Usage: "usage"}
-
+func TestKeys(t *testing.T) {
+	// Each case starts from New and names only what it expects to differ.
 	tests := []struct {
 		name        string
-		events      []Event
-		wantState   State
+		keys        string // separated by spaces
+		want        func(*State)
 		wantEffects []Effect
 	}{
-		{
-			name:      "the latest resize wins and the rest of the state is kept",
-			events:    []Event{Resize{Width: 80, Height: 24}, Resize{Width: 120, Height: 40}},
-			wantState: State{Version: "test", Usage: "usage", Width: 120, Height: 40},
-		},
-		{
-			name:        "quit asks the shell to exit and leaves the state alone",
-			events:      []Event{Resize{Width: 80, Height: 24}, Quit{}},
-			wantState:   State{Version: "test", Usage: "usage", Width: 80, Height: 24},
-			wantEffects: []Effect{Exit{}},
-		},
+		{name: "left goes to the sidebar", keys: "ctrl+w h", want: func(s *State) { s.Focus = Sidebar }},
+		{name: "right comes back", keys: "ctrl+w h ctrl+w l", want: func(*State) {}},
+		{name: "down shows the drawer and enters it", keys: "ctrl+w j", want: func(s *State) {
+			s.Focus, s.ResultsHidden = Results, false
+		}},
+		{name: "up leaves the drawer open", keys: "ctrl+w j ctrl+w k", want: func(s *State) { s.ResultsHidden = false }},
+		{name: "left works from the drawer too", keys: "ctrl+w j ctrl+w h", want: func(s *State) {
+			s.Focus, s.ResultsHidden = Sidebar, false
+		}},
+		{name: "no pane that way", keys: "ctrl+w k ctrl+w l", want: func(*State) {}},
+
+		{name: "nothing above, below or left of the sidebar", keys: "ctrl+w h ctrl+w k ctrl+w j ctrl+w h", want: func(s *State) { s.Focus = Sidebar }},
+
+		{name: "an unfinished sequence is remembered", keys: "ctrl+w", want: func(s *State) { s.PendingKeys = "ctrl+w" }},
+		{name: "a wrong key cancels it", keys: "ctrl+w x h", want: func(*State) {}},
+		{name: "escape cancels it", keys: "ctrl+w esc h", want: func(*State) {}},
+
+		{name: "hiding the drawer returns to the query", keys: "ctrl+w j ctrl+w q", want: func(*State) {}},
+		{name: "hiding the sidebar returns to the query", keys: "ctrl+w h ctrl+w q", want: func(s *State) { s.SidebarHidden = true }},
+		{name: "moving to a hidden sidebar shows it", keys: "ctrl+w h ctrl+w q ctrl+w h", want: func(s *State) { s.Focus = Sidebar }},
+		{name: "the query pane cannot be hidden", keys: "ctrl+w q", want: func(*State) {}},
+
+		{name: "zoom", keys: "ctrl+w h ctrl+w o", want: func(s *State) { s.Focus, s.Zoomed = Sidebar, true }},
+		{name: "zoom again restores", keys: "ctrl+w h ctrl+w o ctrl+w o", want: func(s *State) { s.Focus = Sidebar }},
+		{name: "moving away ends the zoom", keys: "ctrl+w h ctrl+w o ctrl+w l", want: func(*State) {}},
+		{name: "a move that goes nowhere keeps the zoom", keys: "ctrl+w h ctrl+w o ctrl+w h", want: func(s *State) {
+			s.Focus, s.Zoomed = Sidebar, true
+		}},
+		{name: "hiding a zoomed pane ends the zoom", keys: "ctrl+w h ctrl+w o ctrl+w q", want: func(s *State) { s.SidebarHidden = true }},
+
+		{name: "q jumps from the sidebar to the query", keys: "ctrl+w h q", want: func(*State) {}},
+		{name: "r jumps from the sidebar to the results and shows them", keys: "ctrl+w h r", want: func(s *State) {
+			s.Focus, s.ResultsHidden = Results, false
+		}},
+		{name: "e jumps from the results to the sidebar", keys: "ctrl+w j e", want: func(s *State) {
+			s.Focus, s.ResultsHidden = Sidebar, false
+		}},
+		{name: "q jumps from the results to the query", keys: "ctrl+w j q", want: func(s *State) { s.ResultsHidden = false }},
+		{name: "e shows a hidden sidebar", keys: "ctrl+w h ctrl+w q ctrl+w j e", want: func(s *State) {
+			s.Focus, s.ResultsHidden = Sidebar, false
+		}},
+		{name: "jumping away ends the zoom", keys: "ctrl+w h ctrl+w o q", want: func(*State) {}},
+		{name: "jumping to the focused pane keeps the zoom", keys: "ctrl+w h ctrl+w o e", want: func(s *State) {
+			s.Focus, s.Zoomed = Sidebar, true
+		}},
+		{name: "the query pane keeps e, q and r for the editor", keys: "e q r", want: func(*State) {}},
+
+		{name: "quit", keys: "ctrl+q", want: func(*State) {}, wantEffects: []Effect{Exit{}}},
+		{name: "ordinary keys do nothing", keys: "q h j enter", want: func(*State) {}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			state, effects := play(start, tt.events)
-			if !reflect.DeepEqual(state, tt.wantState) {
-				t.Errorf("state = %+v, want %+v", state, tt.wantState)
+			want := New()
+			tt.want(&want)
+
+			state, effects := play(New(), keys(tt.keys))
+			if state != want {
+				t.Errorf("state:\n got %+v\nwant %+v", state, want)
 			}
 			if !reflect.DeepEqual(effects, tt.wantEffects) {
 				t.Errorf("effects = %#v, want %#v", effects, tt.wantEffects)
 			}
 		})
 	}
+}
+
+// Terminals can resize at any moment, including halfway through a sequence.
+func TestResizeKeepsEverythingElse(t *testing.T) {
+	start, _ := play(New(), keys("ctrl+w j ctrl+w o ctrl+w"))
+	want := start
+	want.Width, want.Height = 120, 40
+
+	got, effects := play(start, []Event{Resized{Width: 80, Height: 24}, Resized{Width: 120, Height: 40}})
+	if got != want {
+		t.Errorf("state:\n got %+v\nwant %+v", got, want)
+	}
+	if effects != nil {
+		t.Errorf("effects = %#v, want none", effects)
+	}
+}
+
+func keys(sequence string) []Event {
+	var events []Event
+	for _, key := range strings.Fields(sequence) {
+		events = append(events, KeyPressed{Key: key})
+	}
+	return events
 }
 
 // play reduces events over a state, collecting every effect along the way.

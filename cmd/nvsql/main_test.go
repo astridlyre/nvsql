@@ -15,21 +15,21 @@ func TestRun(t *testing.T) {
 		name    string
 		args    []string
 		want    string
-		wantTUI bool
+		wantTUI app.State
 		wantErr bool
 	}{
 		{name: "version", args: []string{"--version"}, want: "nvsql dev\n"},
 		{name: "help", args: []string{"--help"}, want: usage},
 		{name: "unknown flag", args: []string{"--nope"}, want: usage, wantErr: true},
-		{name: "no arguments", wantTUI: true},
+		{name: "no arguments", wantTUI: app.New()},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out bytes.Buffer
-			started := false
-			startTUI := func(app.State) error {
-				started = true
+			var started app.State
+			startTUI := func(state app.State) error {
+				started = state
 				return nil
 			}
 
@@ -41,7 +41,7 @@ func TestRun(t *testing.T) {
 				t.Errorf("run() output = %q, want %q", out.String(), tt.want)
 			}
 			if started != tt.wantTUI {
-				t.Errorf("TUI started = %v, want %v", started, tt.wantTUI)
+				t.Errorf("TUI started with %+v, want %+v", started, tt.wantTUI)
 			}
 		})
 	}
