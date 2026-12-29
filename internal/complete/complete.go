@@ -306,7 +306,7 @@ func (s *suggester) name(kind Kind, name, detail string) {
 	if s.typed.quoted {
 		quote := s.typed.quote
 		item.Match = string(quote.Open) + name
-		item.Insert = inQuotes(name, quote)
+		item.Insert = quote.Around(name)
 		if s.closed {
 			item.Insert = item.Insert[:len(item.Insert)-1]
 		}
@@ -346,17 +346,7 @@ func (s *suggester) quote(name string) string {
 	if isPlain(name) && !slices.Contains(s.syntax.Keywords, strings.ToLower(name)) {
 		return name
 	}
-	for _, quote := range slices.Backward(s.syntax.Quotes) {
-		if quote.Names && quote.Open == quote.Close {
-			return inQuotes(name, quote)
-		}
-	}
-	return name
-}
-
-func inQuotes(name string, quote sqltext.Quote) string {
-	end := string(quote.Close)
-	return string(quote.Open) + strings.ReplaceAll(name, end, end+end) + end
+	return s.syntax.Quoted(name)
 }
 
 func isPlain(name string) bool {

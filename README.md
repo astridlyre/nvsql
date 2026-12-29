@@ -146,6 +146,7 @@ These get you started:
 |                   | `g` `enter`                  | run it, and show the plan with what really happened  |
 |                   | `ctrl+c`                     | cancel the running query or plan                     |
 | Sidebar           | `enter`                      | connect, or open and close                           |
+|                   | `p`                          | show a table's first rows; `esc` goes back           |
 |                   | `i`                          | show a table's indexes                               |
 |                   | `s`                          | show how something was created; `q` closes it        |
 |                   | `ctrl+l`                     | load the names again                                 |

@@ -183,6 +183,9 @@ func resultsSummary(state app.State) string {
 		}
 		return strings.Join(parts, "  ")
 	}
+	if run.Title != "" {
+		parts = append(parts, grid.Clean(run.Title))
+	}
 	switch {
 	case run.Status == app.Failed:
 		parts = append(parts, "failed")

@@ -1,24 +1,24 @@
 
-  Everywhere                 Results                 Tables
-  ctrl+c          cancel     enter  whole row        enter/l/h  open, close
-  ctrl+w h/j/k/l  move       h/l    left, right      i          indexes
-  ctrl+w p        back       0/$    first, last      s          create table
-  ctrl+w ?        all keys   y c    copy value       esc        back to results
-                             y j    copy as JSON     ctrl+l     refresh names
-  Outside the query          y v    copy as CSV
-  ctrl+w o  zoom             y V    CSV with names   Procedures, events
-  ctrl+w q  hide             e j    export JSON      s  definition
-  :         command line     e v    export CSV
-  ctrl+q    quit                                     Query
-                             Whole row               enter    run
-  Lists and results          esc  back               gK       explain
-  j/k            down, up    h/l  other rows         g enter  run and explain
-  g g            first
-  G              last        While a query runs      Definition
-  /              search      ctrl+c  cancel          q  close
-  n/N            matches
-  ctrl+d/ctrl+u  half page   Connections
-                             enter   connect
-                             ctrl+c  stop
-                             ctrl+l  refresh names
+  Everywhere                 Results                 Connections
+  ctrl+c          cancel     enter  whole row        enter   connect
+  ctrl+w h/j/k/l  move       h/l    left, right      ctrl+c  stop
+  ctrl+w p        back       0/$    first, last      esc     back to results
+  ctrl+w ?        all keys   y c    copy value       ctrl+l  refresh names
+                             y j    copy as JSON
+  Outside the query          y v    copy as CSV      Tables
+  ctrl+w o  zoom             y V    CSV with names   enter/l/h  open, close
+  ctrl+w q  hide             e j    export JSON      p          first rows
+  :         command line     e v    export CSV       i          indexes
+  ctrl+q    quit                                     s          create table
+                             Whole row               ctrl+l     refresh names
+  Lists and results          esc  back
+  j/k            down, up    h/l  other rows         Procedures, events
+  g g            first                               s  definition
+  G              last        While a query runs
+  /              search      ctrl+c  cancel          Query
+  n/N            matches                             enter    run
+  ctrl+d/ctrl+u  half page   Definition              gK       explain
+                             q  close                g enter  run and explain
+
+
  no connection   any key closes this

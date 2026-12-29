@@ -33,6 +33,8 @@ type Syntax struct {
 	// Reading are the statements that change nothing, by their first word or
 	// two, each with the words that make an exception of it.
 	Reading map[string][]string
+	// Browse reads all rows of <table>, in whatever order is quickest.
+	Browse string
 	// Explained are the statements that have a plan, by their first word.
 	Explained []string
 	// Measured are those that can also run to see how the plan works out.

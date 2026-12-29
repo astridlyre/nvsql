@@ -181,7 +181,8 @@ func (s Subject) listsSchema(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan struct{})
 	go func() { defer close(ended); _, _ = session.db.Run(ctx, s.Slow, plenty) }()
-	defer func() { cancel(); <-ended }()
+	stop := func() { cancel(); <-ended }
+	defer stop()
 	time.Sleep(100 * time.Millisecond)
 	begin := time.Now()
 	schema, err := lister.Schema(timeout(t))
@@ -208,6 +209,19 @@ func (s Subject) listsSchema(t *testing.T) {
 		columns = append(columns, column.Name)
 		if column.Type == "" || column.Type != strings.ToLower(column.Type) {
 			t.Errorf("type of %s is %q", column.Name, column.Type)
+		}
+	}
+	stop()
+	// Whatever is listed can be looked into, also under an awkward name.
+	session.must("insert into "+quoted+" values (7, 'x')", plenty)
+	for _, listed := range []db.Table{table, found[strings.ToLower(view)]} {
+		statement := s.Adapter.Describe().Syntax.Browsing(listed.Namespace, listed.Name)
+		if sqltext.Changes(statement, s.Adapter.Describe().Syntax) || !sqltext.Repeatable(statement, s.Adapter.Describe().Syntax) {
+			t.Errorf("%q should only read", statement)
+		}
+		result, err := session.db.Run(timeout(t), statement, plenty)
+		if err != nil || len(result.Rows) != 1 || len(result.Columns) != len(listed.Columns) || result.Rows[0][0].Text != "7" {
+			t.Errorf("%q: %+v, %v", statement, result, err)
 		}
 	}
 	if table.View || !reflect.DeepEqual(columns, []string{"id", "odd `name"}) {

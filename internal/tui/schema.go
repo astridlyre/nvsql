@@ -57,6 +57,7 @@ func (s *shell) inspect(effect app.Inspect) tea.Cmd {
 			answer.Result, err = inspector.Indexes(ctx, effect.Object)
 		case app.Definition:
 			answer.Text, err = inspector.Definition(ctx, effect.Object)
+		case app.Rows: // a query, which goes through RunQuery
 		}
 		if err != nil { // not logged, as it may quote the statement
 			return app.InspectionFailed{ID: effect.ID, Problem: err.Error()}

@@ -13,6 +13,7 @@ type Aspect string
 const (
 	Indexes    Aspect = "indexes"
 	Definition Aspect = "definition"
+	Rows       Aspect = "rows"
 )
 
 // Question is the last one about a table. It tells late answers apart.
@@ -57,6 +58,9 @@ func inspect(state State, aspect Aspect) (State, []Effect) {
 		return again, effects
 	}
 	object := db.Object{Namespace: node.Namespace, Kind: groupOf(node).kind, Name: node.Name}
+	if aspect == Rows {
+		return lookInto(state, object)
+	}
 	state.Asked = Question{ID: state.Asked.ID + 1, Node: node, Aspect: aspect}
 	effects := []Effect{Inspect{ID: state.Asked.ID, Connection: state.Connection.ID, Object: object, Aspect: aspect}}
 	if aspect == Indexes {
@@ -66,15 +70,10 @@ func inspect(state State, aspect Aspect) (State, []Effect) {
 	return state, effects
 }
 
-// openDetail makes room for the answer. The focus stays, so that the next table
-// is only a key away.
+// openDetail makes room for the answer.
 func openDetail(state State, object db.Object) State {
 	state.Detail = Detail{Open: true, Title: object.Name + "  indexes", From: Sidebar, Run: Run{ID: state.Asked.ID, Status: Running}}
-	state.ResultsHidden = false
-	if _, visible := insideOf(state, Results); !visible {
-		return focus(state, Results)
-	}
-	return state
+	return showResults(state)
 }
 
 // expectsDefinition says whether a definition may take the focus. If the user
@@ -118,10 +117,12 @@ func inspectionFailed(state State, event InspectionFailed) State {
 	return state
 }
 
-// closeDetail goes back to the last result. Without one the pane has nothing
-// left to show.
+// closeDetail goes back to what was in the results pane before.
 func closeDetail(state State) (State, []Effect) {
-	if !state.Detail.Open {
+	switch {
+	case !state.Detail.Open && state.Run.Title != "":
+		return endLook(state)
+	case !state.Detail.Open:
 		return state, nil
 	}
 	state, effects := stopPlanning(state)
@@ -129,8 +130,5 @@ func closeDetail(state State) (State, []Effect) {
 	if state.Run.Status != NotRun {
 		return state, effects
 	}
-	if state.Focus == Results {
-		state = focus(state, state.Detail.From)
-	}
-	return setHidden(state, Results, true), effects
+	return hideResults(state, state.Detail.From), effects
 }

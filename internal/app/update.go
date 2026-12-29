@@ -93,8 +93,11 @@ func handle(state State, event Event) (State, []Effect) {
 			return focus(state, Sidebar), nil
 		}
 	case RowsCounted:
-		if state.Run.ID == event.Run {
+		switch event.Run {
+		case state.Run.ID:
 			state.Run.Total = event.Rows
+		case state.Behind.ID:
+			state.Behind.Total = event.Rows
 		}
 	case FoldersListed:
 		return foldersListed(state, event), nil
@@ -256,6 +259,9 @@ func KeyContext(state State) keymap.Context {
 		if state.Run.active() {
 			return keymap.Waiting
 		}
+		if state.Run.Title != "" {
+			return keymap.Looking
+		}
 		return keymap.Grid
 	case state.Editor.Status != EditorRunning:
 		return keymap.Stopped
@@ -341,6 +347,8 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return openNode(state), nil
 	case keymap.Close:
 		return closeNode(state), nil
+	case keymap.ShowRows:
+		return inspect(state, Rows)
 	case keymap.ShowIndexes:
 		return inspect(state, Indexes)
 	case keymap.ShowDefinition:

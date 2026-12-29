@@ -28,6 +28,7 @@ const (
 // Run is the last query and what came of it.
 type Run struct {
 	ID         int    // tells the answers to different queries apart
+	Title      string // of a look into a table; empty for what the user ran
 	Profile    string // the connection it ran on
 	Connection int    // its ID
 	Statement  string
@@ -64,15 +65,9 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	if place.Buffer != 0 {
 		place.At += start
 	}
-	switch {
-	case state.Run.active():
-		state.Notice = "A query is still running. ctrl+c cancels it."
-		return state, nil
-	case state.Planning.Active && state.Planning.Connection == state.Connection.ID:
-		state.Notice = "A plan is still being made. ctrl+c cancels it."
-		return state, nil
-	case state.Exporting.Active && state.Exporting.Connection == state.Connection.ID:
-		state.Notice = "An export is still running. ctrl+c cancels it."
+	switch reason := occupied(state); {
+	case reason != "":
+		state.Notice = reason
 		return state, nil
 	case !state.Connection.familiar():
 		state.Notice = "Not connected. Choose a connection in the sidebar."
@@ -91,9 +86,24 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	return run(state, statement, place)
 }
 
+// occupied says what keeps the session from running something, or "".
+func occupied(state State) string {
+	switch {
+	case state.Run.active():
+		return "A query is still running. ctrl+c cancels it."
+	case state.Planning.Active && state.Planning.Connection == state.Connection.ID:
+		return "A plan is still being made. ctrl+c cancels it."
+	case state.Exporting.Active && state.Exporting.Connection == state.Connection.ID:
+		return "An export is still running. ctrl+c cancels it."
+	}
+	return ""
+}
+
 func run(state State, statement string, place Place) (State, []Effect) {
 	state.ResultsHidden, state.Detail.Open = false, false
-	state.Run = Run{ID: state.Run.ID + 1, Profile: currentProfile(state).Name, Connection: state.Connection.ID, Statement: statement, Place: place, Status: Running}
+	state.Runs++
+	state.Behind = Run{}
+	state.Run = Run{ID: state.Runs, Profile: currentProfile(state).Name, Connection: state.Connection.ID, Statement: statement, Place: place, Status: Running}
 	return state, []Effect{RunQuery{ID: state.Run.ID, Connection: state.Connection.ID, Statement: statement, Limit: queryLimit}}
 }
 

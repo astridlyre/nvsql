@@ -273,3 +273,16 @@ func TestNotesStandOut(t *testing.T) {
 		t.Errorf("got\n%q\nwithout notes\n%q", noted, bare)
 	}
 }
+
+// A look into a table says so, and how to get back.
+func TestLookSaysWhatItIs(t *testing.T) {
+	state := app.State{Width: 100, Height: 20, Focus: app.Results, Run: app.Run{ID: 2, Title: "evil\x1b[2J", Status: app.Succeeded, Result: people, Widths: grid.Widths(people)}}
+	got := plain(Render(state))
+	if !strings.Contains(got, grid.Clean(state.Run.Title)+"  ") || !strings.Contains(got, "esc back to results") || !strings.Contains(got, "y copy") {
+		t.Errorf("got\n%s", got)
+	}
+	state.Run.Status = app.Running // what is loading?
+	if got := plain(Render(state)); !strings.Contains(got, "evil") {
+		t.Errorf("while loading:\n%s", got)
+	}
+}

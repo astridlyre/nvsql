@@ -225,3 +225,18 @@ func TestMistakeEndToEnd(t *testing.T) {
 	term.typeKeys("ccselect 1" + esc)
 	term.wait("the message to go", func(screen string) bool { return !strings.Contains(screen, "Unknown") })
 }
+
+func TestLookIntoATable(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys("iselect 1;\x1b\r")
+	term.wait("the user's query", fake.saw("run select 1"))
+	term.waitFor("hello")
+	term.typeKeys(ctrlW + "h" + "/locked\r")
+	term.waitFor("p first rows")
+	term.typeKeys("p")
+	term.wait("the look", fake.saw("run select * from main.locked"))
+	term.waitFor("locked  1 row")
+	term.typeKeys("\x1b")
+	term.wait("the user's result", func(screen string) bool { return strings.Contains(screen, "─ 1 row") })
+}

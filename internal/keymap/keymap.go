@@ -12,6 +12,8 @@ type Context string
 const (
 	// Grid is the pane with the rows of a result.
 	Grid Context = "grid"
+	// Looking is the same for a table the user looks into from the sidebar.
+	Looking Context = "looking"
 	// Waiting is the same pane while a query runs.
 	Waiting Context = "waiting"
 	// Detail is the same pane while it shows something about a table.
@@ -76,6 +78,7 @@ const (
 	Toggle           Action = "toggle"
 	Open             Action = "open"
 	Close            Action = "close"
+	ShowRows         Action = "show rows"
 	ShowIndexes      Action = "show indexes"
 	ShowDefinition   Action = "show definition"
 	CloseDetail      Action = "close detail"
@@ -196,11 +199,11 @@ var sections = []struct {
 	{"Results", []Context{Grid}},
 	{"Whole row", []Context{Record}},
 	{"While a query runs", []Context{Waiting}},
+	{"Definition", []Context{Reading}},
 	{"Connections", []Context{List}},
 	{"Tables", []Context{Table}},
 	{"Procedures, events", []Context{Routine}},
 	{"Query", []Context{Query}},
-	{"Definition", []Context{Reading}},
 }
 
 // group collects the keys that share a prefix and a description.
@@ -235,13 +238,13 @@ func entries(groups []group, separator string) []Entry {
 
 var (
 	// panels are the panes outside the editor.
-	panels = []Context{Grid, Detail, Record, Waiting, List, Branch, Table, Routine}
+	panels = []Context{Grid, Looking, Detail, Record, Waiting, List, Branch, Table, Routine}
 	// lists are the panes with something to move through.
-	lists = []Context{List, Branch, Table, Routine, Grid, Detail, Record}
+	lists = []Context{List, Branch, Table, Routine, Grid, Looking, Detail, Record}
 	// tables are the panes with columns.
-	tables = []Context{Grid, Detail}
+	tables = []Context{Grid, Looking, Detail}
 	// rows are the panes with rows of a table.
-	rows = []Context{Grid, Detail, Record}
+	rows = []Context{Grid, Looking, Detail, Record}
 	// tree is the sidebar, below a connection.
 	tree = []Context{Branch, Table, Routine}
 	// nodes is the part of it that opens and closes.
@@ -249,7 +252,7 @@ var (
 	// typing are the prompts with a cursor.
 	typing = []Context{Naming, Searching}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Detail, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
+	moving = []Context{Grid, Looking, Detail, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
@@ -260,11 +263,12 @@ var Default = []Binding{
 	{In: nodes, Keys: []string{"enter"}, Action: Toggle, Help: "open, close", Hint: true},
 	{In: nodes, Keys: []string{"l", "right"}, Action: Open, Help: "open, close"},
 	{In: tree, Keys: []string{"h", "left"}, Action: Close, Help: "open, close"},
+	{In: []Context{Table}, Keys: []string{"p"}, Action: ShowRows, Help: "first rows", Hint: true},
 	{In: []Context{Table}, Keys: []string{"i"}, Action: ShowIndexes, Help: "indexes", Hint: true},
 	{In: []Context{Table}, Keys: []string{"s"}, Action: ShowDefinition, Help: "create table", Hint: true},
 	{In: []Context{Routine}, Keys: []string{"s", "enter"}, Action: ShowDefinition, Help: "definition", Hint: true},
-	{In: []Context{Detail}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back to results", Hint: true},
-	{In: tree, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results"},
+	{In: []Context{Looking, Detail}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back to results", Hint: true},
+	{In: []Context{List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results"},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: true},
@@ -272,7 +276,7 @@ var Default = []Binding{
 	{In: []Context{Query}, Keys: []string{"g enter"}, Action: MeasureStatement, Help: "run and explain", Inside: true},
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: true},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
-	{In: []Context{Query, Reading, Grid, Detail, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query, Reading, Grid, Looking, Detail, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},

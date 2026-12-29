@@ -146,7 +146,7 @@ func trying(c Connection) bool {
 func giveUp(state State) (State, []Effect) {
 	c := state.Connection
 	if !trying(c) {
-		return state, nil
+		return cancelQuery(state) // the focus stays here while a table loads
 	}
 	stopped := Connection{ID: c.ID, Profile: c.Profile}
 	if c.Reopening || c.Status == Dropped {

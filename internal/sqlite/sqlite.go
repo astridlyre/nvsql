@@ -29,6 +29,7 @@ var syntax = sqltext.Syntax{
 	Snippets:     snippets,
 	Reshaping:    reshaping,
 	Reading:      reading,
+	Browse:       "select * from <table>",
 	Explained:    explained,
 }
 

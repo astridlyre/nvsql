@@ -40,7 +40,7 @@ func (f *fakeDB) saw(event string) func(string) bool {
 }
 
 func (f *fakeDB) Describe() db.Description {
-	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Reading: map[string][]string{"many": nil, "slowly": nil, "select": nil}, Explained: []string{"select"}, Measured: []string{"select"}}}
+	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Browse: "select * from <table>", Reading: map[string][]string{"many": nil, "slowly": nil, "select": nil}, Explained: []string{"select"}, Measured: []string{"select"}}}
 }
 
 func (f *fakeDB) Open(ctx context.Context, target db.Target) (db.Session, error) {

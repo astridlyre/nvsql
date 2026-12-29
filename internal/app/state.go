@@ -48,6 +48,8 @@ type State struct {
 
 	QueryDir string // where each connection's queries are kept
 	Run      Run
+	Behind   Run // the result that a look into a table covers
+	Runs     int // so far; the number is the ID of the last
 	Detail   Detail
 	Record   Record // of either
 	Search   Search
