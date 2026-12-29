@@ -227,6 +227,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - Define interfaces where they are used, and keep them small. Wrap errors with `%w` and context.
 
 ## Testing
+- A test must not build anything: in CI nothing is cached for that, and it takes the time from tests that measure theirs. `TestMain` in `cmd/nvsql` shows how a test program can stand in for nvsql.
 - `app`: play a list of keys or events, then compare the resulting state and effects.
 - Rules that must hold everywhere, such as "panes never overlap", are tested across many inputs, not a few examples.
 - `ui`: golden files in `testdata/`. After an intended change run `go test ./internal/ui -update` and review the diff.

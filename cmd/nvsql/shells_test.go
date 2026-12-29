@@ -23,16 +23,27 @@ var names = []string{
 	"me@host", `back\slash`, "*", "~home", "#1", "ünï", "&bg", "%s", "!x", "a|b", "[ab]", "{c,d}", "<in", "-dash",
 }
 
+// TestMain lets the shells run this test program as nvsql. Building nvsql for them
+// would take minutes where nothing is cached, and slow down all other tests.
+func TestMain(m *testing.M) {
+	if os.Getenv("NVSQL_TEST_AS_NVSQL") != "" {
+		main()
+		return
+	}
+	os.Exit(m.Run())
+}
+
 // startups are the files each shell reads first, and how to start it so that it
-// reads only those. READY says that it is listening.
+// reads only those: with -d, zsh leaves out those of the system, which may ask something.
+// READY says that it is listening.
 var startups = map[string]struct {
 	file, text string
 	command    string
 }{
 	"bash": {"rc", "PS1='READY '\nbind 'set enable-bracketed-paste off'\nsource <($HOME/real completion bash)\n", "bash --rcfile rc -i"},
-	"zsh":  {".zshrc", "PS1='READY '\nautoload -Uz compinit && compinit -u -D\nsource <($HOME/real completion zsh)\n", "zsh -i"},
+	"zsh":  {".zshrc", "PS1='READY '\nautoload -Uz compinit && compinit -u -D\nsource <($HOME/real completion zsh)\n", "zsh -d -i"},
 	// The same script, as a file that zsh loads once it is needed.
-	"zsh folder": {".zshrc", "PS1='READY '\nmkdir -p $HOME/lazy\n$HOME/real completion zsh > $HOME/lazy/_nvsql\nfpath=($HOME/lazy $fpath)\nautoload -Uz compinit && compinit -u -D\n", "zsh -i"},
+	"zsh folder": {".zshrc", "PS1='READY '\nmkdir -p $HOME/lazy\n$HOME/real completion zsh > $HOME/lazy/_nvsql\nfpath=($HOME/lazy $fpath)\nautoload -Uz compinit && compinit -u -D\n", "zsh -d -i"},
 	"fish":       {"fish/config.fish", "function fish_prompt; echo 'READY '; end\nset -g fish_greeting\nset -g fish_autosuggestion_enabled 0\n$HOME/real completion fish | source\n", "fish -i"},
 }
 
@@ -89,9 +100,12 @@ func openShell(t *testing.T, shell string) (io.Writer, *output, string) {
 			t.Fatal(err)
 		}
 	}
-	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", filepath.Join(dir, "real"), ".").CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, out)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
 	}
+	// With the race detector a program waits a second before it exits.
+	write("real", "#!/bin/sh\nGORACE=atexit_sleep_ms=0 NVSQL_TEST_AS_NVSQL=1 exec '"+self+"' \"$@\"\n", 0o700)
 	var config strings.Builder
 	for _, name := range names {
 		config.WriteString("[[connections]]\nadapter = \"sqlite\"\nfile = \"x\"\nname = " + strconv.Quote(name) + "\n")
