@@ -180,6 +180,14 @@ func TestConnectionNews(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, got, tt.want)
 		}
 	}
+	partial := app.State{Connection: app.Connection{Status: app.Connected}, Schema: db.Schema{Partial: true}}
+	if got := sidebarNews(partial); got != "Not all tables are listed: there are too many" {
+		t.Errorf("too many tables: %q", got)
+	}
+	partial.Connection = app.Connection{Status: app.Dropped, Problem: "gone"}
+	if got := sidebarNews(partial); got != "gone" {
+		t.Errorf("a lost connection matters more: %q", got)
+	}
 	setup := app.State{Connection: app.Connection{Status: app.Connecting}, Profiles: []config.Profile{{Setup: config.Setup{Command: "ssh"}}}}
 	if got := sidebarNews(setup); got != "Running the setup command, ctrl+c stops" {
 		t.Errorf("setup: %q", got)

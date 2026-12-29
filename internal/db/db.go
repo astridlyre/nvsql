@@ -79,6 +79,7 @@ type Schema struct {
 	Others  string // a heading for the other namespaces, if there can be any
 	Tables  []Table
 	Objects []Object // what there is besides tables and views
+	Partial bool     // there is more, but too much to load
 }
 
 // ObjectKind is the kind of a thing with a name and a definition. It reads as

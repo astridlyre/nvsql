@@ -9,6 +9,17 @@ local opening = false -- what we close ourselves doesn't count
 local created -- the newest buffer, until it is entered
 local replacements = {} -- by buffer: the one Neovim made to take its place
 
+-- Cropped to one line, because Neovim stops for an Enter after a longer message.
+-- Shown a moment later, because leaving insert mode clears that line.
+local function warn(text)
+  vim.schedule(function()
+    while vim.fn.strdisplaywidth(text) > vim.v.echospace and text ~= '' do
+      text = vim.fn.strcharpart(text, 0, vim.fn.strchars(text) - 1)
+    end
+    vim.notify(text, vim.log.levels.WARN)
+  end)
+end
+
 local function run(text, cursor, selected)
   vim.rpcnotify(channel, 'nvsql_run', text, cursor, selected)
 end
@@ -39,7 +50,7 @@ local function save(buffer)
     return
   end
   if stamp(buffer) ~= stamps[buffer] then
-    vim.notify('Not saved: the file has changed. :w! keeps yours, :e! takes the other.', vim.log.levels.WARN)
+    warn('Not saved: file changed. :w! yours, :e! theirs')
     return
   end
   vim.api.nvim_buf_call(buffer, function()
@@ -86,7 +97,7 @@ local function saveCopy(buffer)
   if vim.fn.writefile(lines, copy) ~= 0 then
     return false
   end
-  vim.notify('Changed elsewhere too. Yours: ' .. vim.fs.basename(copy), vim.log.levels.WARN)
+  warn('Kept as ' .. vim.fs.basename(copy))
   return true
 end
 

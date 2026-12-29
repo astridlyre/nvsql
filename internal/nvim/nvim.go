@@ -69,7 +69,8 @@ type Setup struct {
 }
 
 // Editor is a running Neovim. Input, Paste and Resize never block, and arrive
-// in the order they were called.
+// in the order they were called. A nil Editor, one that failed to start, ignores
+// them.
 type Editor struct {
 	process  *exec.Cmd
 	rpc      *rpc.Endpoint
@@ -150,6 +151,9 @@ func opaque([]byte) (any, error) { return nil, nil }
 // notify queues a request and does not wait for the answer. While Neovim sits
 // at a prompt it answers nothing but key presses, so waiting would lock up.
 func (e *Editor) notify(method string, args ...any) {
+	if e == nil {
+		return
+	}
 	e.requests.add(func() { _ = e.rpc.Notify(method, args...) }) // a failure shows up as an exit
 }
 
@@ -157,6 +161,9 @@ func (e *Editor) notify(method string, args ...any) {
 // Neovim takes in keys before it gets to other requests. It doesn't hold them
 // for long: a prompt may be waiting for one.
 func (e *Editor) finish(method string, args ...any) {
+	if e == nil {
+		return
+	}
 	e.requests.add(func() {
 		call := e.rpc.Go(method, nil, nil, args...)
 		select {

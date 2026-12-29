@@ -178,9 +178,7 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 		s.offerCompletions(effect)
 	case app.OpenQueries:
 		s.log(effect)
-		if s.editor != nil { // it may have failed to start just now
-			s.editor.OpenQueries(effect.Path)
-		}
+		s.editor.OpenQueries(effect.Path)
 	case app.RunQuery:
 		s.log(effect)
 		return s.runQuery(effect)

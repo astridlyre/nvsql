@@ -164,6 +164,9 @@ Neovim's own keys work in the query pane, so `:qa` quits as well.
 - It shows the first 1,000 rows of a result, and counts the rest if that takes
   less than 10 seconds. To turn the counting off, put `count_rows = false` at the
   top of the config, or in a single connection.
+- On a server with more than 200,000 columns not all tables are listed, and the
+  sidebar says so. Your current database comes first: `use` another one and press
+  `ctrl+l` in the sidebar to see its tables.
 - An export has all rows. To get them it runs the statement again, but never one
   that may change something: then you get the rows you see.
 - Copying uses `wl-copy`, `xclip`, `xsel` or `pbcopy`. Without one, for example
@@ -178,9 +181,17 @@ just run         # run it from the source
 just test        # skips the MySQL tests if there is no test database
 just test-db     # start a throwaway MySQL in Docker, on port 3399
 just test-all    # all tests; needs that database
+just test-race   # the same with the race detector; needs a C compiler
 just lint        # needs golangci-lint
 ```
+
+GitHub runs the linter and `just test-race` for every pull request, on the oldest
+Neovim we support and on a current one.
 
 The core is pure: a function takes the state and an event, and returns the next
 state and what to do. [CLAUDE.md](CLAUDE.md) explains the architecture and how
 features are built.
+
+## Licence
+
+[MIT](LICENSE)

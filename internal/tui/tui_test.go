@@ -110,6 +110,9 @@ func openNeovim(t *testing.T) *terminal {
 
 func (term *terminal) typeKeys(bytes string) { _, _ = term.keyboard.Write([]byte(bytes)) }
 
+// patience only matters to a test that fails, or on a very busy machine.
+const patience = 10 * time.Second
+
 func (term *terminal) waitFor(want string) {
 	term.t.Helper()
 	term.wait(want, func(screen string) bool { return strings.Contains(screen, want) })
@@ -117,7 +120,7 @@ func (term *terminal) waitFor(want string) {
 
 func (term *terminal) wait(what string, ok func(screen string) bool) {
 	term.t.Helper()
-	for deadline := time.Now().Add(4 * time.Second); !ok(term.screen.String()); time.Sleep(3 * time.Millisecond) {
+	for deadline := time.Now().Add(patience); !ok(term.screen.String()); time.Sleep(3 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			term.t.Fatalf("never saw %s:\n%s", what, term.screen.String())
 		}
@@ -131,7 +134,7 @@ func (term *terminal) waitForExit() {
 		if err != nil {
 			term.t.Fatalf("Run() error = %v", err)
 		}
-	case <-time.After(4 * time.Second):
+	case <-time.After(patience):
 		term.t.Fatalf("did not exit:\n%s", term.screen.String())
 	}
 }
@@ -239,7 +242,7 @@ func TestLogsHoldNoTypedText(t *testing.T) {
 // human pace. TestSplitsAreReported covers the reports themselves.
 func TestSplitsComeBeforePanes(t *testing.T) {
 	term := openNeovim(t)
-	pause := func() { time.Sleep(50 * time.Millisecond) }
+	pause := func() { time.Sleep(300 * time.Millisecond) }
 	for _, keys := range []string{":vsplit left.sql\r", ctrlW + "l", ctrlW + "h"} {
 		term.typeKeys(keys)
 		pause()
@@ -325,4 +328,24 @@ func TestPaletteColoursByDefault(t *testing.T) {
 		cell := term.screen.emulator.CellAt(26, 22)
 		return cell != nil && cell.Style.Fg == ansi.Red
 	})
+}
+
+// Neovim may fail to start, and whatever the core sends before it hears of that
+// must not crash the app.
+func TestNoEditorToTalkTo(t *testing.T) {
+	sh := &shell{config: Config{Logger: slog.New(slog.DiscardHandler), Editor: []string{"/no/such/editor"}}}
+	sh.perform(app.StartEditor{Size: app.Size{Width: 10, Height: 10}})
+	for _, effect := range []app.Effect{
+		app.SendKeys{Keys: "x"}, app.PasteText{Text: "x"}, app.ResizeEditor{Size: app.Size{Width: 9, Height: 9}},
+		app.OpenQueries{Path: "x.sql"}, app.ShowDefinition{Name: "x", Text: "x"}, app.OfferCompletions{ID: 1},
+	} {
+		t.Run(fmt.Sprintf("%T", effect), func(t *testing.T) {
+			defer func() {
+				if problem := recover(); problem != nil {
+					t.Error(problem)
+				}
+			}()
+			sh.perform(effect)
+		})
+	}
 }

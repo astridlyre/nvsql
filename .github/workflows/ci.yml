@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CGO_ENABLED: "0" # as in the justfile: this also proves that we need no cgo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - run: go vet ./...
+      - uses: golangci/golangci-lint-action@8f25b365ccfb0031033010d663245469e2b1e7f7 # v10.0.0
+        with:
+          version: v2.16.0
+
+  test:
+    name: test (Neovim ${{ matrix.neovim.version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        neovim:
+          # The oldest one that the docs promise, and a current one.
+          - version: v0.12.0
+            sha256: 160b69125defb16e60b283b69be112fd4850d67ac8f9a752328c20ad43ec34af
+          - version: v0.13.0
+            sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
+    services:
+      mysql: # the same as "just test-db"
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: nvsql-test
+          MYSQL_DATABASE: nvsql_test
+        ports:
+          - 127.0.0.1:3399:3306
+        options: >-
+          --tmpfs /var/lib/mysql
+          --health-cmd "mysqladmin ping --protocol=tcp --user=root --password=nvsql-test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install Neovim
+        env:
+          VERSION: ${{ matrix.neovim.version }}
+          SHA256: ${{ matrix.neovim.sha256 }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --remote-name \
+            "https://github.com/neovim/neovim/releases/download/$VERSION/nvim-linux-x86_64.tar.gz"
+          echo "$SHA256  nvim-linux-x86_64.tar.gz" | sha256sum --check
+          tar --extract --gzip --file nvim-linux-x86_64.tar.gz
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Test with the race detector
+        env:
+          CGO_ENABLED: "1" # the race detector needs it; nvsql doesn't
+          NVSQL_REQUIRE_DB: "1"
+        run: go test -race -count=1 ./...

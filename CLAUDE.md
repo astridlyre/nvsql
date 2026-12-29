@@ -81,6 +81,7 @@ Create a package only when a test needs it.
 - Never wait for Neovim to answer on the UI goroutine. At a "Press ENTER" prompt it answers nothing but key presses.
 - Neovim reports its splits, so `app.Update` can decide by itself whether `ctrl+w h` moves inside Neovim or to the next pane.
 
+- A message in Neovim must fit on one line (`warn` in `queries.lua`). After a longer one Neovim waits for Enter and does nothing else.
 - `queries.lua` decides what Enter means: only Neovim knows whether it is in the command-line window. It sends the text; `app` picks the statement and runs it.
 - Keys overtake other requests. Send a request that later keys depend on with `finish`, not `notify`.
 
@@ -91,7 +92,7 @@ Create a package only when a test needs it.
 - `complete.lua` is a language server inside Neovim that only passes messages: text and cursor out, suggestions back. `complete.At` decides everything. It gets half-written SQL, so it must never need a statement to be valid.
 - Every request gets an answer, if only an empty one, because Neovim waits for it.
 - The menu opens by itself, so suggest nothing where no name can follow. The first one is selected for `ctrl+y`, but Enter must stay a new line.
-- Names come from `db.Lister`, which is optional and must not wait for a running query. They load on connect, on `ctrl+l` in the sidebar, and after the statements in `Syntax.Reshaping`.
+- Names come from `db.Lister`, which is optional and must not wait for a running query. `Schema.Partial` means that there were too many to load them all, and the sidebar says so. They load on connect, on `ctrl+l` in the sidebar, and after the statements in `Syntax.Reshaping`.
 - Test the menu at a human pace too. While a menu is open Neovim takes other paths than for a burst of keys.
 
 ### Theme
@@ -175,6 +176,6 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - The theme is light or dark, like the terminal's background; `theme = "terminal"` takes every colour from its palette. Exact colours belong in `light.toml` and `dark.toml`, never in the code.
 
 ## Commands
-`just run [args]`, `just test`, `just test-all`, `just lint`, `just build`, `just test-db`, `just test-db-stop`.
+`just run [args]`, `just test`, `just test-all`, `just test-race`, `just lint`, `just build`, `just test-db`, `just test-db-stop`.
 
-The project is cgo-free: the justfile sets `CGO_ENABLED=0`. Set it yourself when running `go` directly on a machine without C headers. (`go test -race` does need cgo.)
+The project is cgo-free: the justfile sets `CGO_ENABLED=0`. Set it yourself when running `go` directly on a machine without C headers. (`go test -race` does need cgo: use `just test-race`. Run it after touching goroutines; CI runs it too, on two versions of Neovim.)

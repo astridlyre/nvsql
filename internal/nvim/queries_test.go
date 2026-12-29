@@ -99,9 +99,7 @@ func TestQueriesAreSaved(t *testing.T) {
 	}
 
 	// Another nvsql may have the same file open. Don't overwrite its work.
-	if err := os.WriteFile(first, []byte("from elsewhere\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	s.changeElsewhere(first, "from elsewhere\n")
 	s.Input("onew<Esc>")
 	s.waitFor("a warning", func() bool { return strings.Contains(strings.Join(rows(s.screen), "\n"), "changed") })
 	if got := read(first); got != "from elsewhere\n" {
@@ -255,6 +253,17 @@ func (s *session) buffers() string {
 	return list
 }
 
+// changeElsewhere writes a file as another program would, once Neovim is done
+// with saving it: a file that changes between its write and its look at the
+// time would pass for its own.
+func (s *session) changeElsewhere(path, text string) {
+	s.t.Helper()
+	s.buffers() // it answers when it has finished what it was doing
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
 func (s *session) quits() bool {
 	s.Input(`<C-\><C-n>:q<CR>`)
 	select {
@@ -324,9 +333,7 @@ func TestSwitchingKeepsBothVersions(t *testing.T) {
 	s.OpenQueries(first)
 	s.Input("iselect 1;<Esc>")
 	s.waitForUnlocked("the query", func() bool { return read(first) == "select 1;\n" }, &[]string{})
-	if err := os.WriteFile(first, []byte("theirs\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	s.changeElsewhere(first, "theirs\n")
 	s.Input("omine<Esc>")
 	s.OpenQueries(second)
 	s.waitForUnlocked("the second file alone", func() bool { return s.buffers() == "second.sql" }, &[]string{})
@@ -352,5 +359,28 @@ func TestComingBackToTheSamePlace(t *testing.T) {
 	var line int
 	if s.lua("return vim.fn.line('.')", &line); line != 2 {
 		t.Errorf("on line %d", line)
+	}
+}
+
+// A message that doesn't fit makes Neovim ask for Enter, and it does nothing
+// else until it gets that.
+func TestWarningsNeverAskForEnter(t *testing.T) {
+	for _, width := range []int{20, 40, 60, 120} {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			t.Parallel()
+			s := start(t, command)
+			s.Resize(width, 10)
+			dir := t.TempDir()
+			first := filepath.Join(dir, "first.sql")
+			s.OpenQueries(first)
+			s.Input("iselect 1;<Esc>")
+			s.waitForUnlocked("the query", func() bool { return read(first) == "select 1;\n" }, &[]string{})
+			s.changeElsewhere(first, "theirs\n")
+			s.Input("omine<Esc>")
+			s.waitFor("the first warning", func() bool { return strings.Contains(strings.Join(rows(s.screen), "\n"), "Not s") })
+			s.OpenQueries(filepath.Join(dir, "second.sql"))
+			s.waitFor("the second warning", func() bool { return strings.Contains(strings.Join(rows(s.screen), "\n"), "Kept as") })
+			s.waitForUnlocked("the second file alone", func() bool { return s.buffers() == "second.sql" }, &[]string{})
+		})
 	}
 }

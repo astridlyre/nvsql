@@ -108,7 +108,10 @@ func sidebarNews(state app.State) string {
 	if slow && len(state.Schema.Tables)+len(state.Schema.Objects) == 0 {
 		return "Loading the tables"
 	}
-	return connectionNews(state)
+	if news := connectionNews(state); news != "" || !state.Schema.Partial {
+		return news
+	}
+	return "Not all tables are listed: there are too many"
 }
 
 // newsLines describes the connection in at most height lines, starting with an

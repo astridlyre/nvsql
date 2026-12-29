@@ -343,3 +343,60 @@ func TestProcedures(t *testing.T) {
 		t.Errorf("got %q, %v", text, err)
 	}
 }
+
+// A server can have more names than we load. What is there must be whole, and
+// what is not must be admitted.
+func TestTooManyNames(t *testing.T) {
+	opened, err := Adapter{}.Open(t.Context(), server(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := opened.(*session)
+	t.Cleanup(func() { _ = s.Close() })
+	const name = "nvsql_too_many"
+	run := func(statement string) {
+		t.Helper()
+		if _, err := s.Run(t.Context(), statement, db.Limit{Rows: 1, Bytes: 100}); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	run("drop database if exists " + name)
+	run("create database " + name)
+	t.Cleanup(func() { _, _ = s.pool.Exec("drop database " + name) })
+	run("create table " + name + ".a (x int, y int)")
+	run("create table " + name + ".b (x int, y int, z int)")
+	run("create procedure " + name + ".p() select 1")
+	run("create procedure " + name + ".q() select 1")
+	conn, err := s.pool.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	for limit, want := range map[int]string{
+		1: "",      // even a has more columns than that
+		2: "a2",    // just a
+		4: "a2",    // part of b, which would look as if it had no z
+		5: "a2 b3", // both, and then other databases
+	} {
+		list, partial, err := tables(t.Context(), conn, name, limit)
+		var got []string
+		for _, table := range list {
+			got = append(got, fmt.Sprint(table.Name, len(table.Columns)))
+		}
+		if err != nil || !partial || strings.Join(got, " ") != want {
+			t.Errorf("limit %d: %q, partial %v, %v; want %q", limit, got, partial, err, want)
+		}
+	}
+	if list, partial, err := objects(t.Context(), conn, 1); err != nil || !partial || len(list) != 1 {
+		t.Errorf("one object: %v, partial %v, %v", list, partial, err)
+	}
+	if schema, err := s.Schema(t.Context()); err != nil || schema.Partial {
+		t.Errorf("a small server: partial %v, %v", schema.Partial, err)
+	}
+	for _, limits := range [][2]int{{5, maxObjects}, {maxColumns, 1}} {
+		if schema, err := s.schema(t.Context(), limits[0], limits[1]); err != nil || !schema.Partial {
+			t.Errorf("limits %v: partial %v, %v", limits, schema.Partial, err)
+		}
+	}
+}
