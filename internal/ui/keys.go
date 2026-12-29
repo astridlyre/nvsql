@@ -17,7 +17,7 @@ func drawKeys(state app.State, width, height int) string {
 
 	var columns [][]string
 	column := []string{""}
-	for _, section := range keymap.Guide(keymap.Default) {
+	for _, section := range keymap.Guide(app.Bindings(state)) {
 		if len(column) > 1 && len(column)+len(section.Entries)+2 > height {
 			columns, column = append(columns, column), []string{""}
 		}

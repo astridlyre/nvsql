@@ -85,7 +85,7 @@ func TestPassingIsWhatQCloses(t *testing.T) {
 				continue
 			}
 			action := keymap.Resolve(keymap.Default, context, "", "q").Action
-			closes := action == keymap.CloseDetail || action == keymap.CloseRecord
+			closes := action == keymap.Back
 			if seen[closes]++; Passing(state, Results) != closes {
 				t.Fatalf("in %s q does %q, but passing is %v", context, action, !closes)
 			}

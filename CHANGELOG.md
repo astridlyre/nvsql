@@ -14,9 +14,10 @@ config can rely on, and says so here. A patch (0.1.1) never does.
   table. If the result was cut off, a message says so.
 - `y m` copies the row as a Markdown table.
 - `?` searches backwards in the sidebar and the results.
+- The keys outside the query pane can be changed, under `[keys]` in the config file.
+  `nvsql --example-keys` lists them all.
 - The status line says what the connection is doing: asking the keyring, running
   the setup command, connecting, reconnecting, or how long until it tries again.
-
 - Each part of the screen has a background of its own, and what `q` closes is
   tinted. Themes have three new roles for that: `panel`, `query` and `overlay`.
   Lines only separate the panes in themes without them, such as `terminal`.

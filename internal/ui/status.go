@@ -85,19 +85,19 @@ func statusItems(state app.State) []keymap.Entry {
 	case state.Keys:
 		return []keymap.Entry{{Keys: "any key", Help: "closes this"}}
 	case state.PendingKeys != "":
-		return keymap.Next(keymap.Default, context, state.PendingKeys)
+		return keymap.Next(app.Bindings(state), context, state.PendingKeys)
 	}
 	run := app.Shown(state)
 	rows := len(run.Result.Rows)
 	if !slices.Contains([]keymap.Context{keymap.Grid, keymap.Looking, keymap.Referring, keymap.Overview, keymap.History, keymap.Saved, keymap.Detail, keymap.Linked, keymap.Record}, context) {
-		return keymap.Hints(keymap.Default, context)
+		return keymap.Hints(app.Bindings(state), context)
 	}
 	if rows == 0 {
-		useful := slices.DeleteFunc(slices.Clone(keymap.Default), func(b keymap.Binding) bool { return app.NeedsRows(b.Action) })
+		useful := slices.DeleteFunc(slices.Clone(app.Bindings(state)), func(b keymap.Binding) bool { return app.NeedsRows(b.Action) })
 		return keymap.Hints(useful, context)
 	}
 	place := keymap.Entry{Help: fmt.Sprintf("row %s of %s", grid.Digits(run.Row+1), grid.Digits(rows))}
-	return append([]keymap.Entry{place}, keymap.Hints(keymap.Default, context)...)
+	return append([]keymap.Entry{place}, keymap.Hints(app.Bindings(state), context)...)
 }
 
 func statusRight(state app.State) string {
@@ -111,7 +111,7 @@ func statusRight(state app.State) string {
 	if state.Zoomed {
 		items = append(items, "zoomed")
 	}
-	if keymap.Resolve(keymap.Default, app.KeyContext(state), "ctrl+w", "?").Action == keymap.ShowKeys {
+	if keymap.Resolve(app.Bindings(state), app.KeyContext(state), "ctrl+w", "?").Action == keymap.ShowKeys {
 		items = append(items, "ctrl+w ? keys")
 	}
 	return strings.Join(items, between)

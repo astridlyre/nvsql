@@ -200,7 +200,7 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 	key := event.Key
 	state.Notice, state.Search.Lit = "", false
 	if Asking(state) {
-		action := keymap.Resolve(keymap.Default, answerContext(state), "", key).Action
+		action := keymap.Resolve(Bindings(state), answerContext(state), "", key).Action
 		if action == "" { // when in doubt, no
 			action = keymap.DeclineRun
 		}
@@ -221,7 +221,7 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 		typed = append(strings.Split(state.PendingKeys, " "), key)
 	}
 	context := KeyContext(state)
-	match := keymap.Resolve(keymap.Default, context, state.PendingKeys, key)
+	match := keymap.Resolve(Bindings(state), context, state.PendingKeys, key)
 	state.PendingKeys = match.Pending
 
 	switch {
@@ -312,6 +312,18 @@ func KeyContext(state State) keymap.Context {
 	return keymap.Typing
 }
 
+// stepBack leaves what covers something else.
+func stepBack(state State) (State, []Effect) {
+	switch {
+	case state.Focus == Sidebar && state.Choice.Open:
+		return keepConnection(state), nil
+	case state.Focus == Results && InRecord(state):
+		state.Record = Record{}
+		return state, nil
+	}
+	return closeDetail(state)
+}
+
 func act(state State, action keymap.Action) (State, []Effect) {
 	switch action {
 	case keymap.FocusLeft, keymap.FocusDown, keymap.FocusUp, keymap.FocusRight:
@@ -381,9 +393,10 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.Choose:
 		return connect(state)
 	case keymap.SwitchConnection:
+		if state.Choice.Open { // the same key leads back
+			return keepConnection(state), nil
+		}
 		return offerConnections(state), nil
-	case keymap.KeepConnection:
-		return keepConnection(state), nil
 	case keymap.Disconnect:
 		if state.Connection.Status == Disconnected {
 			return state, nil
@@ -435,12 +448,10 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return openStatement(state)
 	case keymap.OpenRecord:
 		return openRecord(state), nil
-	case keymap.CloseRecord:
-		state.Record = Record{}
 	case keymap.NextRow, keymap.PreviousRow:
 		return moveRow(state, action), nil
-	case keymap.CloseDetail:
-		return closeDetail(state)
+	case keymap.Back:
+		return stepBack(state)
 	case keymap.Submit:
 		return submitPassword(state)
 	case keymap.Cancel:

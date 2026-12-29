@@ -5,6 +5,7 @@ package app
 import (
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/screen"
 	"flat9.dev/nvsql/internal/theme"
 )
@@ -23,7 +24,8 @@ type State struct {
 	Width  int
 	Height int
 
-	Theme theme.Theme
+	Theme  theme.Theme
+	Keymap []keymap.Binding // nil means the default one
 
 	Focus         Pane
 	Previous      Pane // the pane focused before this one, empty at the start
@@ -99,4 +101,12 @@ type Size struct{ Width, Height int }
 // New returns the state the app starts in.
 func New(profiles ...config.Profile) State {
 	return State{Focus: Sidebar, Previous: Query, ResultsHidden: true, Profiles: profiles}
+}
+
+// Bindings are the keys in force.
+func Bindings(state State) []keymap.Binding {
+	if state.Keymap == nil {
+		return keymap.Default
+	}
+	return state.Keymap
 }

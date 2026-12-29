@@ -12,6 +12,7 @@ import (
 	"flat9.dev/nvsql/internal/cli"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/keyring"
 	"flat9.dev/nvsql/internal/theme"
 )
@@ -264,6 +265,27 @@ func TestExampleConfigIsValid(t *testing.T) {
 	f, err := runWith(nil, &file, "")
 	if err != nil || len(f.started.Profiles) != 3 {
 		t.Errorf("error %v", err)
+	}
+}
+
+// The whole way, from the example to the app: what it prints can be put to use.
+func TestExampleKeys(t *testing.T) {
+	broken := "[[["
+	f, err := runWith([]string{"--example-keys"}, &broken, "")
+	if err != nil || f.started != nil {
+		t.Fatalf("error %v, started %v", err, f.started)
+	}
+	file := strings.Replace(f.out.String(), `# "disconnect" = "X"`, `"disconnect" = "ctrl+x"`, 1)
+	f, err = runWith(nil, &file, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := keymap.First(app.Bindings(*f.started), keymap.Disconnect); got != "ctrl+x" {
+		t.Errorf("disconnect is on %q", got)
+	}
+	file = "[keys]\ndisconnect = \"j\"\n"
+	if f, err := runWith(nil, &file, ""); err == nil || f.started != nil || !strings.Contains(err.Error(), `can't both be "j"`) {
+		t.Errorf("started with clashing keys: %v", err)
 	}
 }
 

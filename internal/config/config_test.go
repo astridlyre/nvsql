@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keymap"
 )
 
 // Two made-up databases that differ as much as real ones do.
@@ -39,7 +40,7 @@ func TestParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{
+	want := Config{Keymap: keymap.Default,
 		PromptForMutations: true,
 		Editor:             Editor{Config: "~/init.lua"},
 		Profiles: []Profile{

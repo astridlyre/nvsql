@@ -41,7 +41,9 @@ const (
 	aLittle      = 1 << 10
 )
 
-const moreOfIt = "… There is more. y c copies all of it."
+func moreOfIt(state State) string {
+	return "… There is more. " + keymap.First(Bindings(state), keymap.CopyValue) + " copies all of it."
+}
 
 // InRecord says whether the results pane shows a whole row.
 func InRecord(state State) bool {
@@ -104,7 +106,7 @@ func fitRecord(state State) State {
 	if r.Lines == nil || r.Row != run.Row || r.Width != inside.Width {
 		r.Row, r.Width, r.Top = run.Row, inside.Width, 0
 		r.Names = nameWidth(run.Result.Columns, inside.Width)
-		r.Lines = recordLines(run, inside.Width-r.Names-grid.Gap-2*grid.Pad)
+		r.Lines = recordLines(run, inside.Width-r.Names-grid.Gap-2*grid.Pad, moreOfIt(state))
 		for i, line := range r.Lines {
 			if line.Column == run.Column && line.First {
 				r.Line = i
@@ -124,7 +126,7 @@ func nameWidth(names []string, width int) int {
 	return min(widest, max(width/3, 1))
 }
 
-func recordLines(run Run, width int) []RecordLine {
+func recordLines(run Run, width int, more string) []RecordLine {
 	var lines []RecordLine
 	room := longestRow
 	for column, value := range run.Result.Rows[run.Row] {
@@ -139,7 +141,7 @@ func recordLines(run Run, width int) []RecordLine {
 			}
 		}
 		if cut {
-			lines = append(lines, RecordLine{Column: column, More: true, Text: moreOfIt})
+			lines = append(lines, RecordLine{Column: column, More: true, Text: more})
 		}
 	}
 	return lines

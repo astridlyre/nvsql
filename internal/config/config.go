@@ -16,6 +16,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/sqltext"
 )
 
@@ -32,6 +33,7 @@ type Config struct {
 	// true unless the file says otherwise.
 	PromptForMutations bool
 	Profiles           []Profile // in the order of the file
+	Keymap             []keymap.Binding
 }
 
 // Editor configures the embedded Neovim.
@@ -147,7 +149,9 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 	var top map[string]any
 	_ = toml.Unmarshal(text, &top) // it was fine a moment ago
 
-	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "count_rows", "history", "auto_reconnect", "editor", "connections")
+	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "count_rows", "history", "auto_reconnect", "editor", "keys", "connections")
+	bindings, problems := parseKeys(top["keys"])
+	errs = append(errs, problems...)
 	errs = append(errs, unknownKeys("editor: ", file.Editor, "config")...)
 	editor, err := toText(file.Editor["config"])
 	if err != nil {
@@ -175,7 +179,7 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 		errs = append(errs, err)
 	}
 
-	config := Config{Theme: theme, PromptForMutations: prompt, Editor: Editor{Config: editor}}
+	config := Config{Theme: theme, Keymap: bindings, PromptForMutations: prompt, Editor: Editor{Config: editor}}
 	seen := map[string]bool{}
 	for i, settings := range file.Connections {
 		profile, problems := parseProfile(settings, defaults, adapters)
@@ -195,6 +199,46 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 		return Config{}, errors.Join(errs...)
 	}
 	return config, nil
+}
+
+// parseKeys reads the keys of actions: one, or a list of them.
+func parseKeys(setting any) ([]keymap.Binding, []error) {
+	settings, isTable := setting.(map[string]any)
+	if setting != nil && !isTable {
+		return nil, []error{errors.New(`keys must be a table: a line with [keys], and lines like "copy value" = "y c" below it`)}
+	}
+	var errs []error
+	wanted := map[string][]string{}
+	for _, name := range slices.Sorted(maps.Keys(settings)) {
+		keys, ok := toTexts(settings[name])
+		if !ok {
+			errs = append(errs, fmt.Errorf("keys: %q must be a key in quotes, or a list of them", name))
+			continue
+		}
+		wanted[name] = keys
+	}
+	bindings, problems := keymap.Change(keymap.Default, wanted)
+	for _, problem := range problems {
+		errs = append(errs, fmt.Errorf("keys: %w", problem))
+	}
+	return bindings, errs
+}
+
+// toTexts reads a text or a list of them.
+func toTexts(value any) ([]string, bool) {
+	items, isList := value.([]any)
+	if !isList {
+		items = []any{value}
+	}
+	texts := make([]string, len(items))
+	for i, item := range items {
+		text, ok := item.(string)
+		if !ok {
+			return nil, false
+		}
+		texts[i] = text
+	}
+	return texts, true
 }
 
 // syntaxError says where the problem is. It leaves out the text of the line,

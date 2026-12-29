@@ -72,6 +72,10 @@ func markdown(run Run, rows [][]db.Value) string {
 	return export.Markdown(run.Result.Columns, shown)
 }
 
+func exportsAll(state State) string {
+	return keymap.Short(Bindings(state), keymap.ExportJSON) + " exports all."
+}
+
 func copyResults(state State, action keymap.Action) (State, []Effect) {
 	run := Shown(state)
 	if run.Status != Succeeded || len(run.Result.Rows) == 0 {
@@ -80,7 +84,7 @@ func copyResults(state State, action keymap.Action) (State, []Effect) {
 	}
 	copy := copies[action](run)
 	if copy.Rest != "" && source(state, run).Statement != "" { // an export can get them
-		copy.Rest = "e exports all."
+		copy.Rest = exportsAll(state)
 	}
 	return state, []Effect{copy}
 }

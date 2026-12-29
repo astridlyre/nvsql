@@ -23,6 +23,7 @@ import (
 	"flat9.dev/nvsql/internal/clipboard"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/keyring"
 	"flat9.dev/nvsql/internal/logfile"
 	"flat9.dev/nvsql/internal/manual"
@@ -101,6 +102,8 @@ func run(args []string, w world) error {
 		_, err = fmt.Fprint(w.out, config.Example)
 	case cli.ShowExampleTheme:
 		_, err = fmt.Fprint(w.out, theme.Example)
+	case cli.ShowExampleKeys:
+		_, err = fmt.Fprint(w.out, keymap.Example())
 	case cli.PrintScript:
 		_, err = fmt.Fprint(w.out, command.Text)
 	case cli.Suggest:
@@ -121,7 +124,7 @@ func start(w world) error {
 		return err
 	}
 	state := app.New(settings.Profiles...)
-	state.ConfigPath, state.PromptForMutations = path, settings.PromptForMutations
+	state.ConfigPath, state.PromptForMutations, state.Keymap = path, settings.PromptForMutations, settings.Keymap
 	if state.QueryDir, err = config.QueryDir(w.getenv); err != nil {
 		return err
 	}

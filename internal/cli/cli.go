@@ -28,6 +28,8 @@ type (
 	ShowExampleConfig struct{}
 	// ShowExampleTheme prints a theme file to start from.
 	ShowExampleTheme struct{}
+	// ShowExampleKeys prints all actions with their keys.
+	ShowExampleKeys struct{}
 	// SetPassword stores a connection's password in the keyring.
 	SetPassword struct{ Connection string }
 	// DeletePassword removes it from the keyring.
@@ -44,6 +46,7 @@ func (ShowUsage) isCommand()         {}
 func (ShowManual) isCommand()        {}
 func (ShowExampleConfig) isCommand() {}
 func (ShowExampleTheme) isCommand()  {}
+func (ShowExampleKeys) isCommand()   {}
 func (SetPassword) isCommand()       {}
 func (DeletePassword) isCommand()    {}
 func (PrintScript) isCommand()       {}
@@ -61,6 +64,7 @@ var options = []option{
 	{names: []string{"h", "help"}, help: "show this help", command: ShowUsage{}},
 	{names: []string{"man"}, help: "print the manual page; to read it: nvsql --man | man -l -", command: ShowManual{}},
 	{names: []string{"example-config"}, help: "print a config file with every setting", command: ShowExampleConfig{}},
+	{names: []string{"example-keys"}, help: "print all keys you can change, for the config file", command: ShowExampleKeys{}},
 	{names: []string{"example-theme"}, help: "print a theme file to start from", command: ShowExampleTheme{}},
 	{names: []string{"version"}, help: "print the version", command: ShowVersion{}},
 }

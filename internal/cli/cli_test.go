@@ -21,6 +21,7 @@ func TestParse(t *testing.T) {
 		{name: "a flag set to false does nothing", args: []string{"--version=false"}, want: StartTUI{}},
 		{name: "manual", args: []string{"--man"}, want: ShowManual{}},
 		{name: "example config", args: []string{"--example-config"}, want: ShowExampleConfig{}},
+		{name: "example keys", args: []string{"--example-keys"}, want: ShowExampleKeys{}},
 		{name: "example theme", args: []string{"--example-theme"}, want: ShowExampleTheme{}},
 		{name: "unknown flag", args: []string{"--nope"}, wantErr: "-nope"},
 		{name: "unknown command", args: []string{"stray"}, wantErr: `"stray"`},

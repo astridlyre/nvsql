@@ -142,6 +142,13 @@ Create a package only when a test needs it.
 - `enter` only puts text into the editor (`PutText`). It never runs anything.
 - The shell writes in order and in the background, and finishes before nvsql quits.
 
+### Keys
+- `keymap.Change` puts the user's keys (`[keys]` in the config) in place of the default ones. Ask `app.Bindings(state)` for the keys, never `keymap.Default`, and `keymap.First` or `keymap.Short` for a key in a message.
+- Only the panels can have other keys. Prompts and questions keep theirs, or a letter would be missing from a password; `ctrl+c` always stops something, so messages may name it. `fixed` says why for each.
+- A key that is taken, or hides a longer one, is a mistake that keeps nvsql from starting. Nothing is resolved silently.
+- The names of the actions are public. Renaming one breaks config files.
+- A key is written as Bubble Tea calls it; `TestWrittenKeysArrive` compares the two.
+
 ### Lists and saved queries
 - The history and the saved queries are rows of `lists` in `app/list.go`, shown as a `Detail`. A row says how to load a list and what a line of it stands for; opening, closing and putting text into the editor are the same for all.
 - Saving uses the prompt of the export (`Saving`, with `Query` set): the shell checks the name first, and any change to it makes the answer void. `:NvsqlSave name` goes the same way, so it can't replace a file without a `y`.

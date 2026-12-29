@@ -73,7 +73,8 @@ const (
 	Stopped Context = "stopped"
 )
 
-// Action is what the user meant by a key sequence.
+// Action is what the user meant by a key sequence. Config files name the actions
+// that Change accepts, so renaming one of those breaks them.
 type Action string
 
 const (
@@ -90,41 +91,39 @@ const (
 	SelectPrevious   Action = "select previous"
 	SelectFirst      Action = "select first"
 	SelectLast       Action = "select last"
-	SelectPageDown   Action = "select page down"
-	SelectPageUp     Action = "select page up"
+	SelectPageDown   Action = "half page down"
+	SelectPageUp     Action = "half page up"
 	Refresh          Action = "refresh"
 	ShowKeys         Action = "show keys"
-	Toggle           Action = "toggle"
-	Open             Action = "open"
-	Close            Action = "close"
-	ShowRows         Action = "show rows"
+	Toggle           Action = "open or close"
+	Open             Action = "expand"
+	Close            Action = "collapse"
+	ShowRows         Action = "show first rows"
 	ShowAbout        Action = "show about"
 	EnterAbout       Action = "enter about"
 	JumpToRow        Action = "jump to row"
-	Follow           Action = "follow"
+	Follow           Action = "follow link"
 	ShowDefinition   Action = "show definition"
-	CloseDetail      Action = "close detail"
+	Back             Action = "back"
 	ShowHistory      Action = "show history"
 	ShowSaved        Action = "show saved"
-	SaveEntry        Action = "save entry"
+	SaveEntry        Action = "save query as"
 	DeleteQuery      Action = "delete query"
-	PutStatement     Action = "put statement"
-	PutBlock         Action = "put block"
-	OpenStatement    Action = "open statement"
-	OpenRecord       Action = "open record"
-	CloseRecord      Action = "close record"
+	PutStatement     Action = "put in query"
+	PutBlock         Action = "put block in query"
+	OpenStatement    Action = "open result"
+	OpenRecord       Action = "show whole row"
 	NextRow          Action = "next row"
 	PreviousRow      Action = "previous row"
-	OpenSearch       Action = "open search"
-	OpenSearchUp     Action = "open search up"
+	OpenSearch       Action = "search"
+	OpenSearchUp     Action = "search backwards"
 	AcceptSearch     Action = "accept search"
 	CancelSearch     Action = "cancel search"
 	FindNext         Action = "find next"
 	FindPrevious     Action = "find previous"
 	CloseTab         Action = "close tab" // carried out by Neovim
-	Choose           Action = "choose"
+	Choose           Action = "connect"
 	SwitchConnection Action = "switch connection"
-	KeepConnection   Action = "keep connection"
 	Disconnect       Action = "disconnect"
 	Submit           Action = "submit"
 	Cancel           Action = "cancel"
@@ -186,9 +185,28 @@ type Section struct {
 	Entries []Entry
 }
 
-// families name the first keys whose bindings all do the same to something else.
-// A hint shows only the family; the rest follows once its key is typed.
-var families = map[string]string{"y": "copy", "e": "export"}
+// families are what bindings do, if what follows in their help only says to what.
+// Where a first key leads to nothing but such a family, a hint shows only that; the
+// rest follows once the key is typed.
+var families = []string{"copy", "export"}
+
+// family returns the first key of a sequence and the family it stands for, or "" if
+// it stands for none.
+func family(bindings []Binding, in Context, keys string) (first, name string) {
+	first, _, more := strings.Cut(keys, " ")
+	if !more {
+		return "", ""
+	}
+	for _, name := range families {
+		if !slices.ContainsFunc(bindings, func(b Binding) bool {
+			return b.appliesIn(in) && !strings.HasPrefix(b.Help, name+" ") &&
+				slices.ContainsFunc(b.Keys, func(keys string) bool { return strings.HasPrefix(keys, first+" ") })
+		}) {
+			return first, name
+		}
+	}
+	return "", ""
+}
 
 // Next describes what can follow the keys typed so far: "h j k l", "move".
 func Next(bindings []Binding, in Context, pending string) []Entry {
@@ -196,7 +214,8 @@ func Next(bindings []Binding, in Context, pending string) []Entry {
 	for _, binding := range bindings {
 		i := slices.IndexFunc(binding.Keys, func(keys string) bool { return strings.HasPrefix(keys, pending+" ") })
 		if i >= 0 && binding.appliesIn(in) {
-			groups = add(groups, "", binding.Keys[i][len(pending)+1:], strings.TrimPrefix(binding.Help, families[pending]+" "))
+			_, name := family(bindings, in, binding.Keys[i])
+			groups = add(groups, "", binding.Keys[i][len(pending)+1:], strings.TrimPrefix(binding.Help, name+" "))
 		}
 	}
 	return entries(groups, " ")
@@ -307,7 +326,7 @@ var (
 // hints in this order and drops the last ones when space runs out.
 var Default = []Binding{
 	{In: []Context{List, Switching}, Keys: []string{"enter"}, Action: Choose, Help: "connect", Hint: true},
-	{In: []Context{Switching}, Keys: []string{"esc", "q", "ctrl+o", "-"}, Action: KeepConnection, Help: "back", Hint: true},
+	{In: []Context{Switching}, Keys: []string{"esc", "q", "ctrl+o"}, Action: Back, Help: "back", Hint: true},
 	{In: nodes, Keys: []string{"enter"}, Action: Toggle, Help: "open, close", Hint: true},
 	{In: nodes, Keys: []string{"l", "right"}, Action: Open, Help: "open, close"},
 	{In: tree, Keys: []string{"h", "left"}, Action: Close, Help: "open, close"},
@@ -317,12 +336,12 @@ var Default = []Binding{
 	{In: []Context{Table}, Keys: []string{"s"}, Action: ShowDefinition, Help: "create table", Hint: true},
 	{In: []Context{Routine}, Keys: []string{"s", "enter"}, Action: ShowDefinition, Help: "definition", Hint: true},
 	// In a grid there is nothing to go back to, but this is where people look.
-	{In: []Context{Grid, List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back"},
-	{In: []Context{Looking, Referring, History, Saved, Detail, Linked}, Keys: []string{"esc", "q", "ctrl+o"}, Action: CloseDetail, Help: "back", Hint: true},
+	{In: []Context{Grid, List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: Back, Help: "back"},
+	{In: []Context{Looking, Referring, History, Saved, Detail, Linked}, Keys: []string{"esc", "q", "ctrl+o"}, Action: Back, Help: "back", Hint: true},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	// Vim's file browsers go up a level with this key. In the list it does nothing.
-	{In: []Context{List}, Keys: []string{"-"}, Action: SwitchConnection, Help: "connections"},
+	{In: []Context{List, Switching}, Keys: []string{"-"}, Action: SwitchConnection, Help: "connections"},
 	{In: tree, Keys: []string{"-"}, Action: SwitchConnection, Help: "connections", Hint: true},
 	{In: []Context{List, Table, Routine}, Keys: []string{"X"}, Action: Disconnect, Help: "disconnect"},
 	{In: []Context{Switching, Branch}, Keys: []string{"X"}, Action: Disconnect, Help: "disconnect", Hint: true},
@@ -373,7 +392,7 @@ var Default = []Binding{
 	{In: []Context{History, Saved}, Keys: []string{"s"}, Action: SaveEntry, Help: "save as", Hint: true},
 	{In: []Context{Saved}, Keys: []string{"D"}, Action: DeleteQuery, Help: "delete", Hint: true},
 	{In: []Context{Overview}, Keys: []string{"enter"}, Action: OpenStatement, Help: "its result", Hint: true},
-	{In: []Context{Record}, Keys: []string{"esc", "q", "ctrl+o"}, Action: CloseRecord, Help: "back", Hint: true},
+	{In: []Context{Record}, Keys: []string{"esc", "q", "ctrl+o"}, Action: Back, Help: "back", Hint: true},
 	{In: []Context{Record}, Keys: []string{"h", "left"}, Action: PreviousRow, Help: "other rows", Hint: true},
 	{In: []Context{Record}, Keys: []string{"l", "right"}, Action: NextRow, Help: "other rows", Hint: true},
 	{In: tables, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},
@@ -447,9 +466,8 @@ func Hints(bindings []Binding, in Context) []Entry {
 		if !binding.Hint || !binding.appliesIn(in) {
 			continue
 		}
-		first, _, more := strings.Cut(binding.Keys[0], " ")
-		if family, ok := families[first]; ok && more {
-			groups = add(groups, "", first, family)
+		if first, name := family(bindings, in, binding.Keys[0]); first != "" {
+			groups = add(groups, "", first, name)
 			continue
 		}
 		groups = addBinding(groups, binding)

@@ -21,6 +21,11 @@
 # either way.
 # auto_reconnect = false
 
+[keys]
+# Other keys, in place of the usual ones. nvsql --example-keys lists all you can change.
+# "copy value" = "Y"
+# "disconnect" = ["X", "ctrl+x"]
+
 [editor]
 # Your own Neovim config, instead of the built-in one. See docs/neovim.md.
 # config = "~/.config/nvim/init.lua"

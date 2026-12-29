@@ -9,6 +9,7 @@ import (
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/grid"
+	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/theme"
 )
 
@@ -24,7 +25,7 @@ func connectionNews(state app.State) string {
 	case c.Status == app.Dropped && c.Attempt > 0:
 		return problem + "\n" + doing
 	case c.Status == app.Dropped:
-		return problem + "\nctrl+l connects again"
+		return problem + "\n" + keymap.First(app.Bindings(state), keymap.Refresh) + " connects again"
 	}
 	return problem
 }

@@ -75,7 +75,7 @@ func back(state State) State {
 }
 
 func pressSearch(state State, event KeyPressed) (State, []Effect) {
-	action := keymap.Resolve(keymap.Default, keymap.Searching, "", event.Key).Action
+	action := keymap.Resolve(Bindings(state), keymap.Searching, "", event.Key).Action
 	edit := edits[action]
 	switch {
 	case action == "":
@@ -141,7 +141,7 @@ func direction(up bool) int {
 func searchAgain(state State, step int) State {
 	pattern := state.Search.Pattern
 	if pattern == "" {
-		state.Notice = "Nothing to look for yet. / starts a search."
+		state.Notice = "Nothing to look for yet. " + keymap.First(Bindings(state), keymap.OpenSearch) + " starts a search."
 		return state
 	}
 	state, found := jump(state, pattern, step*direction(state.Search.WentUp))

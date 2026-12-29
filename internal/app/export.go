@@ -82,7 +82,7 @@ func source(state State, run Run) Source {
 // to replace a file, any key but a yes means no.
 func pressNaming(state State, event KeyPressed) (State, []Effect) {
 	context := KeyContext(state)
-	action := keymap.Resolve(keymap.Default, context, "", event.Key).Action
+	action := keymap.Resolve(Bindings(state), context, "", event.Key).Action
 	switch {
 	case action != "":
 		return act(state, action)

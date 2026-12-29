@@ -217,6 +217,23 @@ These get you started:
 
 Neovim's own keys work in the query pane, so `:qa` quits as well.
 
+#### Your own keys
+
+The keys outside the query pane can be others. `nvsql --example-keys` prints them all,
+for you to copy what you want to change into the config file:
+
+```toml
+[keys]
+"copy value" = "Y"
+"disconnect" = "ctrl+x"
+"back" = ["esc", "backspace"]
+```
+
+An action gets these keys instead of all it had. If two actions would share a key, or
+one key would hide a longer one, nvsql says so and doesn't start. `ctrl+w`, `ctrl+c`,
+`:` and the keys in prompts and questions always stay the same. The hints and
+`ctrl+w ?` show your keys.
+
 ### Mistakes
 
 When a statement fails, the results show the whole message. In the editor the place
