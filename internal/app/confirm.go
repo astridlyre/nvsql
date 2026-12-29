@@ -2,16 +2,18 @@ package app
 
 import "flat9.dev/nvsql/internal/sqltext"
 
-// Confirmation is a statement that runs only if the user says so.
+// Confirmation is what happens only if the user says so: a statement, or leaving
+// a transaction.
 type Confirmation struct {
-	Connection int // the one it is meant for
+	Leaving    Leaving // empty for a statement
+	Connection int     // the one it is meant for
 	Statement  string
 	Place      Place
 	Summary    string // the statement on one line
 }
 
 // Asking says whether we wait for a yes or a no.
-func Asking(state State) bool { return state.Confirmation.Statement != "" }
+func Asking(state State) bool { return state.Confirmation != (Confirmation{}) }
 
 func ask(state State, statement string, place Place) State {
 	state.Confirmation = Confirmation{
@@ -29,6 +31,10 @@ func ask(state State, statement string, place Place) State {
 func confirm(state State) (State, []Effect) {
 	asked := state.Confirmation
 	state.Confirmation = Confirmation{}
+	if asked.Leaving != "" {
+		state.Connection.Released = true
+		return left(state, asked.Leaving)
+	}
 	if !state.Connection.awaits(asked.Connection, Connected) {
 		state.Notice = "Not connected any more, so it did not run."
 		return state, nil
@@ -37,6 +43,9 @@ func confirm(state State) (State, []Effect) {
 }
 
 func decline(state State) State {
+	if state.Confirmation.Leaving != "" {
+		return stay(state)
+	}
 	state.Confirmation = Confirmation{}
 	state.Notice = "Not run."
 	return state

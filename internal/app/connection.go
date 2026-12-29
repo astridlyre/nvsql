@@ -35,6 +35,10 @@ type Connection struct {
 	Reopening bool // it worked before, so what we know of the database stays
 	Attempt   int  // counts how often we tried by ourselves; 0 if the user asked
 	Next      Next // what the user is waiting to do
+
+	Transaction Transaction
+	Released    bool // the user has agreed to lose the transaction
+	Lost        bool // the connection before this one had a transaction
 }
 
 // active says whether there is anything to close or to wait for.
@@ -104,6 +108,12 @@ func connect(state State) (State, []Effect) {
 			return reopen(state, Next{})
 		}
 	}
+	return leave(state, Switching)
+}
+
+// switchConnection closes the old connection, if any, and opens the selected one.
+func switchConnection(state State) (State, []Effect) {
+	old := state.Connection
 	var effects []Effect
 	if old.active() {
 		effects = append(effects, CloseConnection{ID: old.ID})
@@ -159,7 +169,7 @@ func connectionOpened(state State, event ConnectionOpened) (State, []Effect) {
 		return state, []Effect{CloseConnection(event)}
 	}
 	c := state.Connection
-	state.Connection = Connection{ID: c.ID, Profile: c.Profile, Status: Connected}
+	state.Connection = Connection{ID: c.ID, Profile: c.Profile, Status: Connected, Lost: c.Lost}
 	state, effects := loadSchema(state)
 	effects = append(effects, beat(c.ID))
 	if !c.Reopening {

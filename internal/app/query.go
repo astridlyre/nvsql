@@ -119,6 +119,7 @@ func queryFinished(state State, event QueryFinished) (State, []Effect) {
 	if !state.Run.active() || state.Run.ID != event.ID {
 		return state, nil
 	}
+	state = learnTransaction(state, event.Transaction)
 	state.Run.Status, state.Run.Took = Succeeded, event.Took
 	state.Run.Result, state.Run.Widths = event.Result, grid.Widths(event.Result)
 	state, effects := reloadSchema(state)
@@ -129,6 +130,7 @@ func queryFailed(state State, event QueryFailed) (State, []Effect) {
 	if !state.Run.active() || state.Run.ID != event.ID {
 		return state, nil
 	}
+	state = learnTransaction(state, event.Transaction)
 	state.Run.Status, state.Run.Took, state.Run.Problem = Failed, event.Took, event.Problem
 	if event.Cancelled {
 		state.Run.Status = Cancelled

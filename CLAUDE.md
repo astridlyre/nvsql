@@ -117,6 +117,12 @@ Create a package only when a test needs it.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
 - Each connection has a file of queries that saves itself. Switching closes the old file in every window, or its statements would run on the new connection; what can't be saved goes to a copy next to it. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
 
+### Transactions
+- The database says whether one is open (`db.Transactor`, optional), never the SQL we saw: `autocommit = 0`, a deadlock or a `create table` change it without a word. We ask after every query and with every heartbeat. An answer from before the last run is ignored.
+- MySQL sends this with every answer, but the driver keeps it in a private field, which `mysql/transaction.go` reads. The contract suite notices if an update of the driver moves it.
+- Whatever ends the session on the user's wish goes through `leave`, which asks first, whatever `prompt_for_mutations` is. After `:q` Neovim is gone before we can ask, so a no starts it again.
+- The status line shows `◆ in transaction`, in the role `Notice`.
+
 ### Explain
 - Keys with `K` only look, keys with `Enter` run something. Keep it that way.
 - `gK` sends the statement like Enter does, and `app/explain.go` shows the plan as a `Detail`. A `Binding` marked `Inside` is only described: Neovim must get its keys at once, or `fg` would wait for another key.

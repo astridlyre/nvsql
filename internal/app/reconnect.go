@@ -35,7 +35,7 @@ func checkConnection(state State, id int) []Effect {
 	if !state.Connection.awaits(id, Connected) || busy(state) {
 		return nil
 	}
-	return []Effect{CheckConnection{ID: id}}
+	return []Effect{CheckConnection{ID: id, Runs: state.Runs}}
 }
 
 // checkDue also asks for the next check, as long as there is a connection.
@@ -49,7 +49,12 @@ func checkDue(state State, id int) []Effect {
 func beat(id int) Effect { return Later{After: heartbeat, Event: CheckDue{ID: id}} }
 
 func connectionChecked(state State, event ConnectionChecked) (State, []Effect) {
-	if event.Problem == "" || !state.Connection.awaits(event.ID, Connected) || busy(state) {
+	switch {
+	case !state.Connection.awaits(event.ID, Connected) || busy(state):
+		return state, nil
+	case event.Problem == "" && event.Runs == state.Runs:
+		return learnTransaction(state, event.Transaction), nil
+	case event.Problem == "":
 		return state, nil
 	}
 	return loseConnection(state, event.Problem)
@@ -59,6 +64,7 @@ func connectionChecked(state State, event ConnectionChecked) (State, []Effect) {
 // if the user wants that.
 func loseConnection(state State, problem string) (State, []Effect) {
 	effects := []Effect{CloseConnection{ID: state.Connection.ID}}
+	state.Connection.Lost = InTransaction(state)
 	state.Connection.Status, state.Connection.Problem = Dropped, problem
 	if currentProfile(state).AutoReconnect {
 		state.Connection.Attempt = 1
@@ -66,13 +72,16 @@ func loseConnection(state State, problem string) (State, []Effect) {
 		return state, append(effects, open...)
 	}
 	state.Notice = "Lost the connection. The next query connects again."
+	if state.Connection.Lost {
+		state.Notice = "Lost the connection and the open transaction. The next query connects again."
+	}
 	return state, effects
 }
 
 // reopen connects again to the same database, as a new connection.
 func reopen(state State, next Next) (State, []Effect) {
 	old := state.Connection
-	state.Connection = Connection{ID: old.ID + 1, Profile: old.Profile, Reopening: true, Attempt: old.Attempt, Next: next}
+	state.Connection = Connection{ID: old.ID + 1, Profile: old.Profile, Reopening: true, Attempt: old.Attempt, Next: next, Lost: old.Lost}
 	return dial(state)
 }
 
@@ -104,6 +113,9 @@ func nextStatement(statement string, place Place, syntax sqltext.Syntax) Next {
 // reopened goes on with what we connected for.
 func reopened(state State, next Next) (State, []Effect) {
 	state.Notice = "Reconnected, in a new session."
+	if state.Connection.Lost {
+		state.Notice, state.Connection.Lost = "Reconnected. The open transaction was lost.", false
+	}
 	switch {
 	case next.Held:
 		state.Notice = "Reconnected, but not run: this session has no transaction or temporary tables yet."

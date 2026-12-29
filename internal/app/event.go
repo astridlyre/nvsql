@@ -64,8 +64,10 @@ type CheckDue struct{ ID int }
 
 // ConnectionChecked answers CheckConnection. Problem is empty if it works.
 type ConnectionChecked struct {
-	ID      int
-	Problem string
+	ID          int
+	Runs        int // from CheckConnection
+	Problem     string
+	Transaction Transaction
 }
 
 // SetupEnded reports that the command behind a connection has ended. That may
@@ -117,9 +119,10 @@ type ExplainFailed struct {
 
 // QueryFinished reports the result of a query.
 type QueryFinished struct {
-	ID     int
-	Result db.Result
-	Took   time.Duration
+	ID          int
+	Result      db.Result
+	Took        time.Duration
+	Transaction Transaction
 }
 
 // QueryFailed reports that a query gave no result.
@@ -130,6 +133,7 @@ type QueryFailed struct {
 	Took           time.Duration
 	Cancelled      bool
 	ConnectionLost bool
+	Transaction    Transaction
 }
 
 // SchemaLoaded reports what the database of a connection contains.

@@ -46,7 +46,10 @@ type OpenConnection struct {
 
 // CheckConnection finds out whether a connection still works. It waits for
 // nothing and disturbs no query. The answer is ConnectionChecked.
-type CheckConnection struct{ ID int }
+type CheckConnection struct {
+	ID   int
+	Runs int // the number of runs so far, for the answer
+}
 
 // Later sends an event after a while.
 type Later struct {

@@ -111,7 +111,7 @@ func (s *shell) watch(id int, process *setup.Process) {
 
 // checkConnection does nothing while something else uses the session, which
 // shows that it works.
-func (s *shell) checkConnection(id int) tea.Cmd {
+func (s *shell) checkConnection(id, runs int) tea.Cmd {
 	session, ok := s.sessions[id]
 	if !ok || s.uses(id) {
 		return nil
@@ -125,8 +125,24 @@ func (s *shell) checkConnection(id int) tea.Cmd {
 			s.config.Logger.Warn("connection lost", "error", err)
 			return app.ConnectionChecked{ID: id, Problem: s.setups.explain(id, err)}
 		}
-		return app.ConnectionChecked{ID: id}
+		return app.ConnectionChecked{ID: id, Runs: runs, Transaction: transactionIn(ctx, session)}
 	}
+}
+
+// transactionIn asks whether a transaction is open. It needs the session.
+func transactionIn(ctx context.Context, session db.Session) app.Transaction {
+	transactor, ok := session.(db.Transactor)
+	if !ok {
+		return app.UnknownTransaction
+	}
+	open, err := transactor.InTransaction(ctx)
+	switch {
+	case err != nil:
+		return app.UnknownTransaction
+	case open:
+		return app.OpenTransaction
+	}
+	return app.NoTransaction
 }
 
 // closeConnection also stops an attempt that is still going on. If that one

@@ -23,6 +23,7 @@ type fakeDB struct {
 	mu     sync.Mutex
 	events []string
 	broken bool // no session works any more
+	open   bool // a transaction
 }
 
 func (f *fakeDB) record(event string) {
@@ -66,6 +67,13 @@ type fakeSession struct {
 	name string
 }
 
+// InTransaction goes by the last "begin" or "commit".
+func (s fakeSession) InTransaction(context.Context) (bool, error) {
+	s.db.mu.Lock()
+	defer s.db.mu.Unlock()
+	return s.db.open, nil
+}
+
 func (s fakeSession) Ping(context.Context) error {
 	s.db.record("ping " + s.name)
 	s.db.mu.Lock()
@@ -79,6 +87,11 @@ func (s fakeSession) Ping(context.Context) error {
 // Run answers "rows"; "wait" lasts until it is cancelled, "gone" ends the session.
 func (s fakeSession) Run(ctx context.Context, statement string, _ db.Limit) (db.Result, error) {
 	s.db.record("run " + statement)
+	if statement == "begin" || statement == "commit" {
+		s.db.mu.Lock()
+		s.db.open = statement == "begin"
+		s.db.mu.Unlock()
+	}
 	switch statement {
 	case "wait":
 		<-ctx.Done()
@@ -285,10 +298,10 @@ func (s slowSession) Ping(context.Context) error { close(s.started); <-s.answer;
 func TestAQueryWaitsForACheck(t *testing.T) {
 	session := slowSession{started: make(chan struct{}), answer: make(chan struct{})}
 	sh := &shell{sessions: map[int]db.Session{1: session}, jobs: map[slot]*job{}}
-	check := sh.checkConnection(1)
+	check := sh.checkConnection(1, 0)
 	go check()
 	<-session.started
-	if sh.checkConnection(1) != nil {
+	if sh.checkConnection(1, 0) != nil {
 		t.Error("two checks at once")
 	}
 	_, wait, end := sh.begin(queries, 1, 1)

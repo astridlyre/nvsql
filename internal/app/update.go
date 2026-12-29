@@ -138,7 +138,8 @@ func handle(state State, event Event) (State, []Effect) {
 		return queryFailed(state, event)
 	case EditorExited:
 		if event.Problem == "" {
-			return state, []Effect{Exit{}}
+			state.Editor.Status, state.Editor.Problem = EditorStopped, ""
+			return leave(state, Quitting)
 		}
 		state.Editor.Status, state.Editor.Problem = EditorStopped, event.Problem
 	}
@@ -174,7 +175,7 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 	key := event.Key
 	state.Notice, state.Search.Lit = "", false
 	if Asking(state) {
-		action := keymap.Resolve(keymap.Default, keymap.Confirming, "", key).Action
+		action := keymap.Resolve(keymap.Default, answerContext(state), "", key).Action
 		if action == "" { // when in doubt, no
 			action = keymap.DeclineRun
 		}
@@ -236,7 +237,7 @@ func editorHasFocus(state State) bool {
 func KeyContext(state State) keymap.Context {
 	switch {
 	case Asking(state):
-		return keymap.Confirming
+		return answerContext(state)
 	case state.Saving.Exists:
 		return keymap.Replacing
 	case state.Saving.Open:
@@ -383,11 +384,7 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.EraseAll:
 		state.Connection.Typed = db.Secret{}
 	case keymap.Quit:
-		if state.Editor.Status == EditorRunning {
-			// Neovim quits, and we follow, unless there is unsaved text.
-			return focus(state, Query), []Effect{SendKeys{Keys: openCommandLine + "qa<CR>"}}
-		}
-		return state, []Effect{Exit{}}
+		return leave(state, Quitting)
 	}
 	return state, nil
 }

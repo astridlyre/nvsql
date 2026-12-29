@@ -109,14 +109,20 @@ func (s *shell) runQuery(effect app.RunQuery) tea.Cmd {
 		result, err := session.Run(ctx, effect.Statement, effect.Limit)
 		took := time.Since(begin)
 		// Never log the error itself: it often quotes the statement.
+		transaction := app.UnknownTransaction
+		if !errors.Is(err, db.ErrSessionLost) {
+			ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+			transaction = transactionIn(ctx, session)
+			cancel()
+		}
 		s.config.Logger.Info("query ended", "took", took, "rows", len(result.Rows), "failed", err != nil)
 		if err != nil {
 			return app.QueryFailed{
 				ID: effect.ID, Problem: err.Error(), Mistake: mistakeIn(err), Took: took,
-				Cancelled: errors.Is(err, context.Canceled), ConnectionLost: errors.Is(err, db.ErrSessionLost),
+				Cancelled: errors.Is(err, context.Canceled), ConnectionLost: errors.Is(err, db.ErrSessionLost), Transaction: transaction,
 			}
 		}
-		return app.QueryFinished{ID: effect.ID, Result: result, Took: took}
+		return app.QueryFinished{ID: effect.ID, Result: result, Took: took, Transaction: transaction}
 	}
 }
 

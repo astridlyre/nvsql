@@ -240,3 +240,35 @@ func TestLookIntoATable(t *testing.T) {
 	term.typeKeys("\x1b")
 	term.wait("the user's result", func(screen string) bool { return strings.Contains(screen, "─ 1 row") })
 }
+
+func TestQuittingATransaction(t *testing.T) {
+	fake := &fakeDB{}
+	state := app.New(config.Profile{Name: "work", Adapter: "fake", Fields: map[string]string{"name": "work"}})
+	state.Passwords = map[string]db.Secret{"work": db.NewSecret("letmein")}
+	state.QueryDir = t.TempDir()
+	term := open(t, state, Config{Editor: neovim, Adapters: []db.Adapter{fake}})
+	term.waitFor("[No Name]")
+	term.typeKeys("\r")
+	term.waitFor("● work")
+	term.typeKeys(ctrlW + "l")
+	term.waitFor("enter run")
+	term.typeKeys("ibegin;\x1b\r")
+	term.waitFor("◆ in transaction")
+
+	// Neovim is gone when we ask, and comes back with the same text.
+	term.typeKeys(":qa\r")
+	term.waitFor("Quit and roll back the open transaction?")
+	term.typeKeys("n")
+	term.waitFor("Still open")
+	term.waitFor("begin;")
+	term.typeKeys("ocommit;\x1b\r")
+	term.wait("the commit", fake.saw("run commit"))
+	term.wait("the transaction gone", func(screen string) bool { return !strings.Contains(screen, "in transaction") })
+
+	term.typeKeys("ggVGcbegin;\x1b\r")
+	term.waitFor("◆ in transaction")
+	term.typeKeys(ctrlW + "h" + ctrlQ)
+	term.waitFor("Quit and roll back the open transaction?")
+	term.typeKeys("y")
+	term.waitForExit()
+}

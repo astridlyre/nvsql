@@ -104,6 +104,14 @@ type Measurer interface {
 	Measure(ctx context.Context, statement string) ([]Step, error)
 }
 
+// Transactor is a Session that knows whether a transaction is open. It is
+// optional.
+type Transactor interface {
+	// InTransaction needs the session to itself, like Run. It is about a
+	// transaction that ending the session would roll back, however it began.
+	InTransaction(ctx context.Context) (bool, error)
+}
+
 // Streamer is a Session that can hand over a result of any size. It is
 // optional.
 type Streamer interface {

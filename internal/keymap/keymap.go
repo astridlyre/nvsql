@@ -34,6 +34,8 @@ const (
 	// Confirming is any pane while we ask whether to run a statement. Every key
 	// that isn't bound here means no.
 	Confirming Context = "confirming"
+	// Abandoning is the same for ending an open transaction.
+	Abandoning Context = "abandoning"
 	// Naming is any pane while we ask for the name of a file. It takes every key
 	// that types something.
 	Naming Context = "naming"
@@ -283,6 +285,8 @@ var Default = []Binding{
 	{In: []Context{Prompt}, Keys: []string{"ctrl+u", "ctrl+w"}, Action: EraseAll, Help: "erase all"},
 	{In: []Context{Confirming}, Keys: []string{"y"}, Action: ConfirmRun, Help: "run", Hint: true},
 	{In: []Context{Confirming}, Keys: []string{"n", "esc", "ctrl+c"}, Action: DeclineRun, Help: "cancel", Hint: true},
+	{In: []Context{Abandoning}, Keys: []string{"y"}, Action: ConfirmRun, Help: "roll back", Hint: true},
+	{In: []Context{Abandoning}, Keys: []string{"n", "esc", "ctrl+c"}, Action: DeclineRun, Help: "stay", Hint: true},
 	{In: []Context{Naming}, Keys: []string{"enter"}, Action: SaveFile, Help: "export", Hint: true},
 	{In: []Context{Naming}, Keys: []string{"tab"}, Action: CompleteFolder, Help: "folders", Hint: true},
 	{In: []Context{Naming}, Keys: []string{"esc", "ctrl+c"}, Action: CancelSaving, Help: "cancel", Hint: true},

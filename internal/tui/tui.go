@@ -162,7 +162,7 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 		s.log(effect)
 		return s.closeConnection(effect.ID)
 	case app.CheckConnection: // twice a minute, so not logged
-		return s.checkConnection(effect.ID)
+		return s.checkConnection(effect.ID, effect.Runs)
 	case app.Later:
 		return tea.Tick(effect.After, func(time.Time) tea.Msg { return effect.Event })
 	case app.LoadSchema:

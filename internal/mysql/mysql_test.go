@@ -112,6 +112,9 @@ func TestWarningsSurvive(t *testing.T) {
 		if got, err = session.Run(t.Context(), statement, db.Limit{Rows: 9, Bytes: 999}); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := session.(db.Transactor).InTransaction(t.Context()); err != nil { // asked after every statement
+			t.Fatal(err)
+		}
 	}
 	if len(got.Rows) != 1 {
 		t.Errorf("warnings: %+v", got)
@@ -420,4 +423,53 @@ func TestPhrasesAreSQL(t *testing.T) {
 	}
 	dbtest.Phrases(t, syntax, parse)
 	dbtest.Snippets(t, syntax, parse)
+}
+
+// A deadlock ends the transaction of one side, and only the server knows which.
+func TestDeadlockEndsTheTransaction(t *testing.T) {
+	table := fmt.Sprintf("deadlock_%d", time.Now().UnixNano())
+	var sessions [2]db.Session
+	for i := range sessions {
+		session, err := Adapter{}.Open(t.Context(), server(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = session.Close() }()
+		sessions[i] = session
+	}
+	run := func(session db.Session, statement string) error {
+		_, err := session.Run(t.Context(), statement, db.Limit{Rows: 9, Bytes: 999})
+		return err
+	}
+	must := func(session db.Session, statement string) {
+		t.Helper()
+		if err := run(session, statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	must(sessions[0], "create table "+table+" (id int primary key, n int)")
+	defer func() {
+		_ = run(sessions[0], "rollback")
+		_ = run(sessions[1], "rollback")
+		must(sessions[0], "drop table "+table)
+	}()
+	must(sessions[0], "insert into "+table+" values (0, 0), (1, 0)")
+	update := func(id int) string { return fmt.Sprintf("update %s set n = n + 1 where id = %d", table, id) }
+	for i, session := range sessions {
+		must(session, "begin")
+		must(session, update(i))
+	}
+	first := make(chan error, 1)
+	go func() { first <- run(sessions[0], update(1)) }()
+	time.Sleep(100 * time.Millisecond) // whichever comes first, they block each other
+	errs := [2]error{1: run(sessions[1], update(0))}
+	errs[0] = <-first
+	if (errs[0] == nil) == (errs[1] == nil) {
+		t.Fatalf("no deadlock: %v", errs)
+	}
+	for i, session := range sessions {
+		if open, err := session.(db.Transactor).InTransaction(t.Context()); err != nil || open != (errs[i] == nil) {
+			t.Errorf("session %d, after %v: open %v, %v", i, errs[i], open, err)
+		}
+	}
 }
