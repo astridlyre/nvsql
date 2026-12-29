@@ -30,8 +30,6 @@ func drawResults(state app.State, width, height int) string {
 	switch {
 	case state.Detail.Open && run.Status == app.Running:
 		message = "Loading"
-	case run.Text != "":
-		return drawText(run, tableStyles(state.Theme), width, height, state.Focus == app.Results)
 	case state.Detail.Open && run.Status == app.Succeeded && len(run.Result.Rows) == 0:
 		message = "None"
 	case run.Status == app.Failed:
@@ -44,19 +42,6 @@ func drawResults(state app.State, width, height int) string {
 		message = count(int(run.Result.Affected), "row") + " affected"
 	}
 	return padLines(lipgloss.NewStyle(), message, width)
-}
-
-func drawText(run app.Run, look tableLook, width, height int, focused bool) string {
-	text := app.TextLines(run, width)
-	var lines []string
-	for y := run.Top; y < min(run.Top+height, len(text)); y++ {
-		s := look.text
-		if focused && y == run.Row {
-			s = look.cursor
-		}
-		lines = append(lines, s.Render(fit(strings.Repeat(" ", grid.Pad)+text[y], width)))
-	}
-	return strings.Join(lines, "\n")
 }
 
 func cleanLines(text string) string {

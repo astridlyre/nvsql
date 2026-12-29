@@ -131,10 +131,14 @@ func TestBrowsingTables(t *testing.T) {
 	term.waitFor("email  text")
 	term.typeKeys("i")
 	term.waitFor("by_email") // although a query is running
-	term.typeKeys("s")
-	term.waitFor("create table customers")
 	term.typeKeys(esc)
 	term.waitFor("Running")
+	term.typeKeys("s")
+	term.wait("the definition", func(s string) bool {
+		return strings.Contains(s, "create table customers") && strings.Contains(s, "q close")
+	})
+	term.typeKeys("q")
+	term.wait("the queries again", func(s string) bool { return strings.Contains(s, "wait") && strings.Contains(s, "enter run") })
 
 	if strings.Contains(term.logs.String(), "customers") {
 		t.Errorf("the log names a table:\n%s", term.logs)

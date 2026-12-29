@@ -87,6 +87,9 @@ type SchemaLoaded struct {
 	Schema     db.Schema
 }
 
+// EditorReading reports whether Neovim is in the tab with a definition.
+type EditorReading struct{ Reading bool }
+
 // SchemaFailed reports that the names could not be loaded.
 type SchemaFailed struct {
 	Connection int
@@ -114,6 +117,7 @@ type CompletionRequested struct {
 }
 
 func (SchemaLoaded) isEvent()        {}
+func (EditorReading) isEvent()       {}
 func (SchemaFailed) isEvent()        {}
 func (TableInspected) isEvent()      {}
 func (InspectionFailed) isEvent()    {}

@@ -33,8 +33,7 @@ type Run struct {
 	Problem   string
 	Took      time.Duration
 	Result    db.Result
-	Text      string // shown in place of rows, if there is any
-	Widths    []int  // of the result's columns, in cells
+	Widths    []int // of the result's columns, in cells
 
 	Row, Column int // the cursor
 	Top, Left   int // the first row and column in sight
@@ -125,9 +124,7 @@ func fitResults(state State) State {
 		return state
 	}
 	run := shown(&state) // our own copy
-	rows, fixed := run.extent(inside.Width)
-	run.Row = clamp(run.Row, rows-1) // a text has fewer lines in a wider pane
-	run.Top = grid.ScrollRows(run.Top, run.Row, inside.Height-fixed, rows)
+	run.Top = grid.ScrollRows(run.Top, run.Row, inside.Height-HeaderHeight, len(run.Result.Rows))
 	run.Left = grid.ScrollColumns(run.Left, run.Column, run.Widths, inside.Width-2*grid.Pad)
 	return state
 }

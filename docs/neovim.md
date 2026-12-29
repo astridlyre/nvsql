@@ -13,7 +13,9 @@ config = "~/.config/nvim/init.lua"
 ```
 
 Your config then **replaces** the built-in one. nvsql adds only what it needs to
-work: `Enter` runs a statement, and each connection's queries are saved for you.
+work: `Enter` runs a statement, each connection's queries are
+saved for you, and a table's definition opens in a tab of its own, where `q`
+closes it.
 If you have a global mapping for `Enter` in normal or visual mode, nvsql's wins.
 Mappings for a single buffer win over nvsql's.
 

@@ -72,6 +72,9 @@ type InspectTable struct {
 	Aspect     Aspect
 }
 
+// ShowDefinition shows a statement in a tab of its own in Neovim.
+type ShowDefinition struct{ Name, Text string }
+
 // OfferCompletions answers CompletionRequested.
 type OfferCompletions struct {
 	ID          int
@@ -79,6 +82,7 @@ type OfferCompletions struct {
 }
 
 func (LoadSchema) isEffect()       {}
+func (ShowDefinition) isEffect()   {}
 func (InspectTable) isEffect()     {}
 func (OfferCompletions) isEffect() {}
 func (OpenQueries) isEffect()      {}

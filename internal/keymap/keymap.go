@@ -27,6 +27,8 @@ const (
 	Prompt Context = "prompt"
 	// Query is the query pane while Neovim is ready for commands.
 	Query Context = "query"
+	// Reading is the query pane in a tab that only shows something.
+	Reading Context = "reading"
 	// Typing is the query pane while text is typed. Every key goes to Neovim,
 	// so nothing is bound here.
 	Typing Context = "typing"
@@ -61,6 +63,7 @@ const (
 	ShowIndexes     Action = "show indexes"
 	ShowDefinition  Action = "show definition"
 	CloseDetail     Action = "close detail"
+	CloseTab        Action = "close tab" // carried out by Neovim
 	Choose          Action = "choose"
 	Submit          Action = "submit"
 	Cancel          Action = "cancel"
@@ -142,6 +145,7 @@ var sections = []struct {
 	{"Connections", []Context{List}},
 	{"Tables", []Context{Table}},
 	{"Query", []Context{Query}},
+	{"Create table", []Context{Reading}},
 }
 
 // group collects the keys that share a prefix and a description.
@@ -184,7 +188,7 @@ var (
 	// tree is the sidebar, below a connection.
 	tree = []Context{Branch, Table}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Detail, Waiting, List, Branch, Table, Query, Stopped}
+	moving = []Context{Grid, Detail, Waiting, List, Branch, Table, Query, Reading, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
@@ -201,8 +205,9 @@ var Default = []Binding{
 	{In: []Context{Table}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true},
+	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
-	{In: []Context{Query, Detail}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query, Reading, Detail}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},

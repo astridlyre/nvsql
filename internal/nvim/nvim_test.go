@@ -26,6 +26,7 @@ type session struct {
 	splits string
 
 	palette bool
+	reading bool
 }
 
 func start(t *testing.T, command []string) *session {
@@ -54,6 +55,11 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 		Run:      func(text string, cursor int, selected bool) { s.runs <- fmt.Sprint(cursor, selected, " ", text) },
 		Complete: func(id int, text string, cursor int) { s.asks <- [2]any{id, text[:cursor] + "|" + text[cursor:]} },
 		Exit:     func(err error) { s.exited <- err },
+		Reading: func(reading bool) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.reading = reading
+		},
 		Colors: func(palette bool) {
 			s.mu.Lock()
 			defer s.mu.Unlock()

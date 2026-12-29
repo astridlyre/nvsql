@@ -110,7 +110,7 @@ func TestEditorSizeFollowsTheLayout(t *testing.T) {
 					t.Fatalf("after %#v: told size %v twice", event, told)
 				}
 				told = effect.Size
-			case Exit, SendKeys, PasteText, FindPassword, OpenConnection, CloseConnection, OpenQueries, RunQuery, CancelQuery, LoadSchema, InspectTable, OfferCompletions:
+			case Exit, SendKeys, PasteText, FindPassword, OpenConnection, CloseConnection, OpenQueries, RunQuery, CancelQuery, LoadSchema, InspectTable, ShowDefinition, OfferCompletions:
 			}
 		}
 		for _, r := range Layout(state) {

@@ -66,11 +66,13 @@ func handle(state State, event Event) (State, []Effect) {
 	case SchemaFailed:
 		return schemaFailed(state, event), nil
 	case TableInspected:
-		return tableInspected(state, event), nil
+		return tableInspected(state, event)
 	case InspectionFailed:
 		return inspectionFailed(state, event), nil
 	case CompletionRequested:
 		return state, offerCompletions(state, event)
+	case EditorReading:
+		state.Editor.Reading = event.Reading
 	case EditorColorsChanged:
 		state.Editor.Palette = event.Palette
 	case PasswordFound:
@@ -151,6 +153,7 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 func forEditor(state State, action keymap.Action) bool {
 	return action == "" ||
 		action == keymap.RunStatement || // it knows whether Enter means that now
+		action == keymap.CloseTab ||
 		action == keymap.CancelQuery && !state.Run.active() ||
 		slices.Contains(state.Editor.Splits, splitDirections[action])
 }
@@ -191,6 +194,8 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Grid
 	case state.Editor.Status != EditorRunning:
 		return keymap.Stopped
+	case slices.Contains(commandModes, state.Editor.Screen.Mode) && state.Editor.Reading:
+		return keymap.Reading
 	case slices.Contains(commandModes, state.Editor.Screen.Mode):
 		return keymap.Query
 	}
@@ -225,6 +230,7 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.CancelQuery:
 		return cancelQuery(state)
 	case keymap.RunStatement: // Neovim answers with QueryRequested
+	case keymap.CloseTab: // Neovim does it
 	case keymap.ShowKeys:
 		state.Keys = true
 	case keymap.Refresh:

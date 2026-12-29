@@ -48,6 +48,7 @@ type State struct {
 	QueryDir string // where each connection's queries are kept
 	Run      Run
 	Detail   Detail
+	Asked    Question
 	Notice   string // shown until the next key press
 }
 
@@ -67,6 +68,7 @@ type Editor struct {
 	Size    Size   // the size we last asked for
 	Screen  screen.Screen
 	Palette bool     // draw it in palette colours
+	Reading bool     // in the tab with a definition, where nothing can be typed or run
 	Splits  []string // directions, out of h, j, k and l, that lead to another split
 }
 

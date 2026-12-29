@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keymap"
 )
 
 var customers = db.Table{Namespace: "shop", Name: "customers"}
@@ -20,9 +21,8 @@ func TestInspecting(t *testing.T) {
 		want               []Effect
 	}{
 		{"indexes", "j j i", "customers  indexes", ask(1, customers, Indexes)},
-		{"definition", "j j s", "customers  create table", ask(1, customers, Definition)},
 		{"from a column", "j j l j j i", "customers  indexes", ask(1, customers, Indexes)},
-		{"a view", "j h j l j s", "recent  create view", ask(1, recent, Definition)},
+		{"a view", "j h j l j i", "recent  indexes", ask(1, recent, Indexes)},
 		{"not a group", "j i s", "", nil},
 		{"not a connection", "i s G i s", "", nil},
 	}
@@ -44,19 +44,19 @@ func TestInspecting(t *testing.T) {
 }
 
 func TestInspectionAnswers(t *testing.T) {
-	asked, _ := play(browsing(), keys("j j i s"))
-	if state, _ := play(asked, []Event{TableInspected{ID: 1, Text: "old"}}); Shown(state).Status != Running {
+	asked, _ := play(browsing(), keys("j j i i"))
+	if state, _ := play(asked, []Event{TableInspected{ID: 1, Result: table(1, 1)}}); Shown(state).Status != Running {
 		t.Errorf("a late answer was taken: %+v", Shown(state))
 	}
-	state, _ := play(asked, []Event{TableInspected{ID: 2, Text: "create table"}})
-	if Shown(state).Status != Succeeded || Shown(state).Text != "create table" {
+	state, _ := play(asked, []Event{TableInspected{ID: 2, Result: table(2, 2)}})
+	if Shown(state).Status != Succeeded || len(Shown(state).Result.Rows) != 2 {
 		t.Errorf("shown %+v", Shown(state))
 	}
 	state, _ = play(asked, []Event{InspectionFailed{ID: 2, Problem: "denied"}})
 	if Shown(state).Status != Failed || Shown(state).Problem != "denied" {
 		t.Errorf("shown %+v", Shown(state))
 	}
-	state, _ = play(asked, append(keys("esc"), TableInspected{ID: 2, Text: "x"}))
+	state, _ = play(asked, append(keys("esc"), TableInspected{ID: 2, Result: table(1, 1)}))
 	if state.Detail.Open || !state.ResultsHidden {
 		t.Errorf("closed, but came back: %+v", state.Detail)
 	}
@@ -110,20 +110,85 @@ func TestClosingTheOnlyThingInTheDrawer(t *testing.T) {
 	}
 }
 
-func TestReadingALongText(t *testing.T) {
-	text := strings.Repeat("a line that goes on and on, much further than the pane is wide, so it has to be broken somewhere\n", 30)
-	state, _ := play(browsing(), append(keys("j j s"), TableInspected{ID: 1, Text: text}))
-	state, _ = play(state, keys("ctrl+w l ctrl+w j G"))
-	run := Shown(state)
-	if run.Row < 59 || run.Top == 0 || run.Row < run.Top {
-		t.Errorf("at the end: row %d, top %d", run.Row, run.Top)
+func TestShowingADefinition(t *testing.T) {
+	recent := db.Table{Namespace: "shop", Name: "recent", View: true}
+	for typed, table := range map[string]db.Table{"j j s": customers, "j j l j s": customers, "j h j l j s": recent} {
+		asked, effects := play(browsing(), keys(typed))
+		if want := []Effect{InspectTable{ID: 1, Connection: 1, Table: table, Aspect: Definition}}; !reflect.DeepEqual(effects, want) {
+			t.Fatalf("%q: %#v", typed, effects)
+		}
+		if asked.Detail.Open || !asked.ResultsHidden || asked.Focus != Sidebar {
+			t.Errorf("%q changed something before there is an answer", typed)
+		}
+		state, effects := play(asked, []Event{TableInspected{ID: 1, Text: "create it"}})
+		if want := []Effect{ShowDefinition{Name: table.Name, Text: "create it"}}; !reflect.DeepEqual(effects, want) || state.Focus != Query {
+			t.Errorf("%q: %#v, focus %s", typed, effects, state.Focus)
+		}
+		if state, _ = play(state, keys("ctrl+w p")); state.Focus != Sidebar || state.Selected.Table != table.Name {
+			t.Errorf("%q: the way back leads to %s, %+v", typed, state.Focus, state.Selected)
+		}
 	}
-	inside, _ := insideOf(state, Results)
-	if run.Row != run.Top+inside.Height-1 {
-		t.Errorf("the last line is at %d, height %d", run.Row-run.Top, inside.Height)
+}
+
+// Grabbing the focus while the user has moved on would send keys astray.
+func TestLateDefinitionsAreDropped(t *testing.T) {
+	answer := TableInspected{ID: 1, Text: "create it"}
+	for _, typed := range []string{"j", "h", "ctrl+w l", "ctrl+w l ctrl+w h j", "s", "i", "G enter", "ctrl+w ?"} {
+		state, _ := play(browsing(), keys("j j s"))
+		state, _ = play(state, keys(typed))
+		focus := state.Focus
+		after, effects := play(state, []Event{answer})
+		if effects != nil || after.Focus != focus {
+			t.Errorf("after %q: %#v, focus %s", typed, effects, after.Focus)
+		}
+		after, _ = play(state, []Event{InspectionFailed{ID: 1, Problem: "late"}})
+		if after.Notice != state.Notice || Shown(after).Problem != "" {
+			t.Errorf("after %q, a problem nobody asked for: %q", typed, after.Notice)
+		}
 	}
-	if state, _ = play(state, []Event{Resized{Width: 300, Height: 30}}); Shown(state).Row > 30 {
-		t.Errorf("wider, but still at row %d", Shown(state).Row)
+	// The indexes are another question. Its answer doesn't move the focus.
+	state, _ := play(browsing(), keys("j j s i"))
+	if state, _ = play(state, []Event{TableInspected{ID: 2, Result: table(2, 2)}}); len(Shown(state).Result.Rows) != 2 || state.Focus != Sidebar {
+		t.Errorf("indexes: %+v, focus %s", Shown(state), state.Focus)
+	}
+}
+
+func TestDefinitionProblems(t *testing.T) {
+	state, _ := play(browsing(), append(keys("j j s"), InspectionFailed{ID: 1, Problem: "denied"}))
+	if !strings.Contains(state.Notice, "customers") || !strings.Contains(state.Notice, "denied") || state.Focus != Sidebar {
+		t.Errorf("notice %q, focus %s", state.Notice, state.Focus)
+	}
+	crashed, _ := play(browsing(), []Event{EditorExited{Problem: "crash"}})
+	state, effects := play(crashed, keys("j j s"))
+	if effects != nil || !strings.Contains(state.Notice, "Neovim") {
+		t.Errorf("without Neovim: %#v, notice %q", effects, state.Notice)
+	}
+	// It may also end while we wait.
+	state, _ = play(browsing(), append(keys("j j s"), EditorExited{Problem: "crash"}))
+	if _, effects = play(state, []Event{TableInspected{ID: 1, Text: "x"}}); effects != nil {
+		t.Errorf("Neovim is gone: %#v", effects)
+	}
+}
+
+func TestReadingContext(t *testing.T) {
+	state, _ := play(connected(), []Event{EditorReading{Reading: true}})
+	if KeyContext(state) != keymap.Reading {
+		t.Errorf("context %s", KeyContext(state))
+	}
+	for typed, want := range map[string]string{"q": "q", "enter": "<CR>", "ctrl+w v": "<C-w>v"} {
+		if _, effects := play(state, keys(typed)); !reflect.DeepEqual(effects, []Effect{SendKeys{Keys: want}}) {
+			t.Errorf("%q: %#v", typed, effects)
+		}
+	}
+	if moved, _ := play(state, keys("ctrl+w h")); moved.Focus != Sidebar {
+		t.Error("no way out")
+	}
+	if state, _ = play(state, []Event{EditorReading{}}); KeyContext(state) != keymap.Query {
+		t.Errorf("context %s after closing", KeyContext(state))
+	}
+	state, _ = play(state, []Event{EditorReading{Reading: true}, EditorExited{Problem: "crash"}})
+	if state, _ = play(state, keys("enter")); state.Editor.Reading {
+		t.Error("a new Neovim starts out reading")
 	}
 }
 

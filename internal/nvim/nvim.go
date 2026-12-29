@@ -29,16 +29,21 @@ var reportSplits string
 //go:embed queries.lua
 var runQueries string
 
+//go:embed definition.lua
+var showDefinitions string
+
 //go:embed complete.lua
 var completeNames string
 
 // Handlers receive what Neovim reports. They are called one at a time, from
 // goroutines of the Editor. Exit is always the last call.
 type Handlers struct {
-	Redraw func(events [][]any)                         // one complete frame
-	Splits func(directions []string)                    // which of h, j, k, l lead to another split
-	Colors func(palette bool)                           // use the palette styles, or the exact ones
-	Run    func(text string, cursor int, selected bool) // the user asked to run this
+	Redraw func(events [][]any)      // one complete frame
+	Splits func(directions []string) // which of h, j, k, l lead to another split
+	// Reading reports whether the tab made by ShowDefinition is the current one.
+	Reading func(reading bool)
+	Colors  func(palette bool)                           // use the palette styles, or the exact ones
+	Run     func(text string, cursor int, selected bool) // the user asked to run this
 	// Complete asks for suggestions. Editor.Complete answers.
 	Complete func(id int, text string, cursor int)
 	Exit     func(err error) // the process ended; nil means a clean exit
@@ -106,6 +111,7 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 		endpoint.Register("nvsql_splits", e.splits),
 		endpoint.Register("nvsql_run", e.run),
 		endpoint.Register("nvsql_colors", e.colors),
+		endpoint.Register("nvsql_reading", e.reading),
 		endpoint.Register("nvsql_complete", e.asked),
 		endpoint.Register("nvim_error_event", e.rejected),
 	)
@@ -127,6 +133,7 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 	e.notify("nvim_ui_attach", setup.Width, setup.Height, map[string]any{"rgb": true, "ext_linegrid": true})
 	e.notify("nvim_exec_lua", reportSplits, []any{})
 	e.notify("nvim_exec_lua", runQueries, []any{})
+	e.notify("nvim_exec_lua", showDefinitions, []any{})
 	e.notify("nvim_exec_lua", completeNames, []any{})
 	return e, nil
 }
@@ -169,6 +176,11 @@ func (e *Editor) Paste(text string) {
 // OpenQueries shows a file with queries, which is saved as the user types.
 func (e *Editor) OpenQueries(path string) {
 	e.finish("nvim_exec_lua", "require('nvsql').open(...)", []any{path})
+}
+
+// ShowDefinition shows a statement in a tab of its own, the same one each time.
+func (e *Editor) ShowDefinition(name, text string) {
+	e.finish("nvim_exec_lua", "require('nvsql').show(...)", []any{name, text})
 }
 
 // Suggestion is one line of the completion menu.
@@ -255,6 +267,14 @@ func (e *Editor) colors(palette bool) {
 	defer e.mu.Unlock()
 	if !e.exited {
 		e.handlers.Colors(palette)
+	}
+}
+
+func (e *Editor) reading(reading bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.Reading(reading)
 	}
 }
 

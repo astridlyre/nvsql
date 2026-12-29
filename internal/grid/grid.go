@@ -57,16 +57,6 @@ func Clean(text string) string {
 	}, text)
 }
 
-// Lines breaks a text from a database into lines of at most width cells.
-func Lines(text string, width int) []string {
-	text = strings.NewReplacer("\r\n", "\n", "\t", "    ").Replace(text)
-	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
-	for i := range lines {
-		lines[i] = Clean(lines[i])
-	}
-	return strings.Split(ansi.Wrap(strings.Join(lines, "\n"), max(width, 1), ""), "\n")
-}
-
 // Widths returns the width of each column.
 func Widths(result db.Result) []int {
 	widths := make([]int, len(result.Columns))

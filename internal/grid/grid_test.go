@@ -2,7 +2,6 @@ package grid
 
 import (
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -108,24 +107,5 @@ func TestScrollColumns(t *testing.T) {
 	}
 	if got := ScrollColumns(3, 0, nil, 10); got != 0 {
 		t.Errorf("no columns: %d", got)
-	}
-}
-
-func TestLines(t *testing.T) {
-	for _, tt := range []struct {
-		text  string
-		width int
-		want  []string
-	}{
-		{"", 9, []string{""}},
-		{"a\r\n\tb\x1b[2J\n", 20, []string{"a", "    b␛[2J"}},
-		{"create table x", 9, []string{"create", "table x"}},
-		{"abcdefghij", 4, []string{"abcd", "efgh", "ij"}},
-		{"日本語", 4, []string{"日本", "語"}},
-		{"ab", 0, []string{"a", "b"}},
-	} {
-		if got := Lines(tt.text, tt.width); !slices.Equal(got, tt.want) {
-			t.Errorf("%q in %d: %q, want %q", tt.text, tt.width, got, tt.want)
-		}
 	}
 }

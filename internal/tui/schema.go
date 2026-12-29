@@ -44,8 +44,10 @@ func (s *shell) inspectTable(effect app.InspectTable) tea.Cmd {
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), schemaTimeout)
-	s.stopInspecting() // only the last question matters
-	s.stopInspecting = cancel
+	if stop, ok := s.stopInspecting[effect.Aspect]; ok { // only the last question matters
+		stop()
+	}
+	s.stopInspecting[effect.Aspect] = cancel
 	return func() tea.Msg {
 		defer cancel()
 		answer := app.TableInspected{ID: effect.ID}

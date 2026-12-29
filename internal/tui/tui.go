@@ -34,7 +34,7 @@ type PasswordFinder interface {
 // Run shows the app until the user quits or ctx is cancelled.
 func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
 	config.Groups = state.Theme.Groups()
-	sh := &shell{config: config, cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, stopLoading: func() {}, stopInspecting: func() {}}
+	sh := &shell{config: config, cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, stopLoading: func() {}, stopInspecting: map[app.Aspect]context.CancelFunc{}}
 	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
 	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
 	sh.send = func(event app.Event) { program.Send(event) }
@@ -115,8 +115,8 @@ type shell struct {
 	sessions map[int]db.Session
 	query    *query // the last one started
 
-	stopLoading    func() // ends the last loading of a schema
-	stopInspecting func() // gives up on the last question about a table
+	stopLoading    func()                            // ends the last loading of a schema
+	stopInspecting map[app.Aspect]context.CancelFunc // gives up on the last question about a table
 }
 
 // perform is where effects stop being data and become real work. It must not
@@ -148,6 +148,9 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.InspectTable:
 		s.log(effect)
 		return s.inspectTable(effect)
+	case app.ShowDefinition:
+		s.log(effect)
+		s.editor.ShowDefinition(effect.Name, effect.Text)
 	case app.OfferCompletions: // at nearly every key press, so not logged
 		s.offerCompletions(effect)
 	case app.OpenQueries:
@@ -180,8 +183,9 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 			}
 			s.send(app.EditorRedrew{Changes: changes})
 		},
-		Splits: func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
-		Colors: func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
+		Splits:  func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
+		Reading: func(reading bool) { s.send(app.EditorReading{Reading: reading}) },
+		Colors:  func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
 		Complete: func(id int, text string, cursor int) {
 			s.send(app.CompletionRequested{ID: id, Text: text, Cursor: cursor})
 		},

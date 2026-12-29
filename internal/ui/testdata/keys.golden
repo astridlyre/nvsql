@@ -17,8 +17,8 @@
   ctrl+d/ctrl+u  half a page    enter   run
                                 ctrl+c  cancel
   Results
-  h/l  left, right
-  0/$  first, last column
+  h/l  left, right              Create table
+  0/$  first, last column       q  close
 
 
  no connection   any key closes this

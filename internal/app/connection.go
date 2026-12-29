@@ -65,8 +65,7 @@ func moveSelection(state State, action keymap.Action) State {
 	}
 	if state.Focus == Results {
 		run := shown(&state) // our own copy
-		rows, _ := run.extent(inside.Width)
-		run.Row = move(run.Row, rows)
+		run.Row = move(run.Row, len(run.Result.Rows))
 		return state
 	}
 	if rows := Tree(state); len(rows) > 0 {

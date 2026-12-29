@@ -200,6 +200,7 @@ func TestStatusLine(t *testing.T) {
 		{"sidebar", working(app.Sidebar), " work   enter open, close   ctrl+l refresh names", "ctrl+w ? keys"},
 		{"another connection", base(func(s *app.State) { s.Focus, s.Selected.Profile = app.Sidebar, 1 }), " work   enter connect", "ctrl+w ? keys"},
 		{"a table", treeState(), " work   enter open, close   i indexes   s create table", "ctrl+w ? keys"},
+		{"reading", base(func(s *app.State) { s.Focus, s.Editor.Reading = app.Query, true }), " work   q close", "ctrl+w ? keys"},
 		{"typing", base(func(s *app.State) { s.Focus, s.Editor.Screen.Mode = app.Query, "insert" }), " work", ""},
 		{"after ctrl+w", base(func(s *app.State) { s.PendingKeys = "ctrl+w" }), " work   h j k l move   p back   o zoom   q hide   ? all keys", "ctrl+w"},
 		{"zoomed", base(func(s *app.State) { s.Zoomed = true }), " work   row 2 of 3", "zoomed   ctrl+w ? keys"},

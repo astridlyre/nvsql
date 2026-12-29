@@ -61,6 +61,7 @@ vim.api.nvim_create_autocmd('BufWipeout', {
 })
 
 local function open(path)
+  require('nvsql').close_definition() -- it is about the connection before
   local old = vim.api.nvim_get_current_buf()
   local unnamed = vim.api.nvim_buf_get_name(old) == '' and vim.bo[old].buftype == ''
   if not unnamed and not stamps[old] then
