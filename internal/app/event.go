@@ -135,6 +135,14 @@ type CompletionRequested struct {
 	Cursor int // byte offset in Text
 }
 
+// DescriptionRequested reports that Neovim wants to know about the name under
+// the cursor.
+type DescriptionRequested struct {
+	ID     int
+	Text   string
+	Cursor int // byte offset in Text
+}
+
 // Copied reports that text is on the clipboard. Unsure means that the terminal
 // was asked to do it, which never says whether it did.
 type Copied struct {
@@ -180,36 +188,37 @@ type ExportFailed struct {
 // Ticked reports that the time of a Tick is over.
 type Ticked struct{}
 
-func (RowsCounted) isEvent()         {}
-func (FoldersListed) isEvent()       {}
-func (FileChecked) isEvent()         {}
-func (ExportFinished) isEvent()      {}
-func (ExportFailed) isEvent()        {}
-func (CheckDue) isEvent()            {}
-func (ConnectionChecked) isEvent()   {}
-func (SetupEnded) isEvent()          {}
-func (RetryDue) isEvent()            {}
-func (Ticked) isEvent()              {}
-func (Copied) isEvent()              {}
-func (CopyFailed) isEvent()          {}
-func (SchemaLoaded) isEvent()        {}
-func (EditorReading) isEvent()       {}
-func (DefinitionClosed) isEvent()    {}
-func (SchemaFailed) isEvent()        {}
-func (Inspected) isEvent()           {}
-func (InspectionFailed) isEvent()    {}
-func (CompletionRequested) isEvent() {}
-func (QueryRequested) isEvent()      {}
-func (QueryFinished) isEvent()       {}
-func (QueryFailed) isEvent()         {}
-func (Resized) isEvent()             {}
-func (KeyPressed) isEvent()          {}
-func (Pasted) isEvent()              {}
-func (EditorRedrew) isEvent()        {}
-func (EditorSplitsChanged) isEvent() {}
-func (EditorColorsChanged) isEvent() {}
-func (EditorExited) isEvent()        {}
-func (PasswordFound) isEvent()       {}
-func (PasswordMissing) isEvent()     {}
-func (ConnectionOpened) isEvent()    {}
-func (ConnectionRefused) isEvent()   {}
+func (RowsCounted) isEvent()          {}
+func (FoldersListed) isEvent()        {}
+func (FileChecked) isEvent()          {}
+func (ExportFinished) isEvent()       {}
+func (ExportFailed) isEvent()         {}
+func (CheckDue) isEvent()             {}
+func (ConnectionChecked) isEvent()    {}
+func (SetupEnded) isEvent()           {}
+func (RetryDue) isEvent()             {}
+func (Ticked) isEvent()               {}
+func (Copied) isEvent()               {}
+func (CopyFailed) isEvent()           {}
+func (SchemaLoaded) isEvent()         {}
+func (EditorReading) isEvent()        {}
+func (DefinitionClosed) isEvent()     {}
+func (SchemaFailed) isEvent()         {}
+func (Inspected) isEvent()            {}
+func (InspectionFailed) isEvent()     {}
+func (CompletionRequested) isEvent()  {}
+func (DescriptionRequested) isEvent() {}
+func (QueryRequested) isEvent()       {}
+func (QueryFinished) isEvent()        {}
+func (QueryFailed) isEvent()          {}
+func (Resized) isEvent()              {}
+func (KeyPressed) isEvent()           {}
+func (Pasted) isEvent()               {}
+func (EditorRedrew) isEvent()         {}
+func (EditorSplitsChanged) isEvent()  {}
+func (EditorColorsChanged) isEvent()  {}
+func (EditorExited) isEvent()         {}
+func (PasswordFound) isEvent()        {}
+func (PasswordMissing) isEvent()      {}
+func (ConnectionOpened) isEvent()     {}
+func (ConnectionRefused) isEvent()    {}

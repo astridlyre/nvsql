@@ -46,6 +46,8 @@ type Handlers struct {
 	Closed func()
 	Colors func(palette bool)                           // use the palette styles, or the exact ones
 	Run    func(text string, cursor int, selected bool) // the user asked to run this
+	// Hover asks what the name under the cursor is. Editor.Describe answers.
+	Hover func(id int, text string, cursor int)
 	// Complete asks for suggestions. Editor.Complete answers.
 	Complete func(id int, text string, cursor int)
 	Exit     func(err error) // the process ended; nil means a clean exit
@@ -117,6 +119,7 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 		endpoint.Register("nvsql_reading", e.reading),
 		endpoint.Register("nvsql_closed", e.closed),
 		endpoint.Register("nvsql_complete", e.asked),
+		endpoint.Register("nvsql_hover", e.hovered),
 		endpoint.Register("nvim_error_event", e.rejected),
 	)
 	if err != nil {
@@ -212,6 +215,12 @@ func (e *Editor) Complete(id, replace int, suggestions []Suggestion) {
 	e.notify("nvim_exec_lua", "require('nvsql').answer(...)", []any{id, replace, items})
 }
 
+// Describe answers a request for a description. An empty text means that there
+// is nothing to tell.
+func (e *Editor) Describe(id int, text string) {
+	e.notify("nvim_exec_lua", "require('nvsql').describe(...)", []any{id, text})
+}
+
 // Resize changes the size of the screen.
 func (e *Editor) Resize(width, height int) {
 	e.notify("nvim_ui_try_resize", width, height)
@@ -301,6 +310,14 @@ func (e *Editor) asked(id int, text string, cursor int) {
 	defer e.mu.Unlock()
 	if !e.exited {
 		e.handlers.Complete(id, text, cursor)
+	}
+}
+
+func (e *Editor) hovered(id int, text string, cursor int) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.Hover(id, text, cursor)
 	}
 }
 

@@ -75,6 +75,8 @@ func handle(state State, event Event) (State, []Effect) {
 		return inspectionFailed(state, event), nil
 	case CompletionRequested:
 		return state, offerCompletions(state, event)
+	case DescriptionRequested:
+		return state, offerDescription(state, event)
 	case EditorReading:
 		state.Editor.Reading = event.Reading
 	case DefinitionClosed: // back to where it was opened, unless the user has left

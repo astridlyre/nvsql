@@ -156,6 +156,13 @@ These get you started:
 
 Neovim's own keys work in the query pane, so `:qa` quits as well.
 
+### In the editor
+
+- The menu offers what can follow: tables, columns, and the words of statements
+  such as `show create table`. `ctrl+y` accepts the selected one.
+- `K` on a table, an alias or a column shows its columns and types. Press `K` again
+  to go into the window, and `q` to close it.
+
 ## Good to know
 
 - Nothing changes in your database unless you run it, but what you run is real:

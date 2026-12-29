@@ -400,3 +400,22 @@ func TestTooManyNames(t *testing.T) {
 		}
 	}
 }
+
+// Every phrase has to be the start of real SQL. PREPARE only parses, and says
+// where it gave up: at the end if more has to follow.
+func TestPhrasesAreSQL(t *testing.T) {
+	opened, err := Adapter{}.Open(t.Context(), server(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = opened.Close() }()
+	dbtest.Phrases(t, syntax, func(sql string) error {
+		quoted := strings.ReplaceAll(sql, "'", "''")
+		_, err := opened.Run(t.Context(), "prepare nvsql_phrase from '"+quoted+"'", db.Limit{Rows: 1, Bytes: 100})
+		var refusal *driver.MySQLError
+		if errors.As(err, &refusal) && refusal.Number == 1064 && !strings.Contains(refusal.Message, "near '' at line") {
+			return err
+		}
+		return nil
+	})
+}

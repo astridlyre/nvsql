@@ -43,10 +43,19 @@ func reloadSchema(state State) (State, []Effect) {
 
 // offerCompletions always answers, if only with nothing, because Neovim waits.
 func offerCompletions(state State, event CompletionRequested) []Effect {
-	var schema db.Schema
-	var syntax sqltext.Syntax
-	if state.Connection.familiar() {
-		schema, syntax = state.Schema, currentProfile(state).Syntax
-	}
+	syntax, schema := names(state)
 	return []Effect{OfferCompletions{ID: event.ID, Completions: complete.At(event.Text, event.Cursor, syntax, schema)}}
+}
+
+func offerDescription(state State, event DescriptionRequested) []Effect {
+	syntax, schema := names(state)
+	return []Effect{OfferDescription{ID: event.ID, Text: complete.Describe(event.Text, event.Cursor, syntax, schema)}}
+}
+
+// names returns what we know of the database, also while it is out of reach.
+func names(state State) (sqltext.Syntax, db.Schema) {
+	if !state.Connection.familiar() {
+		return sqltext.Syntax{}, db.Schema{}
+	}
+	return currentProfile(state).Syntax, state.Schema
 }

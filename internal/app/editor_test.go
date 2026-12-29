@@ -111,7 +111,7 @@ func TestEditorSizeFollowsTheLayout(t *testing.T) {
 				}
 				told = effect.Size
 			case Tick, Copy, Exit, SendKeys, PasteText, FindPassword, OpenConnection, CloseConnection, OpenQueries, RunQuery, CancelQuery, LoadSchema, Inspect, ShowDefinition, OfferCompletions,
-				CountRows, ListFolders, CheckFile, Export, CancelExport, CheckConnection, Later:
+				CountRows, ListFolders, CheckFile, Export, CancelExport, CheckConnection, Later, OfferDescription:
 			}
 		}
 		for _, r := range Layout(state) {

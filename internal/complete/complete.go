@@ -22,6 +22,8 @@ const (
 	Namespace Kind = "database"
 	Function  Kind = "function"
 	Keyword   Kind = "keyword"
+	Procedure Kind = "procedure"
+	Event     Kind = "event"
 )
 
 // Completions are the suggestions for one place, the best ones first.
@@ -64,7 +66,8 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 	}
 	right, _ := read(after, syntax)
 	statement := scan(slices.Concat(left, right), len(left))
-	if statement.position == expression && typed.lastStart == len(before) && len(typed.parts) == 1 && endsValue(left, syntax) {
+	next := following(left, syntax.Phrases)
+	if len(next) == 0 && statement.position == expression && typed.lastStart == len(before) && len(typed.parts) == 1 && endsValue(left, syntax) {
 		return Completions{} // an operator or a clause comes next, not a name
 	}
 
@@ -77,7 +80,12 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 		upper:  len(first.parts) > 0 && first.parts[0] != "" && first.parts[0] == strings.ToUpper(first.parts[0]),
 		closed: typed.open && isClosed(text[cursor:], before[typed.lastStart], syntax),
 	}
-	return Completions{Replace: len(before) - typed.lastStart, Items: s.suggest()}
+	if len(next) > 0 {
+		s.phrase(next)
+	} else {
+		s.suggest()
+	}
+	return Completions{Replace: len(before) - typed.lastStart, Items: s.items}
 }
 
 // isClosed says whether the quote around the cursor has its end already.
@@ -102,7 +110,7 @@ type suggester struct {
 	items     []Item
 }
 
-func (s *suggester) suggest() []Item {
+func (s *suggester) suggest() {
 	path, prefix := s.typed.parts[:len(s.typed.parts)-1], s.typed.parts[len(s.typed.parts)-1]
 	switch {
 	case s.statement.position == nowhere:
@@ -128,7 +136,6 @@ func (s *suggester) suggest() []Item {
 	case prefix != "": // keywords only
 		s.words(Keyword, s.syntax.Keywords)
 	}
-	return s.items
 }
 
 // within suggests what comes after a name and a dot.
@@ -188,16 +195,17 @@ func (s *suggester) namespaces(except string) {
 	}
 }
 
-// resolved returns the columns of a table in the statement, and its real name.
-func (s *suggester) resolved(source source) ([]db.Column, string) {
+// resolved returns the table that a statement means. It is empty if there is no
+// such table.
+func (s *suggester) resolved(source source) db.Table {
 	if len(source.path) == 0 {
-		return source.columns, source.alias
+		return db.Table{Name: source.alias, Columns: source.columns}
 	}
 	last := source.path[len(source.path)-1]
 	if len(source.path) == 1 {
 		for _, with := range s.statement.withs {
 			if strings.EqualFold(with.alias, last) {
-				return with.columns, with.alias
+				return db.Table{Name: with.alias, Columns: with.columns}
 			}
 		}
 	}
@@ -206,13 +214,13 @@ func (s *suggester) resolved(source source) ([]db.Column, string) {
 		namespace = source.path[len(source.path)-2]
 	}
 	table, _ := s.find(namespace, last)
-	return table.Columns, table.Name
+	return table
 }
 
 func (s *suggester) columnsOf(source source) {
-	columns, table := s.resolved(source)
-	for _, column := range columns {
-		s.name(Column, column.Name, detail(column, table))
+	table := s.resolved(source)
+	for _, column := range table.Columns {
+		s.name(Column, column.Name, detail(column, table.Name))
 	}
 }
 
@@ -227,20 +235,19 @@ func (s *suggester) columns(prefix string) {
 	}
 	count := map[string]int{}
 	for _, source := range s.statement.sources {
-		columns, _ := s.resolved(source)
-		for _, column := range columns {
+		for _, column := range s.resolved(source).Columns {
 			count[strings.ToLower(column.Name)]++
 		}
 	}
 	for _, source := range s.statement.sources {
-		columns, table := s.resolved(source)
-		for _, column := range columns {
+		table := s.resolved(source)
+		for _, column := range table.Columns {
 			if count[strings.ToLower(column.Name)] == 1 {
-				s.name(Column, column.Name, detail(column, table))
+				s.name(Column, column.Name, detail(column, table.Name))
 			} else if !s.typed.quoted {
 				s.add(Item{
 					Kind: Column, Label: grid.Clean(source.name() + "." + column.Name), Match: column.Name,
-					Insert: s.quote(source.name()) + "." + s.quote(column.Name), Detail: detail(column, table),
+					Insert: s.quote(source.name()) + "." + s.quote(column.Name), Detail: detail(column, table.Name),
 				})
 			}
 		}
@@ -267,14 +274,18 @@ func (s *suggester) anyColumn() {
 }
 
 func detail(column db.Column, table string) string {
-	kind := []rune(column.Type) // an enum lists all its values
-	switch {
-	case len(kind) == 0:
+	if column.Type == "" {
 		return grid.Clean(table)
-	case len(kind) > maxType:
-		kind = append(kind[:maxType-1:maxType-1], '…')
 	}
-	return grid.Clean(string(kind) + " · " + table)
+	return grid.Clean(shorten(column.Type, maxType) + " · " + table)
+}
+
+// shorten is for types: an enum lists all its values.
+func shorten(text string, length int) string {
+	if runes := []rune(text); len(runes) > length {
+		return string(runes[:length-1]) + "…"
+	}
+	return text
 }
 
 // name suggests a name, in quotes if it needs them or has one already.

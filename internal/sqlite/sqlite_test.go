@@ -3,7 +3,10 @@ package sqlite
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	driver "zombiezen.com/go/sqlite"
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/db/dbtest"
@@ -85,4 +88,23 @@ func TestIsLister(t *testing.T) {
 	if _, ok := any(&session{}).(db.Inspector); !ok {
 		t.Error("can't inspect")
 	}
+}
+
+// Every phrase has to be the start of real SQL.
+func TestPhrasesAreSQL(t *testing.T) {
+	conn, err := driver.OpenConn(":memory:", driver.OpenReadWrite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	dbtest.Phrases(t, syntax, func(sql string) error {
+		stmt, _, err := conn.PrepareTransient(sql)
+		if err == nil {
+			return stmt.Finalize()
+		}
+		if strings.Contains(err.Error(), "syntax error") {
+			return err
+		}
+		return nil // incomplete, or about names that don't exist
+	})
 }

@@ -80,3 +80,20 @@ func TestCompletion(t *testing.T) {
 		t.Errorf("not connected: %#v", effects)
 	}
 }
+
+// Neovim waits for this one too.
+func TestDescriptions(t *testing.T) {
+	ask := DescriptionRequested{ID: 7, Text: "select * from users", Cursor: 15}
+	with, _ := play(connected(), []Event{SchemaLoaded{Connection: 1, Schema: shop}})
+	dropped, _ := play(with, []Event{ConnectionChecked{ID: 1, Problem: "gone"}})
+	for name, tt := range map[string]struct {
+		state State
+		want  string
+	}{
+		"connected": {with, "users · table · 0 columns"}, "dropped": {dropped, "users · table · 0 columns"}, "no connection": {New(local), ""},
+	} {
+		if _, effects := Update(tt.state, ask); !reflect.DeepEqual(effects, []Effect{OfferDescription{ID: 7, Text: tt.want}}) {
+			t.Errorf("%s: %#v", name, effects)
+		}
+	}
+}

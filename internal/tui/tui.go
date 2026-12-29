@@ -176,6 +176,9 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 		s.editor.ShowDefinition(effect.Name, effect.Text)
 	case app.OfferCompletions: // at nearly every key press, so not logged
 		s.offerCompletions(effect)
+	case app.OfferDescription:
+		s.log(effect)
+		s.editor.Describe(effect.ID, effect.Text)
 	case app.OpenQueries:
 		s.log(effect)
 		s.editor.OpenQueries(effect.Path)
@@ -225,6 +228,9 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		Colors:  func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
 		Complete: func(id int, text string, cursor int) {
 			s.send(app.CompletionRequested{ID: id, Text: text, Cursor: cursor})
+		},
+		Hover: func(id int, text string, cursor int) {
+			s.send(app.DescriptionRequested{ID: id, Text: text, Cursor: cursor})
 		},
 		Run: func(text string, cursor int, selected bool) {
 			s.send(app.QueryRequested{Text: text, Cursor: cursor, Selected: selected})

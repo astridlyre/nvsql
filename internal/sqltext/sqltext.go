@@ -21,6 +21,11 @@ type Syntax struct {
 
 	Keywords  []string // suggested, and quoted when used as a name
 	Functions []string // suggested
+	// Phrases are the words that follow each other, such as "show create table
+	// <table>". The names in Slots stand for what the user has to name. A phrase
+	// that starts with "..." can be anywhere in a statement, others only at its
+	// start.
+	Phrases []string
 	// Reshaping are the statements that can change which tables and columns
 	// there are, or which database is the current one.
 	Reshaping []string
@@ -28,6 +33,10 @@ type Syntax struct {
 	// two, each with the words that make an exception of it.
 	Reading map[string][]string
 }
+
+// Slots are what a phrase can have in the place of a name. <new> is for a name
+// that doesn't exist yet.
+var Slots = []string{"<table>", "<view>", "<procedure>", "<event>", "<database>", "<new>"}
 
 // Quote is a pair of characters around a text or a name.
 type Quote struct {

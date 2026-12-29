@@ -28,6 +28,7 @@ var syntax = sqltext.Syntax{
 	DelimiterCommand: true,
 	Keywords:         keywords,
 	Functions:        functions,
+	Phrases:          phrases,
 	Reshaping:        reshaping,
 	Reading:          reading,
 }

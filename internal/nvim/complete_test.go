@@ -224,3 +224,41 @@ func TestOnlyTheTextNearbyIsSent(t *testing.T) {
 		}
 	}
 }
+
+// Neovim maps K itself, in anyone's config, once a language server offers it.
+func TestDescriptionOnK(t *testing.T) {
+	for name, command := range map[string][]string{"built-in": builtIn, "clean": command} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := typing(t, command, names)
+			s.Input("select * from users;<CR>select 1<Esc>gg0fuK")
+			next := func() [2]any {
+				t.Helper()
+				select {
+				case ask := <-s.hovers:
+					return ask
+				case <-time.After(3 * time.Second):
+					t.Fatal("K asks nothing")
+				}
+				return [2]any{}
+			}
+			ask := next()
+			if ask[1] != "select * from |users;\nselect 1" {
+				t.Errorf("asked about %q", ask[1])
+			}
+			s.Describe(ask[0].(int), "users · table\n\nid  int\n`x`  *y* <b>")
+			s.sees("users · table")
+			s.sees("`x`  *y* <b>") // nothing in it is markup
+			s.Input("j")           // moving on closes it
+			s.waitFor("no window", func() bool { return !strings.Contains(strings.Join(rows(s.screen), "\n"), "· table") })
+
+			s.Input("ggK")
+			ask = next()
+			s.Describe(ask[0].(int), "")
+			s.Describe(999, "nobody asked")
+			s.sees("No information")
+			s.Input("Go-- still here<Esc>")
+			s.sees("still here")
+		})
+	}
+}

@@ -94,6 +94,13 @@ type OfferCompletions struct {
 	Completions complete.Completions
 }
 
+// OfferDescription answers DescriptionRequested. The text is empty if there is
+// nothing to tell.
+type OfferDescription struct {
+	ID   int
+	Text string
+}
+
 // Copy puts text on the clipboard. The answer is Copied or CopyFailed.
 type Copy struct {
 	What string // for the message about it
@@ -155,6 +162,7 @@ func (LoadSchema) isEffect()       {}
 func (ShowDefinition) isEffect()   {}
 func (Inspect) isEffect()          {}
 func (OfferCompletions) isEffect() {}
+func (OfferDescription) isEffect() {}
 func (OpenQueries) isEffect()      {}
 func (RunQuery) isEffect()         {}
 func (CancelQuery) isEffect()      {}

@@ -52,6 +52,8 @@ called `nvsql`, which runs inside Neovim and attaches to `sql` files. In your
 own config:
 
 - `ctrl+x ctrl+o` always opens the menu.
+- `K` describes the table or column under the cursor, unless you mapped it to
+  something else.
 - Completion plugins that use language servers, such as blink.cmp, should pick
   it up by themselves.
 - To have Neovim's own menu open while you type, as in the built-in config

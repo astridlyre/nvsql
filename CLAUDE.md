@@ -62,7 +62,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/logfile` | shell | Opens the log file |
 | `internal/app` | pure | State, events, effects, `Update`, pane layout |
 | `internal/cli` | pure | Options table, argument parsing, usage text |
-| `internal/complete` | pure | Works out which names fit at the cursor |
+| `internal/complete` | pure | Works out which names fit at the cursor, and describes them |
 | `internal/config` | pure | Parses and checks the config file |
 | `internal/db` | pure | What we need from any database; `dbtest` is the contract suite |
 | `internal/sqltext` | pure | Splits SQL into tokens, finds the statement under the cursor |
@@ -91,6 +91,8 @@ Create a package only when a test needs it.
 ### Completion
 - `complete.lua` is a language server inside Neovim that only passes messages: text and cursor out, suggestions back. `complete.At` decides everything. It gets half-written SQL, so it must never need a statement to be valid.
 - Every request gets an answer, if only an empty one, because Neovim waits for it.
+- `Syntax.Phrases` lists which words follow each other, with slots such as `<table>` for names. While a phrase fits, only its words and names are offered. A test gives each phrase to the database's own parser.
+- `K` is a hover request to the same server; `complete.Describe` answers from the names we have loaded, so it also works while the connection is gone.
 - The menu opens by itself, so suggest nothing where no name can follow. The first one is selected for `ctrl+y`, but Enter must stay a new line.
 - Names come from `db.Lister`, which is optional and must not wait for a running query. `Schema.Partial` means that there were too many to load them all, and the sidebar says so. They load on connect, on `ctrl+l` in the sidebar, and after the statements in `Syntax.Reshaping`.
 - Test the menu at a human pace too. While a menu is open Neovim takes other paths than for a burst of keys.

@@ -25,6 +25,7 @@ var syntax = sqltext.Syntax{
 	Compound:     []string{"trigger"},
 	Keywords:     keywords,
 	Functions:    functions,
+	Phrases:      phrases,
 	Reshaping:    reshaping,
 	Reading:      reading,
 }

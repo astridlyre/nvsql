@@ -1,5 +1,6 @@
--- Offers names from the database to Neovim's own completion, as a language
--- server that lives inside Neovim. It passes every question on to nvsql.
+-- Offers names from the database to Neovim's own completion, and describes them
+-- on K, as a language server that lives inside Neovim. It passes every question
+-- on to nvsql.
 local channel = vim.api.nvim_list_uis()[1].chan
 local pending, last = {}, 0
 local filetypes = { 'sql', 'mysql' }
@@ -8,24 +9,28 @@ local filetypes = { 'sql', 'mysql' }
 local max_lines, max_bytes = 500, 100000
 
 -- The language server protocol has fixed kinds, without tables.
-local kinds = { column = 5, table = 7, view = 8, alias = 6, database = 9, ['function'] = 3, keyword = 14 }
+local kinds = { column = 5, table = 7, view = 8, alias = 6, database = 9, ['function'] = 3, keyword = 14, procedure = 3, event = 23 }
 
-local function ask(id, params, callback, done)
-  local buffer = vim.uri_to_bufnr(params.textDocument.uri)
-  local row, column = params.position.line, params.position.character
-  local first = math.max(row - max_lines, 0)
-  local lines = vim.api.nvim_buf_get_lines(buffer, first, row + max_lines, false)
-  local cursor = column
-  for i = 1, row - first do
-    cursor = cursor + #lines[i] + 1
+-- Returns a function that passes on requests of one kind, or gives the empty
+-- answer when there is too much text.
+local function ask(event, nothing)
+  return function(id, params, callback, done)
+    local buffer = vim.uri_to_bufnr(params.textDocument.uri)
+    local row, column = params.position.line, params.position.character
+    local first = math.max(row - max_lines, 0)
+    local lines = vim.api.nvim_buf_get_lines(buffer, first, row + max_lines, false)
+    local cursor = column
+    for i = 1, row - first do
+      cursor = cursor + #lines[i] + 1
+    end
+    local text = table.concat(lines, '\n')
+    if #text > max_bytes then
+      callback(nil, nothing)
+      return
+    end
+    pending[id] = { callback = callback, done = done, row = row, column = column }
+    vim.rpcnotify(channel, event, id, text, cursor)
   end
-  local text = table.concat(lines, '\n')
-  if #text > max_bytes then
-    callback(nil, { isIncomplete = true, items = {} })
-    return
-  end
-  pending[id] = { callback = callback, done = done, row = row, column = column }
-  vim.rpcnotify(channel, 'nvsql_complete', id, text, cursor)
 end
 
 local function answer(id, replace, suggestions)
@@ -53,16 +58,26 @@ local function answer(id, replace, suggestions)
   question.callback(nil, { isIncomplete = true, items = items })
 end
 
+-- Plain text, because names could contain what Markdown takes for markup.
+local function describe(id, text)
+  local question = pending[id]
+  pending[id] = nil
+  if question then
+    question.callback(nil, text ~= '' and { contents = { kind = 'plaintext', value = text } } or nil)
+  end
+end
+
 local function server()
   local closing = false
   local requests = {
     initialize = function(_, _, callback)
       callback(nil, {
-        capabilities = { completionProvider = { triggerCharacters = { '.' } }, positionEncoding = 'utf-8' },
+        capabilities = { completionProvider = { triggerCharacters = { '.' } }, hoverProvider = true, positionEncoding = 'utf-8' },
         serverInfo = { name = 'nvsql' },
       })
     end,
-    ['textDocument/completion'] = ask,
+    ['textDocument/completion'] = ask('nvsql_complete', { isIncomplete = true, items = {} }),
+    ['textDocument/hover'] = ask('nvsql_hover', nil),
   }
   return {
     request = function(method, params, callback, done)
@@ -133,4 +148,4 @@ for _, buffer in ipairs(vim.api.nvim_list_bufs()) do
   end
 end
 
-package.loaded['nvsql'].answer = answer
+package.loaded['nvsql'].answer, package.loaded['nvsql'].describe = answer, describe
