@@ -13,4 +13,4 @@
 │                  │┃                                                          ┃
 │                  │┃                                                          ┃
 └──────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- QUERY  ctrl+w h/j/k/l move • ctrl+q quit
+ QUERY  ctrl+w h/j/k/l/p move • ctrl+q quit

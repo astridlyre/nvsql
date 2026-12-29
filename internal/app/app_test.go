@@ -14,55 +14,67 @@ func TestKeys(t *testing.T) {
 		want        func(*State)
 		wantEffects []Effect
 	}{
-		{name: "left goes to the sidebar", keys: "ctrl+w h", want: func(s *State) { s.Focus = Sidebar }},
-		{name: "right comes back", keys: "ctrl+w h ctrl+w l", want: func(*State) {}},
+		{name: "left goes to the sidebar", keys: "ctrl+w h", want: func(s *State) { s.Focus, s.Previous = Sidebar, Query }},
+		{name: "right comes back", keys: "ctrl+w h ctrl+w l", want: func(s *State) { s.Previous = Sidebar }},
 		{name: "down shows the drawer and enters it", keys: "ctrl+w j", want: func(s *State) {
-			s.Focus, s.ResultsHidden = Results, false
+			s.Focus, s.Previous, s.ResultsHidden = Results, Query, false
 		}},
-		{name: "up leaves the drawer open", keys: "ctrl+w j ctrl+w k", want: func(s *State) { s.ResultsHidden = false }},
+		{name: "up leaves the drawer open", keys: "ctrl+w j ctrl+w k", want: func(s *State) {
+			s.Previous, s.ResultsHidden = Results, false
+		}},
 		{name: "left works from the drawer too", keys: "ctrl+w j ctrl+w h", want: func(s *State) {
-			s.Focus, s.ResultsHidden = Sidebar, false
+			s.Focus, s.Previous, s.ResultsHidden = Sidebar, Results, false
 		}},
 		{name: "no pane that way", keys: "ctrl+w k ctrl+w l", want: func(*State) {}},
+		{name: "nothing above, below or left of the sidebar", keys: "ctrl+w h ctrl+w k ctrl+w j ctrl+w h", want: func(s *State) {
+			s.Focus, s.Previous = Sidebar, Query
+		}},
 
-		{name: "nothing above, below or left of the sidebar", keys: "ctrl+w h ctrl+w k ctrl+w j ctrl+w h", want: func(s *State) { s.Focus = Sidebar }},
+		// Right from the sidebar leads to the query pane, so only a remembered
+		// pane can lead back to the results.
+		{name: "previous returns to where we came from", keys: "ctrl+w j ctrl+w h ctrl+w p", want: func(s *State) {
+			s.Focus, s.Previous, s.ResultsHidden = Results, Sidebar, false
+		}},
+		{name: "previous twice swaps back", keys: "ctrl+w j ctrl+w h ctrl+w p ctrl+w p", want: func(s *State) {
+			s.Focus, s.Previous, s.ResultsHidden = Sidebar, Results, false
+		}},
+		{name: "previous with ctrl held down", keys: "ctrl+w h ctrl+w ctrl+p", want: func(s *State) { s.Previous = Sidebar }},
+		{name: "no previous pane at the start", keys: "ctrl+w p", want: func(*State) {}},
+		{name: "a move that goes nowhere is not remembered", keys: "ctrl+w j ctrl+w h ctrl+w h ctrl+w p", want: func(s *State) {
+			s.Focus, s.Previous, s.ResultsHidden = Results, Sidebar, false
+		}},
+		{name: "previous shows a pane that was hidden", keys: "ctrl+w h ctrl+w q ctrl+w p", want: func(s *State) {
+			s.Focus, s.Previous = Sidebar, Query
+		}},
+		{name: "previous ends the zoom", keys: "ctrl+w h ctrl+w o ctrl+w p", want: func(s *State) { s.Previous = Sidebar }},
 
 		{name: "an unfinished sequence is remembered", keys: "ctrl+w", want: func(s *State) { s.PendingKeys = "ctrl+w" }},
 		{name: "a wrong key cancels it", keys: "ctrl+w x h", want: func(*State) {}},
 		{name: "escape cancels it", keys: "ctrl+w esc h", want: func(*State) {}},
 
-		{name: "hiding the drawer returns to the query", keys: "ctrl+w j ctrl+w q", want: func(*State) {}},
-		{name: "hiding the sidebar returns to the query", keys: "ctrl+w h ctrl+w q", want: func(s *State) { s.SidebarHidden = true }},
-		{name: "moving to a hidden sidebar shows it", keys: "ctrl+w h ctrl+w q ctrl+w h", want: func(s *State) { s.Focus = Sidebar }},
+		{name: "hiding the drawer returns to the query", keys: "ctrl+w j ctrl+w q", want: func(s *State) { s.Previous = Results }},
+		{name: "hiding the sidebar returns to the query", keys: "ctrl+w h ctrl+w q", want: func(s *State) {
+			s.Previous, s.SidebarHidden = Sidebar, true
+		}},
+		{name: "moving to a hidden sidebar shows it", keys: "ctrl+w h ctrl+w q ctrl+w h", want: func(s *State) {
+			s.Focus, s.Previous = Sidebar, Query
+		}},
 		{name: "the query pane cannot be hidden", keys: "ctrl+w q", want: func(*State) {}},
 
-		{name: "zoom", keys: "ctrl+w h ctrl+w o", want: func(s *State) { s.Focus, s.Zoomed = Sidebar, true }},
-		{name: "zoom again restores", keys: "ctrl+w h ctrl+w o ctrl+w o", want: func(s *State) { s.Focus = Sidebar }},
-		{name: "moving away ends the zoom", keys: "ctrl+w h ctrl+w o ctrl+w l", want: func(*State) {}},
+		{name: "zoom", keys: "ctrl+w h ctrl+w o", want: func(s *State) {
+			s.Focus, s.Previous, s.Zoomed = Sidebar, Query, true
+		}},
+		{name: "zoom again restores", keys: "ctrl+w h ctrl+w o ctrl+w o", want: func(s *State) { s.Focus, s.Previous = Sidebar, Query }},
+		{name: "moving away ends the zoom", keys: "ctrl+w h ctrl+w o ctrl+w l", want: func(s *State) { s.Previous = Sidebar }},
 		{name: "a move that goes nowhere keeps the zoom", keys: "ctrl+w h ctrl+w o ctrl+w h", want: func(s *State) {
-			s.Focus, s.Zoomed = Sidebar, true
+			s.Focus, s.Previous, s.Zoomed = Sidebar, Query, true
 		}},
-		{name: "hiding a zoomed pane ends the zoom", keys: "ctrl+w h ctrl+w o ctrl+w q", want: func(s *State) { s.SidebarHidden = true }},
-
-		{name: "q jumps from the sidebar to the query", keys: "ctrl+w h q", want: func(*State) {}},
-		{name: "r jumps from the sidebar to the results and shows them", keys: "ctrl+w h r", want: func(s *State) {
-			s.Focus, s.ResultsHidden = Results, false
+		{name: "hiding a zoomed pane ends the zoom", keys: "ctrl+w h ctrl+w o ctrl+w q", want: func(s *State) {
+			s.Previous, s.SidebarHidden = Sidebar, true
 		}},
-		{name: "e jumps from the results to the sidebar", keys: "ctrl+w j e", want: func(s *State) {
-			s.Focus, s.ResultsHidden = Sidebar, false
-		}},
-		{name: "q jumps from the results to the query", keys: "ctrl+w j q", want: func(s *State) { s.ResultsHidden = false }},
-		{name: "e shows a hidden sidebar", keys: "ctrl+w h ctrl+w q ctrl+w j e", want: func(s *State) {
-			s.Focus, s.ResultsHidden = Sidebar, false
-		}},
-		{name: "jumping away ends the zoom", keys: "ctrl+w h ctrl+w o q", want: func(*State) {}},
-		{name: "jumping to the focused pane keeps the zoom", keys: "ctrl+w h ctrl+w o e", want: func(s *State) {
-			s.Focus, s.Zoomed = Sidebar, true
-		}},
-		{name: "the query pane keeps e, q and r for the editor", keys: "e q r", want: func(*State) {}},
 
 		{name: "quit", keys: "ctrl+q", want: func(*State) {}, wantEffects: []Effect{Exit{}}},
-		{name: "ordinary keys do nothing", keys: "q h j enter", want: func(*State) {}},
+		{name: "ordinary keys do nothing", keys: "e q r h j p enter", want: func(*State) {}},
 	}
 
 	for _, tt := range tests {

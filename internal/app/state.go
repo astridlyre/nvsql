@@ -17,6 +17,7 @@ type State struct {
 	Height int
 
 	Focus         Pane
+	Previous      Pane // the pane focused before this one, empty at the start
 	Zoomed        bool // the focused pane fills the screen
 	SidebarHidden bool
 	ResultsHidden bool

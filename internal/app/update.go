@@ -10,13 +10,6 @@ var neighbours = map[Pane]map[keymap.Action]Pane{
 	Results: {keymap.FocusLeft: Sidebar, keymap.FocusUp: Query},
 }
 
-// jumps says where the direct pane keys lead, from any pane.
-var jumps = map[keymap.Action]Pane{
-	keymap.JumpSidebar: Sidebar,
-	keymap.JumpQuery:   Query,
-	keymap.JumpResults: Results,
-}
-
 // Update returns the next state and the effects to run. It is pure: state is
 // passed by value, so the caller's copy never changes.
 func Update(state State, event Event) (State, []Effect) {
@@ -46,9 +39,9 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		if target, ok := neighbours[state.Focus][action]; ok {
 			return focus(state, target), nil
 		}
-	case keymap.JumpSidebar, keymap.JumpQuery, keymap.JumpResults:
-		if target := jumps[action]; target != state.Focus {
-			return focus(state, target), nil
+	case keymap.FocusPrevious:
+		if state.Previous != "" {
+			return focus(state, state.Previous), nil
 		}
 	case keymap.ToggleZoom:
 		state.Zoomed = !state.Zoomed
@@ -60,10 +53,11 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	return state, nil
 }
 
-// focus moves to a pane, showing it if it was hidden and ending any zoom.
+// focus moves to another pane, showing it if it was hidden, ending any zoom and
+// remembering the pane it left.
 func focus(state State, pane Pane) State {
 	state = setHidden(state, pane, false)
-	state.Focus, state.Zoomed = pane, false
+	state.Previous, state.Focus, state.Zoomed = state.Focus, pane, false
 	return state
 }
 

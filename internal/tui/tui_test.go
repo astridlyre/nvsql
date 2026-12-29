@@ -31,6 +31,7 @@ func TestRunUnderstandsTerminalKeys(t *testing.T) {
 		{name: "ctrl held down, down", typed: ctrlW + "\x0a", want: "RESULTS"},
 		{name: "kitty", typed: "\x1b[119;5u" + "h", want: "SIDEBAR"},
 		{name: "kitty, ctrl held down", typed: "\x1b[119;5u\x1b[106;5u", want: "RESULTS"},
+		{name: "previous, ctrl held down", typed: ctrlW + "j" + ctrlW + "h" + ctrlW + "\x10" + ctrlW + "o", want: "results (zoomed)"},
 		{name: "after a cancelled sequence", typed: ctrlW + "x" + ctrlW + "j", want: "RESULTS"},
 	}
 	for _, tt := range tests {

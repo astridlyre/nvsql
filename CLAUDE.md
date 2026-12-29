@@ -78,7 +78,7 @@ Assume nothing about how a database behaves. Required operations stay minimal; e
 - Don't test getters or the standard library.
 
 ## Product rules
-- Keys follow Neovim idioms. The exception is `e`, `q` and `r`, which jump to the sidebar, query and results. They work only outside the query pane, where Neovim needs those keys.
+- Keys follow Neovim idioms. Don't invent bindings where Vim already has one.
 - Passwords live only in the OS keyring, never in config, logs or error messages. Don't log key presses or SQL text.
 - Never re-run a query automatically after a reconnect; it may have changed data.
 - v1 has no cell editing. `UPDATE` and `DELETE` run without a confirmation.

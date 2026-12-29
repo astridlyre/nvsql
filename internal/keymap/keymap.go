@@ -22,16 +22,14 @@ const (
 type Action string
 
 const (
-	FocusLeft   Action = "focus left"
-	FocusDown   Action = "focus down"
-	FocusUp     Action = "focus up"
-	FocusRight  Action = "focus right"
-	JumpSidebar Action = "jump to sidebar"
-	JumpQuery   Action = "jump to query"
-	JumpResults Action = "jump to results"
-	ToggleZoom  Action = "toggle zoom"
-	HidePane    Action = "hide pane"
-	Quit        Action = "quit"
+	FocusLeft     Action = "focus left"
+	FocusDown     Action = "focus down"
+	FocusUp       Action = "focus up"
+	FocusRight    Action = "focus right"
+	FocusPrevious Action = "focus previous"
+	ToggleZoom    Action = "toggle zoom"
+	HidePane      Action = "hide pane"
+	Quit          Action = "quit"
 )
 
 // Binding maps key sequences to an action. Keys use Bubble Tea's names, and
@@ -51,12 +49,10 @@ var Default = []Binding{
 	{Keys: []string{"ctrl+w j", "ctrl+w ctrl+j", "ctrl+w down"}, Action: FocusDown, Help: "move"},
 	{Keys: []string{"ctrl+w k", "ctrl+w ctrl+k", "ctrl+w up"}, Action: FocusUp, Help: "move"},
 	{Keys: []string{"ctrl+w l", "ctrl+w ctrl+l", "ctrl+w right"}, Action: FocusRight, Help: "move"},
-	{In: Panel, Keys: []string{"e"}, Action: JumpSidebar, Help: "jump"},
-	{In: Panel, Keys: []string{"q"}, Action: JumpQuery, Help: "jump"},
-	{In: Panel, Keys: []string{"r"}, Action: JumpResults, Help: "jump"},
+	{Keys: []string{"ctrl+w p", "ctrl+w ctrl+p"}, Action: FocusPrevious, Help: "move"},
 	{In: Panel, Keys: []string{"ctrl+w o", "ctrl+w ctrl+o"}, Action: ToggleZoom, Help: "zoom"},
-	{Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
 	{In: Panel, Keys: []string{"ctrl+w q"}, Action: HidePane, Help: "hide"},
+	{Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
 }
 
 // Match is the result of adding one key to the keys already typed. At most one
