@@ -39,6 +39,7 @@ func TestRenderGolden(t *testing.T) {
 			Run: app.Run{Status: app.Succeeded, Profile: "work", Took: 1234567890, Result: people, Widths: []int{2, 4, 4}, Row: 1}}},
 		{golden: "history", state: pastState()},
 		{golden: "about", state: aboutState()},
+		{golden: "filtered", state: pressed(pastState(), "f", "c", "u", "s", "t")},
 		{golden: "saved", state: savedState("")},
 		{golden: "saving", state: savedState("s")},
 		{golden: "deleting", state: savedState("D")},

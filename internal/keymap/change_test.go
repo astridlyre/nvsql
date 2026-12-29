@@ -144,7 +144,7 @@ func TestAcceptedChangesWork(t *testing.T) {
 				}
 			}
 		}
-		for _, in := range []Context{Prompt, Confirming, Naming, Replacing, Searching, Titling, Deleting, Abandoning, Query, Reading, Typing} {
+		for _, in := range []Context{Prompt, Confirming, Naming, Replacing, Searching, Filtering, Titling, Deleting, Abandoning, Query, Reading, Typing} {
 			for _, key := range keys {
 				if a, b := Resolve(got, in, "", key), Resolve(Default, in, "", key); a != b {
 					t.Fatalf("%v: %s in %s is %v, was %v", wanted, key, in, a, b)

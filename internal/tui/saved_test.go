@@ -62,8 +62,17 @@ func TestSavedQueriesEndToEnd(t *testing.T) {
 		return strings.Contains(s, "select other;") && strings.Contains(s, "enter run") && !strings.Contains(s, "─ saved")
 	})
 
+	// The filter takes every key, also those that do something in the list.
 	term.typeKeys("gs")
 	term.waitFor("row 1 of 1")
+	term.typeKeys("fDsP")
+	term.waitFor("nothing fits")
+	term.typeKeys("\x15oth tw")
+	term.waitFor(`1 of 1 with "oth tw"`)
+	term.typeKeys("\r")
+	term.waitFor("row 1 of 1")
+	term.typeKeys(esc)
+	term.wait("all of them", func(s string) bool { return strings.Contains(s, "row 1 of 1") && !strings.Contains(s, "with") })
 	term.typeKeys("D")
 	term.waitFor("Delete top two?")
 	term.typeKeys("y")

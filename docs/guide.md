@@ -131,11 +131,12 @@ refused, and SQLite can't do this.
 
 `g l` lists what you ran on this connection, also in earlier sessions. `enter`
 puts a statement below your queries and doesn't run it; `P` does so with everything
-that ran together. `/` searches. The history is in `~/.local/state/nvsql/history`,
-where only you can read it. A statement that may contain a password is left out,
-but other values in your SQL are kept: `history = false` turns it off, at the top
-of the config or for a single connection. What is already there stays until you
-delete the file.
+that ran together. `/` searches, and [`f` filters](#filtering-a-list).
+
+The history is in `~/.local/state/nvsql/history`, where only you can read it. A
+statement that may contain a password is left out, but other values in your SQL are
+kept: `history = false` turns it off, at the top of the config or for a single
+connection. What is already there stays until you delete the file.
 
 ## Saved queries
 
@@ -143,9 +144,28 @@ delete the file.
 `:'<,'>NvsqlSave` the lines you selected. In the history, `s` does so. `g s` lists
 what you saved for this connection: `enter` puts a copy below your queries, `s`
 saves it under another name and `D` deletes it. To change one, save it again under
-the same name. They are ordinary files in `~/.local/share/nvsql/saved`, so you can
-add, edit and rename them there. nvsql leaves nothing out of them, passwords
-included.
+the same name. [`f` filters](#filtering-a-list) here too.
+
+They are ordinary files in `~/.local/share/nvsql/saved`, so you can add, edit and
+rename them there. nvsql leaves nothing out of them, passwords included.
+
+## Filtering a list
+
+In the history and the saved queries, `f` and a few letters leave only the lines that
+fit, the best first:
+
+| Type       | It finds                                                                |
+| ---------- | ----------------------------------------------------------------------- |
+| `cust`     | `customers` before `old_customers`                                      |
+| `cust sel` | lines with both, in any order                                           |
+| `oi`       | `order_items`: the first letters of the parts of a name                 |
+| `Cust`     | only with that capital                                                  |
+
+It looks at the statement, its outcome and the database, or at the name and the text of
+a saved query. Of lines that fit equally well, the history shows the latest first.
+`down` and `up` move while you type. `enter` goes to the list, where all keys work on
+what is left. There, `f` lets you go on typing (`ctrl+u` starts anew), and `esc` shows
+everything again, with the same line selected.
 
 ## Large servers
 

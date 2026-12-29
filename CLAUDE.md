@@ -72,6 +72,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/theme` | pure | Parses the theme, holds the built-in ones; its table of roles colours the panes and Neovim |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
 | `internal/manual` | pure | Writes the manual page from the tables of options, commands and keys |
+| `internal/match` | pure | Finds and ranks texts by a few letters of them |
 | `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
 | `internal/vimkey` | pure | Translates key names to Neovim notation |
 | `internal/ui` | pure | Renders state to text, places the cursor |
@@ -152,6 +153,8 @@ Create a package only when a test needs it.
 
 ### Lists and saved queries
 - The history and the saved queries are rows of `lists` in `app/list.go`, shown as a `Detail`. A row says how to load a list and what a line of it stands for; opening, closing and putting text into the editor are the same for all.
+- `f` filters (`app/filter.go`). `Detail.Rows` has all rows and `Places` says which of them show, so a row number means nothing by itself: ask `Detail.selected` for the entry or query behind it. Other rows come in through `refill`, which keeps the selection and the filter.
+- `match` ranks each word by where it is: a whole name, the start of one, of a part of one, anywhere, or only initials (`oi` for `order_items`). Typing on may only take lines away; a test checks that with random text.
 - Saving uses the prompt of the export (`Saving`, with `Query` set): the shell checks the name first, and any change to it makes the answer void. `:NvsqlSave name` goes the same way, so it can't replace a file without a `y`.
 - A saved query is an ordinary file, and its name is the name. So a name must not lead out of the folder or hide the file (`checkTitle`). Users edit these files: `files.Texts` must cope with whatever is there.
 - `sqltext.Closed` adds a missing delimiter, or the next statement would become a part of the last.

@@ -94,7 +94,7 @@ func connectionLabel(state app.State) string {
 	mark := loader(state, app.LoadingConnection, connectionMarks[c.Status])
 	short := " " + mark + " " + ansi.Truncate(grid.Clean(state.Profiles[c.Profile].Name), 24, "…") + " "
 	words := connectionWords(state)
-	needed := app.Asking(state) || state.Saving.Open || state.Search.Open || state.Notice != "" || state.PendingKeys != ""
+	needed := app.Asking(state) || state.Saving.Open || state.Search.Open || app.Filtering(state) || state.Notice != "" || state.PendingKeys != ""
 	if long := short + " " + words + " "; words != "" && !needed && lipgloss.Width(long) <= state.Width*3/5 {
 		return look.Render(long)
 	}

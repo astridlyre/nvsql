@@ -34,6 +34,8 @@ func statusBar(state app.State) string {
 		left, _ = namePrompt(state, room)
 	case state.Search.Open:
 		left, _ = searchPrompt(state, room)
+	case app.Filtering(state):
+		left, _ = filterPrompt(state, room)
 	case state.Notice != "" && state.PendingKeys == "":
 		left = over(t, theme.Notice, theme.Surface).Render(ansi.Truncate(" "+grid.Clean(state.Notice)+" ", room, "…"))
 	}
@@ -93,7 +95,9 @@ func statusItems(state app.State) []keymap.Entry {
 		return keymap.Hints(app.Bindings(state), context)
 	}
 	if rows == 0 {
-		useful := slices.DeleteFunc(slices.Clone(app.Bindings(state)), func(b keymap.Binding) bool { return app.NeedsRows(b.Action) })
+		useful := slices.DeleteFunc(slices.Clone(app.Bindings(state)), func(b keymap.Binding) bool {
+			return app.NeedsRows(b.Action) || b.Action == keymap.OpenFilter && len(state.Detail.Rows) == 0
+		})
 		return keymap.Hints(useful, context)
 	}
 	place := keymap.Entry{Help: fmt.Sprintf("row %s of %s", grid.Digits(run.Row+1), grid.Digits(rows))}

@@ -14,11 +14,11 @@
   ctrl+q    quit            Several statements         s          create table
                             enter  its result          ctrl+l     refresh names
   Lists and results
-  esc            back       History                    Procedures, events
+  esc            back       History, saved queries     Procedures, events
   j/k            down, up   enter  put in query        s  definition
-  g g            first      P      put its block
-  G              last       s      save as             Query
-  / ?            search                                enter    run
-  n/N            matches    Saved queries              g K      explain
-  ctrl+d/ctrl+u  half page  D  delete                  g enter  run and explain
+  g g            first      f      filter
+  G              last       P      put its block       Query
+  / ?            search     s      save as             enter    run
+  n/N            matches    D      delete              g K      explain
+  ctrl+d/ctrl+u  half page                             g enter  run and explain
  no connection   any key closes this

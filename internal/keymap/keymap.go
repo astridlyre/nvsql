@@ -64,6 +64,8 @@ const (
 	// Searching is any pane while we ask what to look for. It takes every key that
 	// types something.
 	Searching Context = "searching"
+	// Filtering is a list while we ask what to show of it. It takes every key too.
+	Filtering Context = "filtering"
 	// Query is the query pane while Neovim is ready for commands.
 	Query Context = "query"
 	// Reading is the query pane in a tab that only shows something.
@@ -120,6 +122,9 @@ const (
 	OpenSearch       Action = "search"
 	OpenSearchUp     Action = "search backwards"
 	AcceptSearch     Action = "accept search"
+	OpenFilter       Action = "filter"
+	AcceptFilter     Action = "accept filter"
+	CancelFilter     Action = "cancel filter"
 	CancelSearch     Action = "cancel search"
 	FindNext         Action = "find next"
 	FindPrevious     Action = "find previous"
@@ -233,9 +238,10 @@ func Guide(bindings []Binding) []Section {
 		if told[entry] {
 			continue
 		}
-		for i, section := range sections {
+		for _, section := range sections {
 			if !slices.ContainsFunc(section.in, func(in Context) bool { return !binding.appliesIn(in) }) {
-				groups[i], told[entry] = addBinding(groups[i], binding), true
+				first := slices.IndexFunc(sections, func(s place) bool { return s.title == section.title })
+				groups[first], told[entry] = addBinding(groups[first], binding), true
 				break
 			}
 		}
@@ -249,19 +255,21 @@ func Guide(bindings []Binding) []Section {
 	return guide
 }
 
-// sections says where a binding is listed: in the first section whose contexts
-// it all has.
-var sections = []struct {
+type place struct {
 	title string
 	in    []Context
-}{
+}
+
+// sections says where a binding is listed: in the first section whose contexts
+// it all has. Those with the same title become one.
+var sections = []place{
 	{"Everywhere", []Context{Grid, Query}},
 	{"Outside the query", []Context{Grid, Waiting, List}},
 	{"Lists and results", []Context{Grid, List}},
 	{"Results", []Context{Grid}},
 	{"Several statements", []Context{Overview}},
-	{"History", []Context{History}},
-	{"Saved queries", []Context{Saved}},
+	{"History, saved queries", []Context{History}},
+	{"History, saved queries", []Context{Saved}},
 	{"Whole row", []Context{Record}},
 	{"Connections", []Context{List}},
 	{"Tables", []Context{Table}},
@@ -319,9 +327,9 @@ var (
 	// editor is where the keys go to Neovim.
 	editor = []Context{Query, Reading}
 	// asking are the panes that ask something. Their keys never change.
-	asking = []Context{Prompt, Confirming, Abandoning, Deleting, Naming, Replacing, Titling, Searching}
+	asking = []Context{Prompt, Confirming, Abandoning, Deleting, Naming, Replacing, Titling, Searching, Filtering}
 	// typing are the prompts with a cursor.
-	typing = []Context{Naming, Titling, Searching}
+	typing = []Context{Naming, Titling, Searching, Filtering}
 	// moving is where ctrl+w moves between panes.
 	moving = []Context{Grid, Looking, Referring, Leading, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Switching, Branch, Table, Routine, Query, Reading, Stopped}
 )
@@ -374,6 +382,10 @@ var Default = []Binding{
 	{In: []Context{Naming, Titling}, Keys: []string{"esc", "ctrl+c"}, Action: CancelSaving, Help: "cancel", Hint: true},
 	{In: []Context{Searching}, Keys: []string{"enter"}, Action: AcceptSearch, Help: "go there", Hint: true},
 	{In: []Context{Searching}, Keys: []string{"esc", "ctrl+c"}, Action: CancelSearch, Help: "cancel", Hint: true},
+	{In: []Context{Filtering}, Keys: []string{"enter"}, Action: AcceptFilter, Help: "to the list", Hint: true},
+	{In: []Context{Filtering}, Keys: []string{"esc", "ctrl+c"}, Action: CancelFilter, Help: "cancel", Hint: true},
+	{In: []Context{Filtering}, Keys: []string{"down", "ctrl+n"}, Action: SelectNext, Help: "down, up"},
+	{In: []Context{Filtering}, Keys: []string{"up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
 	{In: typing, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
 	{In: typing, Keys: []string{"delete"}, Action: EraseNext, Help: "erase"},
 	{In: typing, Keys: []string{"ctrl+w"}, Action: EraseWord, Help: "erase word"},
@@ -392,6 +404,7 @@ var Default = []Binding{
 	{In: []Context{Referring, Leading}, Keys: []string{"g d"}, Action: JumpToRow, Help: "go to its row", Hint: true},
 	{In: []Context{Grid, Looking, Record}, Keys: []string{"g d"}, Action: JumpToRow, Help: "go to its row"},
 	{In: []Context{History, Saved}, Keys: []string{"enter"}, Action: PutStatement, Help: "put in query", Hint: true},
+	{In: []Context{History, Saved}, Keys: []string{"f"}, Action: OpenFilter, Help: "filter", Hint: true},
 	{In: []Context{History}, Keys: []string{"P"}, Action: PutBlock, Help: "put its block", Hint: true},
 	{In: []Context{History, Saved}, Keys: []string{"s"}, Action: SaveEntry, Help: "save as", Hint: true},
 	{In: []Context{Saved}, Keys: []string{"D"}, Action: DeleteQuery, Help: "delete", Hint: true},

@@ -23,6 +23,7 @@ The most useful ones:
 |                   | `ctrl+l`                     | load the names again, or connect again               |
 |                   | `ctrl+c`                     | stop connecting                                      |
 | Sidebar, results  | `/` or `?`                   | search down or up; `n` goes on, `N` the other way    |
+| History, saved    | `f`                          | show only what fits; `esc` shows all again           |
 | Results           | `enter`                      | show the whole row; `h` and `l` go to the next ones  |
 |                   | `g d`                        | go to the row that a foreign key refers to           |
 |                   | `esc`, `q` or `ctrl+o`       | go back one step                                     |

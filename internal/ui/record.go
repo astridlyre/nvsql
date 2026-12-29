@@ -35,7 +35,8 @@ func drawRecord(record app.Record, run app.Run, look tableLook, pattern string, 
 			value = look.note
 		}
 		room := width - record.Names - grid.Gap - 2*grid.Pad
-		cells := []string{marked(cell(name, record.Names, false), find, s, look.hit), marked(cell(line.Text, min(lipgloss.Width(line.Text), room), false), pattern, value, look.hit)}
+		name, content := cell(name, record.Names, false), cell(line.Text, min(lipgloss.Width(line.Text), room), false)
+		cells := []string{marked(name, places(name, find), s, look.hit), marked(content, places(content, pattern), value, look.hit)}
 		lines = append(lines, joinCells(cells, text, width))
 	}
 	return strings.Join(lines, "\n")

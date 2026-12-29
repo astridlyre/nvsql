@@ -61,6 +61,7 @@ func TestConnectionWordsGiveWay(t *testing.T) {
 		"a question":   func(s *app.State) { s.Confirmation.Statement = "x" },
 		"a file name":  func(s *app.State) { s.Saving.Open = true },
 		"a search":     func(s *app.State) { s.Search.Open = true },
+		"a filter":     func(s *app.State) { s.Detail.Open, s.Detail.Filter.Open = true, true },
 		"a message":    func(s *app.State) { s.Notice = "Still connecting." },
 		"keys pending": func(s *app.State) { s.PendingKeys = "ctrl+w" },
 	} {

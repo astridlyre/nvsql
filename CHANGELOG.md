@@ -12,6 +12,8 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 
 - `g d` also works in the results of your own queries (MySQL): on a value of a foreign
   key it goes to the row that the value refers to, whatever the column is called there.
+- `f` filters the history and the saved queries: type a few letters, and only the lines
+  that fit stay, the best first.
 
 ## [0.2.1] - 2026-12-29
 

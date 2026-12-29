@@ -103,7 +103,7 @@ func drawTreeRow(state app.State, row app.TreeRow, selected bool, width int) str
 	}
 	text = ansi.Truncate(text, width, "…")
 	detail = ansi.Truncate(detail, width-lipgloss.Width(text), "…")
-	name := marked(text, app.Marked(state, app.Sidebar), main, style(state.Theme, theme.Search))
+	name := marked(text, places(text, app.Marked(state, app.Sidebar)), main, style(state.Theme, theme.Search))
 	if detail == "" {
 		return name
 	}

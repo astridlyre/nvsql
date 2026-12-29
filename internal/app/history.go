@@ -37,7 +37,18 @@ const (
 
 // historyColumns are those of the list. The first ties together what ran
 // together. The statement comes early, because that is what one looks for.
-var historyColumns = []string{"", "when", "statement", "outcome", "time", "database"}
+var historyColumns = []string{
+	pastBatch: "", pastWhen: "when", pastStatement: "statement", pastOutcome: "outcome", pastTime: "time", pastDatabase: "database",
+}
+
+const (
+	pastBatch = iota
+	pastWhen
+	pastStatement
+	pastOutcome
+	pastTime
+	pastDatabase
+)
 
 // remember adds what the user ran to the history once it is over, however that
 // came about. It compares the states before and after an event, so that no way
@@ -111,9 +122,10 @@ func historyLoaded(state State, event HistoryLoaded) State {
 		return state
 	}
 	state.Detail.Entries = event.Entries
-	run.Status, run.Result = Succeeded, historyTable(event.Entries, event.Now, currentProfile(state).Syntax)
-	run.HideNull, run.Widest, run.Row = true, widestPast, max(len(event.Entries)-1, 0)
-	run.Widths = grid.WidthsUpTo(run.Result, widestPast)
+	result := historyTable(event.Entries, event.Now, currentProfile(state).Syntax)
+	run.Status, run.HideNull, run.Widest, run.Widths = Succeeded, true, widestPast, grid.WidthsUpTo(result, widestPast)
+	last := func(int) int { return len(event.Entries) - 1 }
+	state.Detail = state.Detail.refill(result, last)
 	return state
 }
 
@@ -164,12 +176,26 @@ func bracket(entries []Entry, i int) string {
 	return brackets[[2]bool{i > 0 && entries[i-1].Batch == batch, i+1 < len(entries) && entries[i+1].Batch == batch}]
 }
 
+// rebracketed draws the brackets anew for the rows that show.
+func rebracketed(d Detail, places []int) [][]db.Value {
+	entries := make([]Entry, len(places))
+	for i, place := range places {
+		entries[i] = d.Entries[place]
+	}
+	rows := d.picked(places)
+	for i := range rows {
+		rows[i] = slices.Clone(rows[i])
+		rows[i][pastBatch].Text = bracket(entries, i)
+	}
+	return rows
+}
+
 // putBlock puts back all that ran together with the selected statement.
 func putBlock(state State) (State, []Effect) {
-	if len(state.Detail.Entries) == 0 {
+	if len(state.Detail.Run.Result.Rows) == 0 {
 		return state, nil
 	}
-	selected := state.Detail.Entries[state.Detail.Run.Row]
+	selected := state.Detail.Entries[state.Detail.selected()]
 	entries := []Entry{selected}
 	if selected.Batch != "" {
 		entries = slices.DeleteFunc(slices.Clone(state.Detail.Entries), func(e Entry) bool { return e.Batch != selected.Batch })

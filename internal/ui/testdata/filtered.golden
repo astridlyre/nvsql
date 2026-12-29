@@ -1,0 +1,20 @@
+                       │
+ work                  │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       ├─ history  2 of 5 with "cust" ──────────────────────────
+                       │      when               statement                      
+                       │      11:59:00           delete from customers
+                       │      2026-05-03 12:00   select * from customers where i
+                       │
+                       │
+                       │
+ ● work   filter cust    enter to the list   esc cancel

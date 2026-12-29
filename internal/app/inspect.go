@@ -39,6 +39,9 @@ type Detail struct {
 	List    List         // what it lists, if it isn't about a table or a statement
 	Entries []Entry      // of the history, one for each row
 	Queries []SavedQuery // the same for those
+	Rows    [][]db.Value // of all, though the filter may leave out some
+	Places  []int        // of the rows that show, among all; nil if nothing is left out
+	Filter  Filter
 }
 
 // Shown returns what is in the results pane.

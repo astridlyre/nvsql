@@ -119,6 +119,8 @@ func Cursor(state app.State) (screen.Position, screen.Caret, bool) {
 		return promptCursor(state, namePrompt)
 	case state.Search.Open:
 		return promptCursor(state, searchPrompt)
+	case app.Filtering(state):
+		return promptCursor(state, filterPrompt)
 	}
 	grid := state.Editor.Screen
 	if state.Focus != app.Query || state.Editor.Status != app.EditorRunning || grid.Busy || state.Keys {

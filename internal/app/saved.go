@@ -31,7 +31,13 @@ type Titled struct {
 const SavedEnding = ".sql"
 
 // savedColumns are those of the list.
-var savedColumns = []string{"name", "query", "changed"}
+var savedColumns = []string{savedName: "name", savedText: "query", savedChanged: "changed"}
+
+const (
+	savedName = iota
+	savedText
+	savedChanged
+)
 
 func noFolder(state State) string {
 	if state.SavedDir == "" {
@@ -155,19 +161,10 @@ func queriesLoaded(state State, event QueriesLoaded) State {
 		run.Status, run.Problem = Failed, event.Problem
 		return state
 	}
-	selected, had := "", len(state.Detail.Queries) > 0
-	if had {
-		selected = state.Detail.Queries[run.Row].Name
-	}
-	state = showQueries(state, event.Queries, event.Now)
-	if i := slices.IndexFunc(event.Queries, func(q SavedQuery) bool { return q.Name == selected }); had && i >= 0 {
-		state.Detail.Run.Row = i
-	}
-	return state
+	return showQueries(state, event.Queries, event.Now)
 }
 
-// showQueries makes the table. The cursor stays where it is, if that is still
-// there.
+// showQueries makes the table. The same query stays selected, if it is still there.
 func showQueries(state State, queries []SavedQuery, now time.Time) State {
 	syntax := currentProfile(state).Syntax
 	result := db.Result{Columns: savedColumns, Rows: make([][]db.Value, len(queries))}
@@ -179,19 +176,27 @@ func showQueries(state State, queries []SavedQuery, now time.Time) State {
 		result.Rows[i] = []db.Value{{Kind: db.Text, Text: query.Name}, {Kind: db.Text, Text: text}, {Kind: db.Text, Text: moment(query.Changed, now)}}
 	}
 	run := &state.Detail.Run // our own copy
+	before := state.Detail.Queries
 	state.Detail.Queries = queries
-	run.Status, run.Result, run.HideNull, run.Widest = Succeeded, result, true, widestPast
+	run.Status, run.HideNull, run.Widest = Succeeded, true, widestPast
 	run.Widths = grid.WidthsUpTo(result, widestPast)
-	run.Row = clamp(run.Row, len(queries)-1)
+	state.Detail = state.Detail.refill(result, func(place int) int {
+		if place < len(before) {
+			if i := slices.IndexFunc(queries, func(q SavedQuery) bool { return q.Name == before[place].Name }); i >= 0 {
+				return i
+			}
+		}
+		return place
+	})
 	return state
 }
 
 // askDelete asks before a file goes for good.
 func askDelete(state State) State {
-	if len(state.Detail.Queries) == 0 || state.Detail.List != SavedQueries {
+	if len(state.Detail.Run.Result.Rows) == 0 || state.Detail.List != SavedQueries {
 		return state
 	}
-	name := state.Detail.Queries[state.Detail.Run.Row].Name
+	name := state.Detail.Queries[state.Detail.selected()].Name
 	state.Confirmation = Confirmation{Deleting: Titled{Folder: savedFolder(state)}.path(name), Summary: name}
 	state.PendingKeys, state.Notice = "", "" // the next key is the answer
 	return state
@@ -210,9 +215,13 @@ func queryDeleted(state State, event QueryDeleted) State {
 	if i < 0 {
 		return state
 	}
-	run := &state.Detail.Run // our own copy
 	state.Detail.Queries = slices.Delete(slices.Clone(state.Detail.Queries), i, i+1)
-	run.Result.Rows = slices.Delete(slices.Clone(run.Result.Rows), i, i+1)
-	run.Row = clamp(run.Row, len(run.Result.Rows)-1)
+	rest := db.Result{Columns: savedColumns, Rows: slices.Delete(slices.Clone(state.Detail.Rows), i, i+1)}
+	state.Detail = state.Detail.refill(rest, func(place int) int {
+		if place > i {
+			return place - 1
+		}
+		return place
+	})
 	return state
 }

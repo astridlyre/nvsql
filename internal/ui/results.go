@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -40,12 +41,15 @@ func drawResults(state app.State, width, height int) string {
 		message = strings.TrimPrefix(loader(state, app.LoadingRows, "")+" Cancelling", " ")
 	case state.Detail.Open && run.Status == app.Succeeded && len(run.Result.Rows) == 0:
 		message = "None"
+		if len(state.Detail.Rows) > 0 {
+			message = "Nothing fits"
+		}
 	case run.Status == app.Failed:
 		return padLines(style(state.Theme, theme.Error), cleanLines(run.Problem), width)
 	case app.InRecord(state):
 		return drawRecord(state.Record, run, tableStyles(state.Theme), app.Marked(state, app.Results), width, height, state.Focus == app.Results)
 	case run.Status == app.Succeeded && len(run.Result.Columns) > 0:
-		return drawTable(run, tableStyles(state.Theme), app.Marked(state, app.Results), width, height, state.Focus == app.Results)
+		return drawTable(run, tableStyles(state.Theme), marks(state), width, height, state.Focus == app.Results)
 	case run.Status == app.Succeeded && run.Result.Affected == db.Unknown:
 		message = "Done"
 	case run.Status == app.Succeeded:
@@ -95,7 +99,7 @@ func tableStyles(t theme.Theme) tableLook {
 	}
 }
 
-func drawTable(run app.Run, look tableLook, pattern string, width, height int, focused bool) string {
+func drawTable(run app.Run, look tableLook, find finder, width, height int, focused bool) string {
 	last := lastColumn(run, width)
 	header := make([]string, 0, last-run.Left)
 	for i := run.Left; i < last; i++ {
@@ -110,10 +114,10 @@ func drawTable(run app.Run, look tableLook, pattern string, width, height int, f
 		}
 		cells := make([]string, 0, last-run.Left)
 		for x := run.Left; x < last; x++ {
-			value, s, find := run.Result.Rows[y][x], text, pattern
+			value, s, plain := run.Result.Rows[y][x], text, false
 			switch {
 			case focused && y == run.Row && x == run.Column:
-				s, find = look.cursor, "" // selected as a whole
+				s, plain = look.cursor, true // selected as a whole
 			case value.Kind == db.Null:
 				s = null
 			case run.Result.Columns[x] == run.Notes:
@@ -123,7 +127,12 @@ func drawTable(run app.Run, look tableLook, pattern string, width, height int, f
 			if value.Kind == db.Null && run.HideNull {
 				shown = ""
 			}
-			cells = append(cells, marked(cell(shown, run.Widths[x], value.Kind == db.Number), find, s, look.hit))
+			shown = cell(shown, run.Widths[x], value.Kind == db.Number)
+			var hits [][2]int
+			if !plain {
+				hits = find(x, shown)
+			}
+			cells = append(cells, marked(shown, hits, s, look.hit))
 		}
 		lines = append(lines, joinCells(cells, text, width))
 	}
@@ -174,6 +183,10 @@ func resultsSummary(state app.State) string {
 	var parts []string
 	if state.Detail.Open {
 		parts = append(parts, grid.Clean(state.Detail.Title))
+		if pattern, _ := app.Filtered(state); !pattern.Empty() {
+			parts = append(parts, fmt.Sprintf("%s of %s with \"%s\"", grid.Digits(len(state.Detail.Run.Result.Rows)), grid.Digits(len(state.Detail.Rows)),
+				grid.Clean(strings.TrimSpace(state.Detail.Filter.Input.Text))))
+		}
 		if state.Detail.Run.Status == app.Failed {
 			parts = append(parts, "failed")
 		}

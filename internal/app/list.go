@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keymap"
 	"flat9.dev/nvsql/internal/sqltext"
 )
@@ -28,7 +29,12 @@ var lists = map[List]struct {
 	keys keymap.Context
 	off  func(State) string // why there is none, or ""
 	load func(state State, id int) Effect
-	pick func(detail Detail, row int) picked
+	pick func(detail Detail, place int) picked
+	// What the filter looks at, the most important first, and how it shows some of
+	// the rows.
+	filtered []int
+	latest   bool // comes first among those that fit equally well
+	rows     func(detail Detail, places []int) [][]db.Value
 }{
 	PastRuns: {
 		keys: keymap.History,
@@ -38,20 +44,22 @@ var lists = map[List]struct {
 			}
 			return ""
 		},
-		load: func(s State, id int) Effect { return LoadHistory{ID: id, Path: historyPath(s)} },
-		pick: func(d Detail, row int) picked {
-			if entry := d.Entries[row]; entry.LeftOut != "" {
+		load:     func(s State, id int) Effect { return LoadHistory{ID: id, Path: historyPath(s)} },
+		filtered: []int{pastStatement, pastDatabase, pastOutcome}, latest: true, rows: rebracketed,
+		pick: func(d Detail, place int) picked {
+			if entry := d.Entries[place]; entry.LeftOut != "" {
 				return picked{problem: leftOut(entry)}
 			}
-			return picked{text: d.Entries[row].Statement}
+			return picked{text: d.Entries[place].Statement}
 		},
 	},
 	SavedQueries: {
-		keys: keymap.Saved,
-		off:  noFolder,
-		load: func(s State, id int) Effect { return LoadQueries{ID: id, Folder: savedFolder(s)} },
-		pick: func(d Detail, row int) picked {
-			query := d.Queries[row]
+		keys:     keymap.Saved,
+		off:      noFolder,
+		load:     func(s State, id int) Effect { return LoadQueries{ID: id, Folder: savedFolder(s)} },
+		filtered: []int{savedName, savedText}, rows: Detail.picked,
+		pick: func(d Detail, place int) picked {
+			query := d.Queries[place]
 			if query.Problem != "" {
 				return picked{problem: "Can't read " + query.Name + ": " + query.Problem}
 			}
@@ -90,7 +98,7 @@ func pick(state State) (picked, bool) {
 	if !detail.Open || detail.List == "" || len(detail.Run.Result.Rows) == 0 {
 		return picked{}, false
 	}
-	return lists[detail.List].pick(detail, detail.Run.Row), true
+	return lists[detail.List].pick(detail, detail.selected()), true
 }
 
 // putSelected puts what is selected where the user writes. It never runs

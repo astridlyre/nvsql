@@ -61,6 +61,8 @@ func handle(state State, event Event) (State, []Effect) {
 			return typeName(state, event.Text), nil
 		case state.Search.Open:
 			return typeSearch(state, event.Text), nil
+		case Filtering(state):
+			return typeFilter(state, event.Text), nil
 		case editorHasFocus(state):
 			return state, []Effect{PasteText(event)}
 		case KeyContext(state) == keymap.Prompt:
@@ -216,6 +218,9 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 	if state.Search.Open {
 		return pressSearch(state, event)
 	}
+	if Filtering(state) {
+		return pressFilter(state, event)
+	}
 	if state.Keys { // the page covers everything, so the key is only for closing it
 		state.Keys = false
 		return state, nil
@@ -275,6 +280,8 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Naming
 	case state.Search.Open:
 		return keymap.Searching
+	case Filtering(state):
+		return keymap.Filtering
 	case state.Focus == Sidebar && state.Connection.Status == AskingPassword:
 		return keymap.Prompt
 	case state.Focus == Sidebar && state.Choice.Open:
@@ -328,6 +335,8 @@ func stepBack(state State) (State, []Effect) {
 	case state.Focus == Results && InRecord(state):
 		state.Record = Record{}
 		return state, nil
+	case state.Focus == Results && state.Detail.Open && state.Detail.Places != nil:
+		return endFilter(state), nil
 	}
 	return closeDetail(state)
 }
@@ -438,6 +447,12 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return acceptSearch(state), nil
 	case keymap.CancelSearch:
 		return cancelSearch(state), nil
+	case keymap.OpenFilter:
+		return openFilter(state), nil
+	case keymap.AcceptFilter:
+		return acceptFilter(state), nil
+	case keymap.CancelFilter:
+		return cancelFilter(state), nil
 	case keymap.FindNext:
 		return searchAgain(state, 1), nil
 	case keymap.FindPrevious:
