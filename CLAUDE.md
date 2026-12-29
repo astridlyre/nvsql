@@ -85,7 +85,7 @@ Create a package only when a test needs it.
 ### Completion
 - `complete.lua` is a language server inside Neovim that only passes messages: text and cursor out, suggestions back. `complete.At` decides everything. It gets half-written SQL, so it must never need a statement to be valid.
 - Every request gets an answer, if only an empty one, because Neovim waits for it.
-- The menu opens by itself, so suggest nothing where no name can follow. Nothing is preselected: Enter must stay a new line.
+- The menu opens by itself, so suggest nothing where no name can follow. The first one is selected for `ctrl+y`, but Enter must stay a new line.
 - Names come from `db.Lister`, which is optional and must not wait for a running query. They load on connect, on `ctrl+l` in the sidebar, and after the statements in `Syntax.Reshaping`.
 - Test the menu at a human pace too. While a menu is open Neovim takes other paths than for a burst of keys.
 

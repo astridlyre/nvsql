@@ -73,22 +73,29 @@ func TestMenuOpensByItself(t *testing.T) {
 	s.sees("user_id column int · orders")
 	s.sees("users   table")
 
-	// Nothing is chosen yet, so Enter is just Enter.
+	// The first one is selected, but Enter is still just Enter.
 	s.Input("<CR>")
 	s.hasText("select * from us\n")
 	s.seesNoMenu()
 
 	s.Input("us")
 	s.sees("users   table")
-	s.Input("<C-n><C-n><C-y> ")
+	s.Input("<C-n><C-y> ")
 	s.hasText("select * from us\nuser_id ")
 	s.seesNoMenu()
 
 	// After a dot there is nothing typed to go by.
 	s.Input("x.")
 	s.sees("users   table")
-	s.Input("<C-n><C-y>")
+	s.Input("<C-y>")
 	s.hasText("select * from us\nuser_id x.users")
+	s.seesNoMenu()
+
+	// Enter keeps a name that was chosen with ctrl+n.
+	s.Input(" us")
+	s.sees("users   table")
+	s.Input("<C-n><CR>")
+	s.hasText("select * from us\nuser_id x.users user_id\n")
 }
 
 // At a human pace the menu for no letters is open when the first one arrives.
@@ -116,7 +123,7 @@ func TestMenuKeepsUpWithTyping(t *testing.T) {
 	s.sees("from_unixtime function")
 	s.Input("<BS>")
 	s.sees("full name column")
-	s.Input("<C-n><C-y>")
+	s.Input("<C-y>")
 	s.hasText("select `full name`")
 }
 
@@ -143,7 +150,7 @@ func TestInsertingSomethingElse(t *testing.T) {
 	})
 	s.Input("select `od")
 	s.sees("odd name")
-	s.Input("<C-n><C-y>")
+	s.Input("<C-y>")
 	s.hasText("select `odd name`")
 }
 

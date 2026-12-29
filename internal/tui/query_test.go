@@ -110,7 +110,7 @@ func TestCompletionEndToEnd(t *testing.T) {
 	term.waitFor(" QUERY ")
 	term.typeKeys("iselect * from cu")
 	term.waitFor("customers table")
-	term.typeKeys("\x0e\x19 c where c.")
+	term.typeKeys("\x19 c where c.")
 	term.waitFor("email column text")
 	if strings.Contains(term.logs.String(), "customers") {
 		t.Errorf("the log contains what was typed:\n%s", term.logs)

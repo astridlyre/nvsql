@@ -18,14 +18,18 @@ o.scrolloff = 2
 o.ignorecase = true
 o.smartcase = true
 
--- Names from the database pop up as you type. ctrl+n and ctrl+p choose, ctrl+y
--- accepts, and Enter just starts a new line.
+-- Names from the database pop up as you type, with the first one selected.
+-- ctrl+y accepts it, ctrl+n and ctrl+p choose another.
 if vim.fn.exists('+autocomplete') == 1 then
   o.autocomplete = true
 end
 o.complete = 'o'
-o.completeopt = 'menuone,noselect'
+o.completeopt = 'menuone,noinsert'
 o.pumheight = 10
+-- Enter just starts a new line: ctrl+x ctrl+z closes the menu and keeps the text.
+vim.keymap.set('i', '<CR>', function()
+  return vim.fn.pumvisible() == 1 and '<C-x><C-z><CR>' or '<CR>'
+end, { expr = true })
 
 -- Vim's own SQL support: MySQL instead of Oracle, and no mappings that start
 -- with ctrl+c, which would make it slow to leave insert mode.
