@@ -8,6 +8,11 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-29
+
+0.2.0 was tagged without these notes and never released, so this has all that is new
+since 0.1.0.
+
 ### Added
 
 - `y J`, `y V` and `y M` in the results copy all rows as JSON, CSV or a Markdown
@@ -56,4 +61,5 @@ The first release. MySQL 8 and later works well, SQLite has the basics.
 - Light and dark themes, the terminal's own colours, or a theme file.
 - Completion for bash, zsh and fish, and a manual page.
 
+[0.2.1]: https://github.com/astridlyre/nvsql/releases/tag/v0.2.1
 [0.1.0]: https://github.com/astridlyre/nvsql/releases/tag/v0.1.0
