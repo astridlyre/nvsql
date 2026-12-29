@@ -19,7 +19,8 @@ import (
 // Config is what the shell needs besides the state.
 type Config struct {
 	Logger    *slog.Logger
-	Editor    []string // the command that runs an embedded Neovim
+	Editor    []string                  // the command that runs an embedded Neovim
+	Groups    map[string]map[string]any // highlight groups for Neovim
 	Adapters  []db.Adapter
 	Passwords PasswordFinder
 }
@@ -32,6 +33,7 @@ type PasswordFinder interface {
 
 // Run shows the app until the user quits or ctx is cancelled.
 func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
+	config.Groups = state.Theme.Groups()
 	sh := &shell{config: config, cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}}
 	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
 	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
@@ -76,6 +78,7 @@ var cursorShapes = map[screen.Shape]tea.CursorShape{
 func (m model) View() tea.View {
 	view := tea.NewView(ui.Render(m.state))
 	view.AltScreen = true
+	view.ForegroundColor, view.BackgroundColor = ui.Color(m.state.Theme.Foreground), ui.Color(m.state.Theme.Background)
 	if at, caret, ok := ui.Cursor(m.state); ok {
 		view.Cursor = tea.NewCursor(at.X, at.Y)
 		view.Cursor.Shape, view.Cursor.Blink = cursorShapes[caret.Shape], caret.Blink
@@ -158,7 +161,7 @@ func (s *shell) log(effect app.Effect) {
 }
 
 func (s *shell) startEditor(size app.Size) tea.Cmd {
-	editor, err := nvim.Start(s.config.Editor, size.Width, size.Height, nvim.Handlers{
+	editor, err := nvim.Start(s.config.Editor, nvim.Setup{Width: size.Width, Height: size.Height, Groups: s.config.Groups}, nvim.Handlers{
 		Redraw: func(events [][]any) {
 			changes, err := screen.Decode(events)
 			if err != nil {
@@ -167,6 +170,7 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 			s.send(app.EditorRedrew{Changes: changes})
 		},
 		Splits: func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
+		Colors: func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
 		Run: func(text string, cursor int, selected bool) {
 			s.send(app.QueryRequested{Text: text, Cursor: cursor, Selected: selected})
 		},

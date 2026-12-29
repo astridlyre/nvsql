@@ -16,6 +16,10 @@ type Screen struct {
 
 	Default Style         // colours for anything a style leaves unset
 	Styles  map[int]Style // by highlight id; 0 is the default style
+	// PaletteStyles are the same for a terminal with a palette. They leave
+	// unset colours to the terminal, and have exact ones only where there is no
+	// palette colour.
+	PaletteStyles map[int]Style
 
 	Mode     string // "normal", "insert", "visual" and so on
 	Carets   []Caret
@@ -31,10 +35,13 @@ type Cell struct {
 	Style int
 }
 
-// Color is a 24-bit colour. The zero value means "not set".
+// Color is an exact colour or one of the terminal's palette. The zero value
+// means "not set".
 type Color struct {
-	Set bool
-	RGB uint32
+	Set     bool
+	Palette bool // use Index rather than RGB
+	Index   uint8
+	RGB     uint32
 }
 
 // Underline is a kind of underline. The zero value is none.
@@ -103,9 +110,9 @@ func (s Screen) Apply(changes []Change) Screen {
 			s.Cursor = c.To
 		case DefineStyle:
 			if !stylesCopied {
-				s.Styles, stylesCopied = copyStyles(s.Styles), true
+				s.Styles, s.PaletteStyles, stylesCopied = copyStyles(s.Styles), copyStyles(s.PaletteStyles), true
 			}
-			s.Styles[c.ID] = c.Style
+			s.Styles[c.ID], s.PaletteStyles[c.ID] = c.Style, c.Palette
 		case SetDefault:
 			s.Default = c.Style
 		case DefineCarets:

@@ -128,7 +128,7 @@ func TestPath(t *testing.T) {
 
 func TestEditorCommand(t *testing.T) {
 	tests := map[string][]string{
-		"":            {"nvim", "--embed", "--clean"},
+		"":            {"nvim", "--embed", "--clean", "-c", "lua require('nvsql.config')"},
 		"/x/init.lua": {"nvim", "--embed", "-u", "/x/init.lua"},
 		"~/init.lua":  {"nvim", "--embed", "-u", "/home/me/init.lua"},
 		"~other/x":    {"nvim", "--embed", "-u", "~other/x"},

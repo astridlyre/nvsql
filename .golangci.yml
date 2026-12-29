@@ -19,6 +19,7 @@ linters:
             - "**/internal/keymap/*.go"
             - "**/internal/screen/*.go"
             - "**/internal/sqltext/*.go"
+            - "**/internal/theme/*.go"
             - "**/internal/ui/*.go"
             - "**/internal/vimkey/*.go"
             - "!$test"

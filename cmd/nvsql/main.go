@@ -21,6 +21,7 @@ import (
 	"flat9.dev/nvsql/internal/logfile"
 	"flat9.dev/nvsql/internal/mysql"
 	"flat9.dev/nvsql/internal/sqlite"
+	"flat9.dev/nvsql/internal/theme"
 	"flat9.dev/nvsql/internal/tui"
 )
 
@@ -92,7 +93,24 @@ func start(w world) error {
 	if state.QueryDir, err = config.QueryDir(w.getenv); err != nil {
 		return err
 	}
+	if settings.Theme != "" {
+		if state.Theme, err = loadTheme(settings.ThemePath(path, w.getenv("HOME")), w); err != nil {
+			return err
+		}
+	}
 	return w.startTUI(state, settings.Editor.Command(w.getenv("HOME")))
+}
+
+func loadTheme(path string, w world) (theme.Theme, error) {
+	text, err := w.readFile(path)
+	if err != nil {
+		return theme.Theme{}, fmt.Errorf("read theme %s: %w", path, err)
+	}
+	t, err := theme.Parse(text)
+	if err != nil {
+		return theme.Theme{}, fmt.Errorf("%s:\n%w", path, err)
+	}
+	return t, nil
 }
 
 func setPassword(connection string, w world) error {

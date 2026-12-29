@@ -1,25 +1,52 @@
 package ui
 
-import "charm.land/lipgloss/v2"
+import (
+	"image/color"
+	"strconv"
 
-// Colours come from the terminal's own palette, so nvsql follows its theme.
-var (
-	accent = lipgloss.Color("6")
+	"charm.land/lipgloss/v2"
 
-	focusStyle    = lipgloss.NewStyle().Bold(true).Reverse(true).Foreground(accent)
-	hintStyle     = lipgloss.NewStyle().Faint(true)
-	headerStyle   = lipgloss.NewStyle().Bold(true)
-	noticeStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
-	selectedStyle = lipgloss.NewStyle().Reverse(true)
+	"flat9.dev/nvsql/internal/theme"
 )
+
+// style turns the look of a role into something Lip Gloss can draw.
+func style(t theme.Theme, role theme.Role) lipgloss.Style {
+	look := t.Look(role)
+	s := lipgloss.NewStyle().Bold(look.Bold).Italic(look.Italic).Underline(look.Underline).Reverse(look.Reverse).Faint(look.Faint)
+	if c := Color(look.Foreground); c != nil {
+		s = s.Foreground(c)
+	}
+	if c := Color(look.Background); c != nil {
+		s = s.Background(c)
+	}
+	return s
+}
+
+// Color returns a colour for the terminal, or nil if it is unset.
+func Color(c theme.Color) color.Color {
+	switch c.Kind {
+	case theme.Palette:
+		return paletteColor(c.Value)
+	case theme.RGB:
+		return exact(c.Value)
+	case theme.Unset:
+	}
+	return nil
+}
+
+func paletteColor(number uint32) color.Color { return lipgloss.Color(strconv.Itoa(int(number))) }
+
+func exact(rgb uint32) color.Color {
+	return color.RGBA{R: uint8(rgb >> 16), G: uint8(rgb >> 8), B: uint8(rgb), A: 0xff}
+}
 
 // frameLook is how a pane's border looks.
 type frameLook struct {
 	border lipgloss.Border
-	style  lipgloss.Style
+	role   theme.Role
 }
 
 var frameLooks = map[bool]frameLook{
-	false: {border: lipgloss.NormalBorder(), style: lipgloss.NewStyle().Faint(true)},
-	true:  {border: lipgloss.ThickBorder(), style: lipgloss.NewStyle().Foreground(accent)},
+	false: {border: lipgloss.NormalBorder(), role: theme.Muted},
+	true:  {border: lipgloss.ThickBorder(), role: theme.Accent},
 }

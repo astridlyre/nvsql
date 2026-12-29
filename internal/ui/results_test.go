@@ -10,6 +10,7 @@ import (
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 var (
@@ -80,7 +81,7 @@ func TestDurations(t *testing.T) {
 // The cursor shows only where keys would move it.
 func TestResultCursor(t *testing.T) {
 	state := app.State{Focus: app.Results, Run: app.Run{Status: app.Succeeded, Result: people, Widths: []int{2, 4, 4}, Row: 1, Column: 1}}
-	marked := selectedStyle.Render("bob ")
+	marked := style(theme.Theme{}, theme.Selection).Render("bob ")
 	if got := drawResults(state, 40, 5); strings.Count(got, marked) != 1 {
 		t.Errorf("cursor missing:\n%q", got)
 	}

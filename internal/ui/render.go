@@ -10,6 +10,7 @@ import (
 
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/keymap"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 // Render draws the whole screen. Until the terminal size is known it draws
@@ -23,7 +24,7 @@ func Render(state app.State) string {
 	}
 	for _, r := range app.Layout(state) {
 		focused := r.Pane == state.Focus
-		content := frame(title(state, r.Pane), paneContent(state, r), r.Width, r.Height, focused)
+		content := frame(state.Theme, title(state, r.Pane), paneContent(state, r), r.Width, r.Height, focused)
 		layers = append(layers, lipgloss.NewLayer(content).X(r.X).Y(r.Y))
 	}
 	return lipgloss.NewCompositor(layers...).Render()
@@ -41,7 +42,7 @@ func paneContent(state app.State, r app.Region) string {
 	if state.Editor.Status == app.EditorStopped {
 		return ansi.Wrap("Neovim stopped: "+state.Editor.Problem, inside.Width, "")
 	}
-	return drawScreen(state.Editor.Screen)
+	return drawScreen(state.Editor.Screen, state.Editor.Palette)
 }
 
 func title(state app.State, pane app.Pane) string {
@@ -58,14 +59,14 @@ func title(state app.State, pane app.Pane) string {
 // statusBar shows the focused pane, the connection and a notice or the keys on
 // the left, and any unfinished key sequence on the right.
 func statusBar(state app.State) string {
-	name := focusStyle.Render(" "+strings.ToUpper(string(state.Focus))+" ") + connectionLabel(state)
+	name := style(state.Theme, theme.Accent).Bold(true).Reverse(true).Render(" "+strings.ToUpper(string(state.Focus))+" ") + connectionLabel(state)
 	pending := " " + state.PendingKeys
 
 	room := state.Width - lipgloss.Width(name) - lipgloss.Width(pending)
 	hints := keymap.Hints(keymap.Default, app.KeyContext(state))
-	keys := hintStyle.Render(joinFitting(hints, " • ", room-1))
+	keys := style(state.Theme, theme.Muted).Render(joinFitting(hints, " • ", room-1))
 	if state.Notice != "" {
-		keys = noticeStyle.Render(ansi.Truncate(state.Notice, max(room-1, 0), "…"))
+		keys = style(state.Theme, theme.Notice).Render(ansi.Truncate(state.Notice, max(room-1, 0), "…"))
 	}
 	return fit(name+fit(" "+keys, room)+pending, state.Width)
 }

@@ -16,8 +16,10 @@ var decoders = map[string]func(args) Change{
 	"grid_scroll": func(a args) Change {
 		return Scroll{Top: a.integer(1), Bottom: a.integer(2), Left: a.integer(3), Right: a.integer(4), Lines: a.integer(5)}
 	},
-	"grid_cursor_goto":   func(a args) Change { return MoveCursor{To: Position{Y: a.integer(1), X: a.integer(2)}} },
-	"hl_attr_define":     func(a args) Change { return DefineStyle{ID: a.integer(0), Style: a.style(1)} },
+	"grid_cursor_goto": func(a args) Change { return MoveCursor{To: Position{Y: a.integer(1), X: a.integer(2)}} },
+	"hl_attr_define": func(a args) Change {
+		return DefineStyle{ID: a.integer(0), Style: a.style(1), Palette: a.paletteStyle(1, 2)}
+	},
 	"default_colors_set": func(a args) Change { return SetDefault{Style: a.defaultStyle()} },
 	"mode_info_set":      func(a args) Change { return DefineCarets{Carets: a.carets(1)} },
 	"mode_change":        func(a args) Change { return ChangeMode{Name: a.text(0), Caret: a.integer(1)} },
@@ -176,6 +178,25 @@ func (a args) style(i int) Style {
 		}
 	}
 	return style
+}
+
+// paletteStyle reads the style for terminals with a palette. Where that has no
+// colour it takes the exact one.
+func (a args) paletteStyle(exact, palette int) Style {
+	style, fallback := a.style(palette), a.style(exact)
+	attributes, _ := a.at(palette).(map[string]any)
+	style.Foreground = toPaletteColor(attributes["foreground"], fallback.Foreground)
+	style.Background = toPaletteColor(attributes["background"], fallback.Background)
+	style.Special = fallback.Special // there is no palette version
+	return style
+}
+
+func toPaletteColor(value any, fallback Color) Color {
+	n, ok := toInt(value)
+	if !ok || n < 0 || n > 255 {
+		return fallback
+	}
+	return Color{Set: true, Palette: true, Index: uint8(n)}
 }
 
 func (a args) defaultStyle() Style {

@@ -12,6 +12,7 @@ import (
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/grid"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 // runMessages stand in for the rows when there are none to show.
@@ -28,9 +29,9 @@ func drawResults(state app.State, width, height int) string {
 	message := runMessages[run.Status]
 	switch {
 	case run.Status == app.Failed:
-		message = cleanLines(run.Problem)
+		return styleLines(style(state.Theme, theme.Error), ansi.Wrap(cleanLines(run.Problem), width, ""))
 	case run.Status == app.Succeeded && len(run.Result.Columns) > 0:
-		return drawTable(run, width, height, state.Focus == app.Results)
+		return drawTable(run, tableStyles(state.Theme), width, height, state.Focus == app.Results)
 	case run.Status == app.Succeeded && run.Result.Affected == db.Unknown:
 		message = "Done"
 	case run.Status == app.Succeeded:
@@ -47,20 +48,39 @@ func cleanLines(text string) string {
 	return strings.Join(lines, "\n")
 }
 
-func drawTable(run app.Run, width, height int, focused bool) string {
+func styleLines(s lipgloss.Style, text string) string {
+	lines := strings.Split(text, "\n")
+	for i := range lines {
+		lines[i] = s.Render(lines[i])
+	}
+	return strings.Join(lines, "\n")
+}
+
+// tableLook holds the styles of a table, so that they are made only once.
+type tableLook struct {
+	header, null, cursor lipgloss.Style
+	rule                 string // between columns, grid.Gap wide
+}
+
+func tableStyles(t theme.Theme) tableLook {
+	muted := style(t, theme.Muted)
+	return tableLook{header: style(t, theme.Header), null: muted, cursor: style(t, theme.Selection), rule: muted.Render(" │ ")}
+}
+
+func drawTable(run app.Run, look tableLook, width, height int, focused bool) string {
 	last := lastColumn(run, width)
 	header := make([]string, 0, last-run.Left)
 	for i := run.Left; i < last; i++ {
 		name := grid.Text(db.Value{Kind: db.Text, Text: run.Result.Columns[i]})
-		header = append(header, headerStyle.Render(fit(name, run.Widths[i])))
+		header = append(header, look.header.Render(fit(name, run.Widths[i])))
 	}
-	lines := []string{joinCells(header, width)}
+	lines := []string{joinCells(header, look.rule, width)}
 	for y := run.Top; y < min(run.Top+height-app.HeaderHeight, len(run.Result.Rows)); y++ {
 		cells := make([]string, 0, last-run.Left)
 		for x := run.Left; x < last; x++ {
-			cells = append(cells, drawCell(run.Result.Rows[y][x], run.Widths[x], focused && y == run.Row && x == run.Column))
+			cells = append(cells, drawCell(look, run.Result.Rows[y][x], run.Widths[x], focused && y == run.Row && x == run.Column))
 		}
-		lines = append(lines, joinCells(cells, width))
+		lines = append(lines, joinCells(cells, look.rule, width))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -75,13 +95,11 @@ func lastColumn(run app.Run, width int) int {
 	return last
 }
 
-var columnRule = hintStyle.Render(" │ ") // grid.Gap wide
-
-func joinCells(cells []string, width int) string {
-	return ansi.Truncate(strings.Join(cells, columnRule), width, "")
+func joinCells(cells []string, rule string, width int) string {
+	return ansi.Truncate(strings.Join(cells, rule), width, "")
 }
 
-func drawCell(value db.Value, width int, marked bool) string {
+func drawCell(look tableLook, value db.Value, width int, marked bool) string {
 	text := grid.Text(value)
 	padding := strings.Repeat(" ", max(width-lipgloss.Width(text), 0))
 	if value.Kind == db.Number {
@@ -91,9 +109,9 @@ func drawCell(value db.Value, width int, marked bool) string {
 	}
 	switch {
 	case marked:
-		return selectedStyle.Render(text)
+		return look.cursor.Render(text)
 	case value.Kind == db.Null:
-		return hintStyle.Render(text)
+		return look.null.Render(text)
 	}
 	return text
 }

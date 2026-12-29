@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 // connectionMarks show the status of a connection in one character.
@@ -52,7 +53,7 @@ func listLines(state app.State, width, height int) []string {
 		}
 		line := ansi.Truncate(pointer+mark+" "+state.Profiles[i].Name, width, "…")
 		if i == state.Selected && state.Focus == app.Sidebar {
-			line = selectedStyle.Render(fit(line, width))
+			line = style(state.Theme, theme.Selection).Render(fit(line, width))
 		}
 		lines = append(lines, line)
 	}

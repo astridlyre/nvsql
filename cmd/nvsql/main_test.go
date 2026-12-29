@@ -13,6 +13,7 @@ import (
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keyring"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 const goodConfig = `
@@ -102,6 +103,44 @@ func TestStartsWithTheConfig(t *testing.T) {
 	}
 	if want := []string{"nvim", "--embed", "-u", "/home/me/init.lua"}; !reflect.DeepEqual(f.editor, want) {
 		t.Errorf("editor = %q, want %q", f.editor, want)
+	}
+}
+
+// The theme's path is relative to the config file.
+func TestTheme(t *testing.T) {
+	run := func(line, file, text string) (*fakeWorld, error) {
+		f := &fakeWorld{}
+		return f, run(nil, world{
+			getenv: func(key string) string { return map[string]string{"HOME": "/home/me"}[key] },
+			readFile: func(path string) ([]byte, error) {
+				switch path {
+				case "/home/me/.config/nvsql/config.toml":
+					return []byte(line), nil
+				case file:
+					return []byte(text), nil
+				}
+				return nil, fs.ErrNotExist
+			},
+			startTUI: func(state app.State, editor []string) error {
+				f.started = &state
+				return nil
+			},
+		})
+	}
+	for line, file := range map[string]string{
+		`theme = "dark.toml"`: "/home/me/.config/nvsql/dark.toml", `theme = "~/t.toml"`: "/home/me/t.toml", `theme = "/etc/t.toml"`: "/etc/t.toml",
+	} {
+		f, err := run(line, file, "accent = 9")
+		if err != nil || f.started.Theme.Look(theme.Accent).Foreground.Value != 9 {
+			t.Errorf("%s: %v", line, err)
+		}
+	}
+	// A typo shouldn't silently give the default colours.
+	if _, err := run(`theme = "gone.toml"`, "", ""); err == nil || !strings.Contains(err.Error(), "gone.toml") {
+		t.Errorf("missing file: %v", err)
+	}
+	if _, err := run(`theme = "x.toml"`, "/home/me/.config/nvsql/x.toml", "acent = 1"); err == nil || !strings.Contains(err.Error(), "x.toml") || !strings.Contains(err.Error(), "acent") {
+		t.Errorf("broken file: %v", err)
 	}
 }
 

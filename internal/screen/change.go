@@ -22,8 +22,9 @@ type (
 	MoveCursor struct{ To Position }
 	// DefineStyle gives a highlight id its look.
 	DefineStyle struct {
-		ID    int
-		Style Style
+		ID      int
+		Style   Style
+		Palette Style // the same with palette colours
 	}
 	// SetDefault sets the default colours.
 	SetDefault struct{ Style Style }

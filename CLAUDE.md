@@ -62,6 +62,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/db` | pure | What we need from any database; `dbtest` is the contract suite |
 | `internal/sqltext` | pure | Finds the statement under the cursor |
 | `internal/grid` | pure | Measures, scrolls and cleans tables of values |
+| `internal/theme` | pure | Parses the theme; its table of roles colours the panes and Neovim |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
 | `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
 | `internal/vimkey` | pure | Translates key names to Neovim notation |
@@ -76,6 +77,13 @@ Create a package only when a test needs it.
 
 - `queries.lua` decides what Enter means: only Neovim knows whether it is in the command-line window. It sends the text; `app` picks the statement and runs it.
 - Keys overtake other requests. Send a request that later keys depend on with `finish`, not `notify`.
+
+- `setup.lua` runs before Neovim reads any config, so that a config can use `vim.g.nvsql`, `require('nvsql.theme')` and `require('nvsql.config')`. These are public: `docs/neovim.md` promises them.
+- Neovim reports each style twice, exact and for a palette. `nvsql_colors` says which one to draw.
+
+### Theme
+- Code asks for a role (`theme.Muted`), never for a colour. A new role is one row in `theme.Roles` plus one in `docs/theme.md`; a test compares them.
+- After changing `config.lua`, copy it to `docs/neovim.md`; a test checks that too.
 
 ### Queries
 - `DELETE` runs without a confirmation, so never run a statement the cursor isn't clearly on. When in doubt, `sqltext.At` returns nothing.
@@ -116,7 +124,8 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - Passwords live only in the OS keyring, never in config, logs or error messages. Don't log key presses or SQL text.
 - Never re-run a query automatically after a reconnect; it may have changed data.
 - v1 has no cell editing. `UPDATE` and `DELETE` run without a confirmation.
-- Neovim starts with `--clean` unless `editor.config` is set.
+- Neovim runs the built-in `config.lua` unless `editor.config` is set, which replaces it entirely.
+- Without a theme, every colour comes from the terminal's palette, in Neovim too. Never write an exact colour into the code.
 
 ## Commands
 `just run [args]`, `just test`, `just test-all`, `just lint`, `just build`, `just test-db`, `just test-db-stop`.

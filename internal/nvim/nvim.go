@@ -34,8 +34,26 @@ var runQueries string
 type Handlers struct {
 	Redraw func(events [][]any)                         // one complete frame
 	Splits func(directions []string)                    // which of h, j, k, l lead to another split
+	Colors func(palette bool)                           // use the palette styles, or the exact ones
 	Run    func(text string, cursor int, selected bool) // the user asked to run this
 	Exit   func(err error)                              // the process ended; nil means a clean exit
+}
+
+//go:embed config.lua
+var builtInConfig string
+
+//go:embed theme.lua
+var applyTheme string
+
+//go:embed setup.lua
+var prepare string
+
+// Setup is what Neovim starts with.
+type Setup struct {
+	Width, Height int
+	// Groups are the highlight groups of nvsql's theme. The built-in config
+	// uses them; the user's own may.
+	Groups map[string]map[string]any
 }
 
 // Editor is a running Neovim. Input, Paste and Resize never block, and arrive
@@ -54,8 +72,8 @@ type Editor struct {
 }
 
 // Start runs command, which must speak RPC on stdio (nvim --embed), and
-// attaches a screen of the given size.
-func Start(command []string, width, height int, handlers Handlers, logger *slog.Logger) (*Editor, error) {
+// attaches a screen.
+func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger) (*Editor, error) {
 	process := exec.Command(command[0], command[1:]...)
 	process.WaitDelay = closeTimeout // don't wait forever for grandchildren
 	stderr := &head{limit: 1024}
@@ -82,6 +100,7 @@ func Start(command []string, width, height int, handlers Handlers, logger *slog.
 		endpoint.Register("redraw", e.redraw),
 		endpoint.Register("nvsql_splits", e.splits),
 		endpoint.Register("nvsql_run", e.run),
+		endpoint.Register("nvsql_colors", e.colors),
 		endpoint.Register("nvim_error_event", e.rejected),
 	)
 	if err != nil {
@@ -93,7 +112,13 @@ func Start(command []string, width, height int, handlers Handlers, logger *slog.
 
 	go e.requests.run()
 	go e.serve(stderr)
-	e.notify("nvim_ui_attach", width, height, map[string]any{"rgb": true, "ext_linegrid": true})
+	groups := setup.Groups
+	if groups == nil {
+		groups = map[string]map[string]any{}
+	}
+	// Neovim reads its config once a screen is attached, so this comes first.
+	e.notify("nvim_exec_lua", prepare, []any{builtInConfig, applyTheme, groups})
+	e.notify("nvim_ui_attach", setup.Width, setup.Height, map[string]any{"rgb": true, "ext_linegrid": true})
 	e.notify("nvim_exec_lua", reportSplits, []any{})
 	e.notify("nvim_exec_lua", runQueries, []any{})
 	return e, nil
@@ -196,6 +221,14 @@ func (e *Editor) splits(directions []string) {
 	defer e.mu.Unlock()
 	if !e.exited {
 		e.handlers.Splits(directions)
+	}
+}
+
+func (e *Editor) colors(palette bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.Colors(palette)
 	}
 }
 

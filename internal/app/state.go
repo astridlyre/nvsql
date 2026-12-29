@@ -6,6 +6,7 @@ import (
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/screen"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 // Pane is one of the areas of the screen.
@@ -21,6 +22,8 @@ const (
 type State struct {
 	Width  int
 	Height int
+
+	Theme theme.Theme
 
 	Focus         Pane
 	Previous      Pane // the pane focused before this one, empty at the start
@@ -57,6 +60,7 @@ type Editor struct {
 	Problem string // why it stopped
 	Size    Size   // the size we last asked for
 	Screen  screen.Screen
+	Palette bool     // draw it in palette colours
 	Splits  []string // directions, out of h, j, k and l, that lead to another split
 }
 

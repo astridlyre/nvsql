@@ -28,6 +28,10 @@ type EditorRedrew struct{ Changes []screen.Change }
 // EditorSplitsChanged reports which directions lead to another Neovim split.
 type EditorSplitsChanged struct{ Directions []string }
 
+// EditorColorsChanged reports whether Neovim wants palette colours or its exact
+// ones.
+type EditorColorsChanged struct{ Palette bool }
+
 // EditorExited reports that Neovim ended. Problem is empty after a normal quit.
 type EditorExited struct{ Problem string }
 
@@ -85,6 +89,7 @@ func (KeyPressed) isEvent()          {}
 func (Pasted) isEvent()              {}
 func (EditorRedrew) isEvent()        {}
 func (EditorSplitsChanged) isEvent() {}
+func (EditorColorsChanged) isEvent() {}
 func (EditorExited) isEvent()        {}
 func (PasswordFound) isEvent()       {}
 func (PasswordMissing) isEvent()     {}

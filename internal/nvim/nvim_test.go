@@ -23,12 +23,19 @@ type session struct {
 	mu     sync.Mutex
 	screen screen.Screen
 	splits string
+
+	palette bool
 }
 
 func start(t *testing.T, command []string) *session {
 	t.Helper()
+	return startSession(t, command, Setup{Width: 60, Height: 12}, slog.New(slog.DiscardHandler))
+}
+
+func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logger) *session {
+	t.Helper()
 	s := &session{t: t, exited: make(chan error, 1), runs: make(chan string, 10)}
-	editor, err := Start(command, 60, 12, Handlers{
+	editor, err := Start(command, setup, Handlers{
 		Redraw: func(events [][]any) {
 			changes, err := screen.Decode(events)
 			if err != nil {
@@ -45,7 +52,12 @@ func start(t *testing.T, command []string) *session {
 		},
 		Run:  func(text string, cursor int, selected bool) { s.runs <- fmt.Sprint(cursor, selected, " ", text) },
 		Exit: func(err error) { s.exited <- err },
-	}, slog.New(slog.DiscardHandler))
+		Colors: func(palette bool) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.palette = palette
+		},
+	}, logger)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -221,12 +233,12 @@ func TestExitIsReported(t *testing.T) {
 }
 
 func TestStartFailures(t *testing.T) {
-	if _, err := Start([]string{"no-such-editor"}, 60, 12, Handlers{}, slog.New(slog.DiscardHandler)); err == nil || !strings.Contains(err.Error(), "no-such-editor") {
+	if _, err := Start([]string{"no-such-editor"}, Setup{Width: 60, Height: 12}, Handlers{}, slog.New(slog.DiscardHandler)); err == nil || !strings.Contains(err.Error(), "no-such-editor") {
 		t.Errorf("missing program: error = %v", err)
 	}
 
 	exited := make(chan error, 1)
-	editor, err := Start([]string{"sh", "-c", "echo it broke >&2; exit 1"}, 60, 12,
+	editor, err := Start([]string{"sh", "-c", "echo it broke >&2; exit 1"}, Setup{Width: 60, Height: 12},
 		Handlers{Exit: func(err error) { exited <- err }}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -246,7 +258,7 @@ func TestStartFailures(t *testing.T) {
 // that ignores its input to check the use of force.
 func TestCloseKillsWhatDoesNotLeave(t *testing.T) {
 	exited := make(chan error, 1)
-	editor, err := Start([]string{"sleep", "30"}, 60, 12, Handlers{Exit: func(err error) { exited <- err }}, slog.New(slog.DiscardHandler))
+	editor, err := Start([]string{"sleep", "30"}, Setup{Width: 60, Height: 12}, Handlers{Exit: func(err error) { exited <- err }}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

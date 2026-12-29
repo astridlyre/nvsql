@@ -5,27 +5,29 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"flat9.dev/nvsql/internal/theme"
 )
 
 // frame draws content in a titled border, cropped or padded to exactly width
 // by height cells. A focused frame has a heavier border.
-func frame(title, content string, width, height int, focused bool) string {
+func frame(t theme.Theme, title, content string, width, height int, focused bool) string {
 	if width < 2 || height < 2 { // no room for a border
 		return strings.Join(fitLines("", width, height), "\n")
 	}
 	look := frameLooks[focused]
-	border, style := look.border, look.style
+	border, line := look.border, style(t, look.role)
 	inner := width - 2
 
 	heading := ansi.Truncate(" "+title+" ", inner, "")
 	rule := strings.Repeat(border.Top, inner-lipgloss.Width(heading))
-	side := style.Render(border.Left)
+	side := line.Render(border.Left)
 
-	rows := []string{style.Render(border.TopLeft + heading + rule + border.TopRight)}
-	for _, line := range fitLines(content, inner, height-2) {
-		rows = append(rows, side+line+side)
+	rows := []string{line.Render(border.TopLeft + heading + rule + border.TopRight)}
+	for _, text := range fitLines(content, inner, height-2) {
+		rows = append(rows, side+text+side)
 	}
-	rows = append(rows, style.Render(border.BottomLeft+strings.Repeat(border.Bottom, inner)+border.BottomRight))
+	rows = append(rows, line.Render(border.BottomLeft+strings.Repeat(border.Bottom, inner)+border.BottomRight))
 	return strings.Join(rows, "\n")
 }
 

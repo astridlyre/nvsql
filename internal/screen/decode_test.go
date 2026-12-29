@@ -27,7 +27,13 @@ func TestDecode(t *testing.T) {
 		{name: "style", in: [][]any{{"hl_attr_define", list(int64(9), map[string]any{
 			"foreground": int64(0), "special": int64(0xff0000), "bold": true, "undercurl": true, "blend": int64(10)}, map[string]any{}, list())}},
 			want: []Change{DefineStyle{ID: 9, Style: Style{
-				Foreground: Color{Set: true}, Special: Color{Set: true, RGB: 0xff0000}, Bold: true, Underline: Curly}}}},
+				Foreground: Color{Set: true}, Special: Color{Set: true, RGB: 0xff0000}, Bold: true, Underline: Curly},
+				Palette: Style{Foreground: Color{Set: true}, Special: Color{Set: true, RGB: 0xff0000}}}}},
+		{name: "palette colours come first, attributes are their own", in: [][]any{{"hl_attr_define", list(int64(9), map[string]any{
+			"foreground": int64(1), "background": int64(2), "bold": true}, map[string]any{"foreground": int64(5), "reverse": true}, list())}},
+			want: []Change{DefineStyle{ID: 9,
+				Style:   Style{Foreground: Color{Set: true, RGB: 1}, Background: Color{Set: true, RGB: 2}, Bold: true},
+				Palette: Style{Foreground: Color{Set: true, Palette: true, Index: 5}, Background: Color{Set: true, RGB: 2}, Reverse: true}}}},
 		{name: "default colours, -1 meaning unset", in: [][]any{{"default_colors_set", list(int64(0xffffff), int64(-1), int64(0xff0000), int64(0), int64(0))}},
 			want: []Change{SetDefault{Style: Style{Foreground: Color{Set: true, RGB: 0xffffff}, Special: Color{Set: true, RGB: 0xff0000}}}}},
 		{name: "cursor looks", in: [][]any{

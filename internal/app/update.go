@@ -60,6 +60,8 @@ func handle(state State, event Event) (State, []Effect) {
 		}
 	case EditorSplitsChanged:
 		state.Editor.Splits = event.Directions
+	case EditorColorsChanged:
+		state.Editor.Palette = event.Palette
 	case PasswordFound:
 		return passwordFound(state, event)
 	case PasswordMissing:

@@ -26,7 +26,7 @@ func TestDrawScreenText(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ansi.Strip(drawScreen(screen.Screen{Width: len(tt.row), Height: 1, Rows: [][]screen.Cell{tt.row}}))
+			got := ansi.Strip(drawScreen(screen.Screen{Width: len(tt.row), Height: 1, Rows: [][]screen.Cell{tt.row}}, false))
 			if got != tt.want || lipgloss.Width(got) != len(tt.row) {
 				t.Errorf("got %q (%d wide), want %q (%d wide)", got, lipgloss.Width(got), tt.want, len(tt.row))
 			}
@@ -42,7 +42,7 @@ func TestDrawScreenStyles(t *testing.T) {
 		Styles:  map[int]screen.Style{7: {Foreground: rgb(0xff0000), Bold: true}},
 		Rows:    [][]screen.Cell{{{Text: "a", Style: 7}, {Text: "b", Style: 7}, {Text: "c"}, {Text: "d", Style: 99}, {Text: "e"}}},
 	}
-	got := drawScreen(s)
+	got := drawScreen(s, false)
 	for name, want := range map[string]string{
 		"neighbours with one style share one escape code": "mab\x1b",
 		"the style's own colour":                          "38;2;255;0;0",

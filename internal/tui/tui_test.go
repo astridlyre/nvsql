@@ -3,6 +3,8 @@ package tui
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"image/color"
 	"io"
 	"log/slog"
 	"slices"
@@ -13,8 +15,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	vt "charm.land/cvt"
+	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 const (
@@ -48,7 +53,7 @@ func open(t *testing.T, state app.State, config Config) *terminal {
 	go func() {
 		defer close(finished)
 		term.done <- Run(ctx, state, config,
-			tea.WithInput(input), tea.WithOutput(term.screen), tea.WithWindowSize(80, 24))
+			tea.WithColorProfile(colorprofile.TrueColor), tea.WithInput(input), tea.WithOutput(term.screen), tea.WithWindowSize(80, 24))
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -248,4 +253,59 @@ func TestWithoutNeovim(t *testing.T) {
 	term.waitFor("enter restart")
 	term.typeKeys(ctrlQ)
 	term.waitForExit()
+}
+
+// The theme must reach the terminal, the panes and Neovim.
+func TestThemeEverywhere(t *testing.T) {
+	state := app.New()
+	color := func(rgb uint32) theme.Color { return theme.Color{Kind: theme.RGB, Value: rgb} }
+	state.Theme = theme.Theme{Background: color(0x102030), Looks: map[theme.Role]theme.Look{
+		theme.Accent: {Foreground: color(0x112233)}, theme.Error: {Foreground: color(0x445566)},
+	}}
+	term := open(t, state, Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')")})
+	term.waitFor("enter run")
+	term.typeKeys(":nonsense\r")
+	term.waitFor("E492")
+	for x, want := range map[cursor]string{{x: 20, y: 0}: "#112233", {x: 21, y: 22 - 1}: "#445566"} {
+		term.wait("the colour "+want, func(string) bool { return term.screen.foreground(x.x, x.y) == want })
+	}
+	term.wait("the background", func(string) bool { return term.screen.background() == "#102030" })
+}
+
+func (l *lockedScreen) foreground(x, y int) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	cell := l.emulator.CellAt(x, y)
+	if cell == nil {
+		return ""
+	}
+	return hex(cell.Style.Fg)
+}
+
+func (l *lockedScreen) background() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return hex(l.emulator.BackgroundColor())
+}
+
+func hex(c color.Color) string {
+	if c == nil {
+		return ""
+	}
+	r, g, b, _ := c.RGBA()
+	return fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
+}
+
+// Without a theme, Neovim must use the terminal's palette like the panes do.
+func TestPaletteColoursByDefault(t *testing.T) {
+	term := open(t, app.New(), Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')")})
+	term.waitFor("enter run")
+	term.typeKeys(":nonsense\r")
+	term.waitFor("E492")
+	term.wait("the terminal's red", func(string) bool {
+		term.screen.mu.Lock()
+		defer term.screen.mu.Unlock()
+		cell := term.screen.emulator.CellAt(21, 21)
+		return cell != nil && cell.Style.Fg == ansi.Red
+	})
 }

@@ -13,6 +13,7 @@ import (
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/keymap"
+	"flat9.dev/nvsql/internal/theme"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -117,7 +118,7 @@ func TestFrame(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := ansi.Strip(frame(tt.title, tt.content, tt.width, tt.height, tt.focused)); got != tt.want {
+			if got := ansi.Strip(frame(theme.Theme{}, tt.title, tt.content, tt.width, tt.height, tt.focused)); got != tt.want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
 			}
 		})

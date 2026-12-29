@@ -25,6 +25,7 @@ var Example string
 
 // Config is the whole config file.
 type Config struct {
+	Theme    string // a theme file, as written; empty means none
 	Editor   Editor
 	Profiles []Profile // in the order of the file
 }
@@ -66,10 +67,22 @@ func QueryDir(getenv func(string) string) (string, error) {
 	return "", errors.New("find queries: neither XDG_DATA_HOME nor HOME is set")
 }
 
+// ThemePath returns where the theme file is. A relative path starts from the
+// folder of the config file.
+func (c Config) ThemePath(configPath, home string) string {
+	if rest, ok := strings.CutPrefix(c.Theme, "~/"); ok {
+		return filepath.Join(home, rest)
+	}
+	if filepath.IsAbs(c.Theme) {
+		return c.Theme
+	}
+	return filepath.Join(filepath.Dir(configPath), c.Theme)
+}
+
 // Command returns the command that starts Neovim for nvsql.
 func (e Editor) Command(home string) []string {
 	if e.Config == "" {
-		return []string{"nvim", "--embed", "--clean"}
+		return []string{"nvim", "--embed", "--clean", "-c", "lua require('nvsql.config')"}
 	}
 	file := e.Config
 	if rest, ok := strings.CutPrefix(file, "~/"); ok {
@@ -82,6 +95,7 @@ func (e Editor) Command(home string) []string {
 // It reports every problem it finds, not just the first.
 func Parse(text []byte, adapters []db.Description) (Config, error) {
 	var file struct {
+		Theme       any              `toml:"theme"`
 		Editor      map[string]any   `toml:"editor"`
 		Connections []map[string]any `toml:"connections"`
 	}
@@ -91,14 +105,19 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 	var top map[string]any
 	_ = toml.Unmarshal(text, &top) // it was fine a moment ago
 
-	errs := unknownKeys("", top, "editor", "connections")
+	errs := unknownKeys("", top, "theme", "editor", "connections")
 	errs = append(errs, unknownKeys("editor: ", file.Editor, "config")...)
 	editor, err := toText(file.Editor["config"])
 	if err != nil {
 		errs = append(errs, fmt.Errorf("editor: config %w", err))
 	}
 
-	config := Config{Editor: Editor{Config: editor}}
+	theme, err := toText(file.Theme)
+	if err != nil {
+		errs = append(errs, fmt.Errorf("theme %w", err))
+	}
+
+	config := Config{Theme: theme, Editor: Editor{Config: editor}}
 	seen := map[string]bool{}
 	for i, settings := range file.Connections {
 		profile, problems := parseProfile(settings, adapters)

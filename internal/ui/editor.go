@@ -19,7 +19,10 @@ var underlines = map[screen.Underline]lipgloss.Underline{
 }
 
 // drawScreen renders Neovim's grid, one line per row.
-func drawScreen(s screen.Screen) string {
+func drawScreen(s screen.Screen, palette bool) string {
+	if palette { // our own copy of s
+		s.Styles, s.Default = s.PaletteStyles, screen.Style{}
+	}
 	lines := make([]string, len(s.Rows))
 	for y, row := range s.Rows {
 		lines[y] = drawRow(s, row)
@@ -96,8 +99,11 @@ func cellStyle(s screen.Screen, id int) lipgloss.Style {
 
 func firstSet(colors ...screen.Color) (color.Color, bool) {
 	for _, c := range colors {
-		if c.Set {
-			return color.RGBA{R: uint8(c.RGB >> 16), G: uint8(c.RGB >> 8), B: uint8(c.RGB), A: 0xff}, true
+		switch {
+		case c.Set && c.Palette:
+			return paletteColor(uint32(c.Index)), true
+		case c.Set:
+			return exact(c.RGB), true
 		}
 	}
 	return nil, false
