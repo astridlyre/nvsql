@@ -66,9 +66,9 @@ func TestConnecting(t *testing.T) {
 		{name: "needs no password for some databases", events: keys("G enter"),
 			want: []Effect{OpenConnection{ID: 1, Profile: local}}, wantStatus: Connecting},
 		{name: "succeeds", events: append(keys("G enter"), ConnectionOpened{ID: 1}),
-			want: []Effect{OpenConnection{ID: 1, Profile: local}}, wantStatus: Connected},
+			want: []Effect{OpenConnection{ID: 1, Profile: local}, LoadSchema{Connection: 1}}, wantStatus: Connected},
 		{name: "enter on the open connection keeps it", events: append(keys("G enter"), ConnectionOpened{ID: 1}, KeyPressed{Key: "enter"}),
-			want: []Effect{OpenConnection{ID: 1, Profile: local}}, wantStatus: Connected},
+			want: []Effect{OpenConnection{ID: 1, Profile: local}, LoadSchema{Connection: 1}}, wantStatus: Connected},
 		{name: "enter while it is connecting changes nothing", events: keys("G enter enter"),
 			want: []Effect{OpenConnection{ID: 1, Profile: local}}, wantStatus: Connecting},
 		{name: "enter after a failure tries again", events: append(keys("G enter"), ConnectionRefused{ID: 1, Problem: "x"}, KeyPressed{Key: "enter"}),
@@ -76,7 +76,7 @@ func TestConnecting(t *testing.T) {
 
 		// Staying on the old database without noticing would be dangerous.
 		{name: "choosing another one closes the first at once", events: append(append(keys("G enter"), ConnectionOpened{ID: 1}), keys("k enter")...),
-			want: []Effect{OpenConnection{ID: 1, Profile: local}, CloseConnection{ID: 1}, FindPassword{ID: 2, Profile: "staging"}}, wantStatus: FindingPassword},
+			want: []Effect{OpenConnection{ID: 1, Profile: local}, LoadSchema{Connection: 1}, CloseConnection{ID: 1}, FindPassword{ID: 2, Profile: "staging"}}, wantStatus: FindingPassword},
 		{name: "a connection nobody waits for any more is closed", events: append(keys("G enter k enter"), ConnectionOpened{ID: 1}),
 			want: []Effect{OpenConnection{ID: 1, Profile: local}, CloseConnection{ID: 1}, FindPassword{ID: 2, Profile: "staging"}, CloseConnection{ID: 1}}, wantStatus: FindingPassword},
 		{name: "late answers to old questions are ignored", events: append(keys("enter j enter"),

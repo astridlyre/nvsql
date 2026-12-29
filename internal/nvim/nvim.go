@@ -29,6 +29,9 @@ var reportSplits string
 //go:embed queries.lua
 var runQueries string
 
+//go:embed complete.lua
+var completeNames string
+
 // Handlers receive what Neovim reports. They are called one at a time, from
 // goroutines of the Editor. Exit is always the last call.
 type Handlers struct {
@@ -36,7 +39,9 @@ type Handlers struct {
 	Splits func(directions []string)                    // which of h, j, k, l lead to another split
 	Colors func(palette bool)                           // use the palette styles, or the exact ones
 	Run    func(text string, cursor int, selected bool) // the user asked to run this
-	Exit   func(err error)                              // the process ended; nil means a clean exit
+	// Complete asks for suggestions. Editor.Complete answers.
+	Complete func(id int, text string, cursor int)
+	Exit     func(err error) // the process ended; nil means a clean exit
 }
 
 //go:embed config.lua
@@ -101,6 +106,7 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 		endpoint.Register("nvsql_splits", e.splits),
 		endpoint.Register("nvsql_run", e.run),
 		endpoint.Register("nvsql_colors", e.colors),
+		endpoint.Register("nvsql_complete", e.asked),
 		endpoint.Register("nvim_error_event", e.rejected),
 	)
 	if err != nil {
@@ -121,6 +127,7 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 	e.notify("nvim_ui_attach", setup.Width, setup.Height, map[string]any{"rgb": true, "ext_linegrid": true})
 	e.notify("nvim_exec_lua", reportSplits, []any{})
 	e.notify("nvim_exec_lua", runQueries, []any{})
+	e.notify("nvim_exec_lua", completeNames, []any{})
 	return e, nil
 }
 
@@ -162,6 +169,25 @@ func (e *Editor) Paste(text string) {
 // OpenQueries shows a file with queries, which is saved as the user types.
 func (e *Editor) OpenQueries(path string) {
 	e.finish("nvim_exec_lua", "require('nvsql').open(...)", []any{path})
+}
+
+// Suggestion is one line of the completion menu.
+type Suggestion struct {
+	Label  string // shown
+	Match  string // what the user would type to find it
+	Insert string
+	Kind   string // "table", "column" and so on
+	Detail string
+}
+
+// Complete answers a request for suggestions. Each replaces the given number of
+// bytes before the cursor.
+func (e *Editor) Complete(id, replace int, suggestions []Suggestion) {
+	items := make([]map[string]string, len(suggestions))
+	for i, s := range suggestions {
+		items[i] = map[string]string{"label": s.Label, "match": s.Match, "insert": s.Insert, "kind": s.Kind, "detail": s.Detail}
+	}
+	e.notify("nvim_exec_lua", "require('nvsql').answer(...)", []any{id, replace, items})
 }
 
 // Resize changes the size of the screen.
@@ -229,6 +255,14 @@ func (e *Editor) colors(palette bool) {
 	defer e.mu.Unlock()
 	if !e.exited {
 		e.handlers.Colors(palette)
+	}
+}
+
+func (e *Editor) asked(id int, text string, cursor int) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.Complete(id, text, cursor)
 	}
 }
 

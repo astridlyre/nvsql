@@ -40,6 +40,8 @@ type State struct {
 	Connection Connection
 	Passwords  map[string]db.Secret // typed in this session, by profile name
 
+	Schema db.Schema // of the current connection; empty until it is loaded
+
 	QueryDir string // where each connection's queries are kept
 	Run      Run
 	Notice   string // shown until the next key press

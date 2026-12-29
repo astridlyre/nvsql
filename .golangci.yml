@@ -13,6 +13,7 @@ linters:
           files:
             - "**/internal/app/*.go"
             - "**/internal/cli/*.go"
+            - "**/internal/complete/*.go"
             - "**/internal/config/*.go"
             - "**/internal/db/*.go"
             - "**/internal/grid/*.go"

@@ -58,9 +58,10 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/logfile` | shell | Opens the log file |
 | `internal/app` | pure | State, events, effects, `Update`, pane layout |
 | `internal/cli` | pure | Options table, argument parsing, usage text |
+| `internal/complete` | pure | Works out which names fit at the cursor |
 | `internal/config` | pure | Parses and checks the config file |
 | `internal/db` | pure | What we need from any database; `dbtest` is the contract suite |
-| `internal/sqltext` | pure | Finds the statement under the cursor |
+| `internal/sqltext` | pure | Splits SQL into tokens, finds the statement under the cursor |
 | `internal/grid` | pure | Measures, scrolls and cleans tables of values |
 | `internal/theme` | pure | Parses the theme; its table of roles colours the panes and Neovim |
 | `internal/keymap` | pure | Key bindings table, key sequences, hints |
@@ -80,6 +81,13 @@ Create a package only when a test needs it.
 
 - `setup.lua` runs before Neovim reads any config, so that a config can use `vim.g.nvsql`, `require('nvsql.theme')` and `require('nvsql.config')`. These are public: `docs/neovim.md` promises them.
 - Neovim reports each style twice, exact and for a palette. `nvsql_colors` says which one to draw.
+
+### Completion
+- `complete.lua` is a language server inside Neovim that only passes messages: text and cursor out, suggestions back. `complete.At` decides everything. It gets half-written SQL, so it must never need a statement to be valid.
+- Every request gets an answer, if only an empty one, because Neovim waits for it.
+- The menu opens by itself, so suggest nothing where no name can follow. Nothing is preselected: Enter must stay a new line.
+- Names come from `db.Lister`, which is optional and must not wait for a running query. They load on connect, on `ctrl+l` in the sidebar, and after the statements in `Syntax.Reshaping`.
+- Test the menu at a human pace too. While a menu is open Neovim takes other paths than for a burst of keys.
 
 ### Theme
 - Code asks for a role (`theme.Muted`), never for a colour. A new role is one row in `theme.Roles` plus one in `docs/theme.md`; a test compares them.

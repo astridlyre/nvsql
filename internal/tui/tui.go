@@ -34,7 +34,7 @@ type PasswordFinder interface {
 // Run shows the app until the user quits or ctx is cancelled.
 func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
 	config.Groups = state.Theme.Groups()
-	sh := &shell{config: config, cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}}
+	sh := &shell{config: config, cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, stopLoading: func() {}}
 	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
 	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
 	sh.send = func(event app.Event) { program.Send(event) }
@@ -114,6 +114,8 @@ type shell struct {
 	cancels  map[int]context.CancelFunc
 	sessions map[int]db.Session
 	query    *query // the last one started
+
+	stopLoading func() // ends the last loading of a schema
 }
 
 // perform is where effects stop being data and become real work. It must not
@@ -139,6 +141,11 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.CloseConnection:
 		s.log(effect)
 		return s.closeConnection(effect.ID)
+	case app.LoadSchema:
+		s.log(effect)
+		return s.loadSchema(effect)
+	case app.OfferCompletions: // at nearly every key press, so not logged
+		s.offerCompletions(effect)
 	case app.OpenQueries:
 		s.log(effect)
 		if s.editor != nil { // it may have failed to start just now
@@ -171,6 +178,9 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		},
 		Splits: func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
 		Colors: func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
+		Complete: func(id int, text string, cursor int) {
+			s.send(app.CompletionRequested{ID: id, Text: text, Cursor: cursor})
+		},
 		Run: func(text string, cursor int, selected bool) {
 			s.send(app.QueryRequested{Text: text, Cursor: cursor, Selected: selected})
 		},

@@ -18,6 +18,20 @@ o.scrolloff = 2
 o.ignorecase = true
 o.smartcase = true
 
+-- Names from the database pop up as you type. ctrl+n and ctrl+p choose, ctrl+y
+-- accepts, and Enter just starts a new line.
+if vim.fn.exists('+autocomplete') == 1 then
+  o.autocomplete = true
+end
+o.complete = 'o'
+o.completeopt = 'menuone,noselect'
+o.pumheight = 10
+
+-- Vim's own SQL support: MySQL instead of Oracle, and no mappings that start
+-- with ctrl+c, which would make it slow to leave insert mode.
+vim.g.sql_type_default = 'mysql'
+vim.g.omni_sql_no_default_maps = 1
+
 -- SQL habits: two spaces, and -- for comments.
 o.expandtab = true
 o.shiftwidth = 2

@@ -43,6 +43,39 @@ if vim.g.nvsql then
 end
 ```
 
+### Completion
+
+nvsql offers tables, columns, functions and keywords through a language server
+called `nvsql`, which runs inside Neovim and attaches to `sql` files. In your
+own config:
+
+- `ctrl+x ctrl+o` always opens the menu.
+- Completion plugins that use language servers, such as blink.cmp, should pick
+  it up by themselves.
+- To have Neovim's own menu open while you type, as in the built-in config
+  (needs Neovim 0.12):
+
+```lua
+if vim.g.nvsql then
+  vim.o.autocomplete = true
+  vim.o.complete = 'o'
+  vim.o.completeopt = 'menuone,noselect'
+end
+```
+
+This one is worth having anywhere you edit SQL. Without it, `ctrl+c` takes a
+second to leave insert mode:
+
+```lua
+vim.g.omni_sql_no_default_maps = 1
+```
+
+Neovim highlights SQL by Oracle's rules unless you say otherwise:
+
+```lua
+vim.g.sql_type_default = 'mysql'
+```
+
 ### Fewer distractions
 
 nvsql has a status bar already. These hide Neovim's own, the `~` marks and the
@@ -93,6 +126,20 @@ o.scrolloff = 2
 -- Search ignores case, unless you type a capital.
 o.ignorecase = true
 o.smartcase = true
+
+-- Names from the database pop up as you type. ctrl+n and ctrl+p choose, ctrl+y
+-- accepts, and Enter just starts a new line.
+if vim.fn.exists('+autocomplete') == 1 then
+  o.autocomplete = true
+end
+o.complete = 'o'
+o.completeopt = 'menuone,noselect'
+o.pumheight = 10
+
+-- Vim's own SQL support: MySQL instead of Oracle, and no mappings that start
+-- with ctrl+c, which would make it slow to leave insert mode.
+vim.g.sql_type_default = 'mysql'
+vim.g.omni_sql_no_default_maps = 1
 
 -- SQL habits: two spaces, and -- for comments.
 o.expandtab = true

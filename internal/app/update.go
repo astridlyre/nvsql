@@ -60,6 +60,10 @@ func handle(state State, event Event) (State, []Effect) {
 		}
 	case EditorSplitsChanged:
 		state.Editor.Splits = event.Directions
+	case SchemaLoaded:
+		return schemaLoaded(state, event), nil
+	case CompletionRequested:
+		return state, offerCompletions(state, event)
 	case EditorColorsChanged:
 		state.Editor.Palette = event.Palette
 	case PasswordFound:
@@ -73,7 +77,7 @@ func handle(state State, event Event) (State, []Effect) {
 	case QueryRequested:
 		return requestQuery(state, event)
 	case QueryFinished:
-		return queryFinished(state, event), nil
+		return queryFinished(state, event)
 	case QueryFailed:
 		return queryFailed(state, event)
 	case EditorExited:
@@ -204,6 +208,8 @@ func act(state State, action keymap.Action) (State, []Effect) {
 	case keymap.CancelQuery:
 		return cancelQuery(state)
 	case keymap.RunStatement: // Neovim answers with QueryRequested
+	case keymap.Refresh:
+		return state, loadSchema(state)
 	case keymap.Choose:
 		return connect(state)
 	case keymap.Submit:

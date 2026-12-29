@@ -22,10 +22,13 @@ const accessDenied = 1045
 // syntax holds for the default SQL mode, without ANSI_QUOTES and
 // NO_BACKSLASH_ESCAPES.
 var syntax = sqltext.Syntax{
-	Quotes:           []sqltext.Quote{{Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Backslash: true}, {Open: '`', Close: '`'}},
+	Quotes:           []sqltext.Quote{{Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Backslash: true}, {Open: '`', Close: '`', Names: true}},
 	LineComments:     []sqltext.LineComment{{Start: "--", NeedsSpace: true}, {Start: "#"}},
 	Compound:         []string{"procedure", "function", "trigger", "event"},
 	DelimiterCommand: true,
+	Keywords:         keywords,
+	Functions:        functions,
+	Reshaping:        reshaping,
 }
 
 // Adapter implements db.Adapter for MySQL 8 and later.

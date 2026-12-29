@@ -40,6 +40,8 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("cancelled query", subject.cancelsQueries)
 	t.Run("cancelling at any moment", subject.cancelsCleanly)
 	t.Run("errors", subject.reportsErrors)
+	t.Run("schema", subject.listsSchema)
+	t.Run("reshaping", subject.knowsWhatChangesSchema)
 }
 
 // Describes checks an adapter's description. It needs no database.

@@ -9,12 +9,12 @@ import (
 var (
 	compound = []string{"procedure", "function", "trigger", "event"}
 	mysql    = Syntax{
-		Quotes:       []Quote{{'\'', '\'', true}, {'"', '"', true}, {'`', '`', false}},
+		Quotes:       []Quote{{Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Backslash: true}, {Open: '`', Close: '`', Names: true}},
 		LineComments: []LineComment{{"--", true}, {"#", false}},
 		Compound:     compound, DelimiterCommand: true,
 	}
 	sqlite = Syntax{
-		Quotes:       []Quote{{'\'', '\'', false}, {'"', '"', false}, {'`', '`', false}, {'[', ']', false}},
+		Quotes:       []Quote{{Open: '\'', Close: '\''}, {Open: '"', Close: '"', Names: true}, {Open: '`', Close: '`', Names: true}, {Open: '[', Close: ']', Names: true}},
 		LineComments: []LineComment{{"--", false}},
 		Compound:     compound,
 	}
@@ -89,6 +89,37 @@ func TestAt(t *testing.T) {
 	}
 }
 
+// In the texts, | marks the cursor.
+func TestAround(t *testing.T) {
+	for _, tt := range []struct{ text, before, after string }{
+		{"select a; select us|ers from t; select b", " select us", " from t"},
+		{"select | from t", "select ", " from t"},
+		{"select `a|b` from t; x", "select `a", " from t"},
+		{"select `a| from t; x", "select `a", " from t"},
+		{"select 'it; |' from t", "select 'it; ", "' from t"},
+		{"select ';', |", "select ';', ", ""},
+		{"-- a;b\nselect |", "-- a;b\nselect ", ""},
+		{"delimiter //\nselect 1; sel|ect 2// x", "\nselect 1; sel", " 2"},
+		{"create procedure p() begin select 1; update |; end", " update ", ""}, // the inner statement counts here
+		{"|", "", ""},
+	} {
+		cursor := strings.Index(tt.text, "|")
+		before, after := Around(strings.Replace(tt.text, "|", "", 1), cursor, mysql)
+		if before != tt.before || after != tt.after {
+			t.Errorf("%q: %q and %q, want %q and %q", tt.text, before, after, tt.before, tt.after)
+		}
+	}
+}
+
+func TestTokensKnowUnfinishedQuotes(t *testing.T) {
+	for text, want := range map[string]bool{"'a": true, "'a'": false, "'a\\'": true, "'": true, "/* a": true, "/* a */": false, "a": false} {
+		tokens := Tokens(text, mysql)
+		if len(tokens) != 1 || tokens[0].Open != want || tokens[0].End != len(text) {
+			t.Errorf("%q: %+v", text, tokens)
+		}
+	}
+}
+
 func TestFirstWord(t *testing.T) {
 	for text, want := range map[string]string{
 		"SELECT 1": "select", "  /* a */ -- b\n Insert into x": "insert", "": "", "-- x": "", "(select 1)": "select", "update`t`": "update",
@@ -102,10 +133,15 @@ func TestFirstWord(t *testing.T) {
 // Whatever the text and the cursor, At must end, and return a piece of the text.
 func FuzzAt(f *testing.F) {
 	f.Add("select 1; -- x\n'a\\", 3)
+	f.Add("\u0085", 1) // blank for Go, but not for databases
 	f.Add("delimiter //\ncreate procedure begin end if // x", 9)
 	f.Fuzz(func(t *testing.T, text string, cursor int) {
 		for _, syntax := range []Syntax{mysql, sqlite, {}} {
-			if got := At(text, cursor, syntax); !strings.Contains(text, got) || got != strings.TrimSpace(got) && strings.TrimSpace(got) == "" {
+			before, after := Around(text, cursor, syntax)
+			if !strings.Contains(text, before) || !strings.HasSuffix(text, after) && !strings.Contains(text, after) {
+				t.Errorf("Around(%q, %d) = %q, %q", text, cursor, before, after)
+			}
+			if got := At(text, cursor, syntax); !strings.Contains(text, got) || got != "" && strings.Trim(got, " \t\r\n\f\v") == "" {
 				t.Errorf("At(%q, %d) = %q", text, cursor, got)
 			}
 		}
@@ -121,6 +157,7 @@ func TestLargeTextsAreFast(t *testing.T) {
 		text := strings.Repeat(line, (1<<20)/len(line))
 		begin := time.Now()
 		At(text, len(text)/2, mysql)
+		Around(text, len(text)/2, mysql)
 		if took := time.Since(begin); took > 500*time.Millisecond {
 			t.Errorf("%s: 1 MB took %v", name, took)
 		}

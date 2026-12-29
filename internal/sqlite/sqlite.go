@@ -20,9 +20,12 @@ import (
 )
 
 var syntax = sqltext.Syntax{
-	Quotes:       []sqltext.Quote{{Open: '\'', Close: '\''}, {Open: '"', Close: '"'}, {Open: '`', Close: '`'}, {Open: '[', Close: ']'}},
+	Quotes:       []sqltext.Quote{{Open: '\'', Close: '\''}, {Open: '"', Close: '"', Names: true}, {Open: '`', Close: '`', Names: true}, {Open: '[', Close: ']', Names: true}},
 	LineComments: []sqltext.LineComment{{Start: "--"}},
 	Compound:     []string{"trigger"},
+	Keywords:     keywords,
+	Functions:    functions,
+	Reshaping:    reshaping,
 }
 
 // counted are the statements that set the number of changed rows.
@@ -54,7 +57,7 @@ func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &session{conn: conn}
+	s := &session{conn: conn, path: path}
 	// SQLite looks into the file only when it has to.
 	if _, err := s.Run(ctx, "pragma schema_version", db.Limit{Rows: 1, Bytes: 100}); err != nil {
 		return nil, errors.Join(err, s.Close())
@@ -67,6 +70,7 @@ var errClosed = errors.New("the database is closed")
 type session struct {
 	mu   sync.Mutex // SQLite wants one call at a time
 	conn *driver.Conn
+	path string
 }
 
 // Ping implements db.Session.

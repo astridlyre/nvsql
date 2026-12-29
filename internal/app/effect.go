@@ -1,6 +1,7 @@
 package app
 
 import (
+	"flat9.dev/nvsql/internal/complete"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
 )
@@ -58,14 +59,26 @@ type RunQuery struct {
 // CancelQuery stops a query. RunQuery still gives its answer.
 type CancelQuery struct{ ID int }
 
-func (OpenQueries) isEffect()     {}
-func (RunQuery) isEffect()        {}
-func (CancelQuery) isEffect()     {}
-func (Exit) isEffect()            {}
-func (StartEditor) isEffect()     {}
-func (ResizeEditor) isEffect()    {}
-func (SendKeys) isEffect()        {}
-func (PasteText) isEffect()       {}
-func (FindPassword) isEffect()    {}
-func (OpenConnection) isEffect()  {}
-func (CloseConnection) isEffect() {}
+// LoadSchema asks what the database contains. The answer is SchemaLoaded, or
+// nothing if the adapter can't tell.
+type LoadSchema struct{ Connection int }
+
+// OfferCompletions answers CompletionRequested.
+type OfferCompletions struct {
+	ID          int
+	Completions complete.Completions
+}
+
+func (LoadSchema) isEffect()       {}
+func (OfferCompletions) isEffect() {}
+func (OpenQueries) isEffect()      {}
+func (RunQuery) isEffect()         {}
+func (CancelQuery) isEffect()      {}
+func (Exit) isEffect()             {}
+func (StartEditor) isEffect()      {}
+func (ResizeEditor) isEffect()     {}
+func (SendKeys) isEffect()         {}
+func (PasteText) isEffect()        {}
+func (FindPassword) isEffect()     {}
+func (OpenConnection) isEffect()   {}
+func (CloseConnection) isEffect()  {}

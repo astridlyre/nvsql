@@ -77,6 +77,10 @@ func (s fakeSession) Run(ctx context.Context, statement string, _ db.Limit) (db.
 	return db.Result{Columns: []string{"greeting"}, Rows: [][]db.Value{{{Kind: db.Text, Text: "hello"}}}}, nil
 }
 
+func (s fakeSession) Schema(context.Context) (db.Schema, error) {
+	return db.Schema{Current: "main", Tables: []db.Table{{Namespace: "main", Name: "customers", Columns: []db.Column{{Name: "email", Type: "text"}}}}}, nil
+}
+
 func (s fakeSession) Close() error {
 	s.db.record("close " + s.name)
 	return nil

@@ -88,6 +88,7 @@ func connect(state State) (State, []Effect) {
 
 	profile := state.Profiles[state.Selected]
 	state.Connection = Connection{ID: old.ID + 1, Profile: state.Selected}
+	state.Schema = db.Schema{}
 	effects = append(effects, openQueries(state)...)
 	password, known := state.Passwords[profile.Name]
 	if profile.Password && !known {
@@ -127,7 +128,7 @@ func connectionOpened(state State, event ConnectionOpened) (State, []Effect) {
 		return state, []Effect{CloseConnection(event)}
 	}
 	state.Connection.Status = Connected
-	return state, nil
+	return state, loadSchema(state)
 }
 
 func connectionRefused(state State, event ConnectionRefused) State {

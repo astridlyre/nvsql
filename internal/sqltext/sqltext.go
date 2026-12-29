@@ -18,12 +18,19 @@ type Syntax struct {
 	// DelimiterCommand allows lines like "DELIMITER //", which change what
 	// ends a statement.
 	DelimiterCommand bool
+
+	Keywords  []string // suggested, and quoted when used as a name
+	Functions []string // suggested
+	// Reshaping are the statements that can change which tables and columns
+	// there are, or which database is the current one.
+	Reshaping []string
 }
 
 // Quote is a pair of characters around a text or a name.
 type Quote struct {
 	Open, Close byte
 	Backslash   bool // a backslash escapes the next character
+	Names       bool // it can go around a name
 }
 
 // LineComment starts a comment that ends with the line.
@@ -59,14 +66,88 @@ func At(text string, cursor int, syntax Syntax) string {
 
 func sameLine(text string) bool { return !strings.Contains(text, "\n") }
 
+// Tokens splits text into all its pieces.
+func Tokens(text string, syntax Syntax) []Token {
+	var tokens []Token
+	for at := 0; at < len(text); {
+		t := next(text, at, "", syntax)
+		tokens = append(tokens, t)
+		at = t.End
+	}
+	return tokens
+}
+
+// Around returns what comes before and after the cursor within its statement,
+// even if that is far from finished. A word or quoted name under the cursor
+// ends up in before, up to the cursor; the rest of it is left out.
+//
+// Every delimiter counts, also inside a procedure: it is the inner statement
+// that is being typed.
+func Around(text string, cursor int, syntax Syntax) (before, after string) {
+	cursor = min(max(cursor, 0), len(text))
+	left, right := text[:cursor], text[cursor:]
+	delimiter, start, fresh := ";", 0, true
+	var last Token
+	for at := 0; at < len(left); {
+		if strings.HasPrefix(left[at:], delimiter) {
+			at += len(delimiter)
+			start, fresh, last = at, true, Token{}
+			continue
+		}
+		last = next(left, at, delimiter, syntax)
+		at = last.End
+		if fresh && last.Kind == Word && syntax.DelimiterCommand && strings.EqualFold(left[last.Start:last.End], "delimiter") {
+			line, _, _ := strings.Cut(left[at:], "\n")
+			at += len(line)
+			start, last = at, Token{}
+			if chosen := strings.TrimSpace(line); chosen != "" {
+				delimiter = chosen
+			}
+			continue
+		}
+		fresh = fresh && (last.Kind == Blank || last.Kind == Comment)
+	}
+
+	if !last.Open || last.Kind == Quoted && nameQuote(left[last.Start], syntax) {
+		n := 0
+		for n < len(right) && isWord(right[n]) && !strings.HasPrefix(right[n:], delimiter) {
+			n++
+		}
+		right = right[n:]
+		if last.Open && right != "" && right[0] == closing(left[last.Start], syntax) {
+			right = right[1:]
+		}
+	}
+	for at := 0; at < len(right); {
+		if strings.HasPrefix(right[at:], delimiter) {
+			return left[start:], right[:at]
+		}
+		at = next(right, at, delimiter, syntax).End
+	}
+	return left[start:], right
+}
+
+func nameQuote(open byte, syntax Syntax) bool {
+	return slices.ContainsFunc(syntax.Quotes, func(q Quote) bool { return q.Open == open && q.Names })
+}
+
+func closing(open byte, syntax Syntax) byte {
+	for _, q := range syntax.Quotes {
+		if q.Open == open {
+			return q.Close
+		}
+	}
+	return 0
+}
+
 // FirstWord returns the first word that isn't in a comment, in lower case.
 func FirstWord(text string, syntax Syntax) string {
 	for at := 0; at < len(text); {
 		t := next(text, at, ";", syntax)
-		if t.kind == word {
-			return strings.ToLower(text[t.start:t.end])
+		if t.Kind == Word {
+			return strings.ToLower(text[t.Start:t.End])
 		}
-		at = t.end
+		at = t.End
 	}
 	return ""
 }
@@ -88,16 +169,16 @@ func split(text string, syntax Syntax) []span {
 			continue
 		}
 		t := next(text, at, delimiter, syntax)
-		at = t.end
-		piece := text[t.start:t.end]
+		at = t.End
+		piece := text[t.Start:t.End]
 		switch {
-		case t.kind == blank:
+		case t.Kind == Blank:
 			if !s.code && strings.Count(piece, "\n") > 1 {
 				s = statement{}
 			}
-		case t.kind == comment && !s.begun && len(spans) > 0 && sameLine(text[spans[len(spans)-1].end:t.start]):
+		case t.Kind == Comment && !s.begun && len(spans) > 0 && sameLine(text[spans[len(spans)-1].end:t.Start]):
 			// It explains the statement before it.
-		case t.kind == word && !s.code && syntax.DelimiterCommand && strings.EqualFold(piece, "delimiter"):
+		case t.Kind == Word && !s.code && syntax.DelimiterCommand && strings.EqualFold(piece, "delimiter"):
 			line, _, _ := strings.Cut(text[at:], "\n")
 			at += len(line)
 			if chosen := strings.TrimSpace(line); chosen != "" {
@@ -126,16 +207,16 @@ type statement struct {
 	ended    bool // the last word was END
 }
 
-func (s statement) add(t token, text string, syntax Syntax) statement {
+func (s statement) add(t Token, text string, syntax Syntax) statement {
 	if !s.begun {
-		s.begun, s.start = true, t.start
+		s.begun, s.start = true, t.Start
 	}
-	if t.kind == comment {
+	if t.Kind == Comment {
 		return s
 	}
 	first := !s.code
-	s.code, s.end = true, t.end
-	if t.kind != word {
+	s.code, s.end = true, t.End
+	if t.Kind != Word {
 		s.ended = false
 		return s
 	}
@@ -163,45 +244,53 @@ func (s statement) add(t token, text string, syntax Syntax) statement {
 	return s
 }
 
-type tokenKind uint8
+// Kind is the sort of a token.
+type Kind uint8
 
 const (
-	other tokenKind = iota
-	blank
-	comment
-	quoted
-	word
+	Other Kind = iota
+	Blank
+	Comment
+	Quoted
+	Word
 )
 
-type token struct {
-	kind       tokenKind
-	start, end int
+// Token is a piece of SQL text, from Start up to End.
+type Token struct {
+	Kind       Kind
+	Start, End int
+	Open       bool // a quote without its end
 }
 
-// next reads the token at a position before the end of the text.
-func next(text string, at int, delimiter string, syntax Syntax) token {
+// next reads the Token at a position before the end of the text.
+func next(text string, at int, delimiter string, syntax Syntax) Token {
 	rest := text[at:]
-	found := func(kind tokenKind, length int) token { return token{kind, at, at + length} }
+	found := func(kind Kind, length int) Token { return Token{Kind: kind, Start: at, End: at + length} }
 
 	if n := len(rest) - len(strings.TrimLeft(rest, " \t\r\n\f\v")); n > 0 {
-		return found(blank, n)
+		return found(Blank, n)
 	}
 	if strings.HasPrefix(rest, "/*") {
 		if i := strings.Index(rest[2:], "*/"); i >= 0 {
-			return found(comment, i+4)
+			return found(Comment, i+4)
 		}
-		return found(comment, len(rest))
+		unfinished := found(Comment, len(rest))
+		unfinished.Open = true
+		return unfinished
 	}
 	for _, c := range syntax.LineComments {
 		after, ok := strings.CutPrefix(rest, c.Start)
 		if ok && (!c.NeedsSpace || after == "" || after[0] <= ' ') {
 			line, _, _ := strings.Cut(rest, "\n")
-			return found(comment, len(line))
+			return found(Comment, len(line))
 		}
 	}
 	for _, q := range syntax.Quotes {
 		if rest[0] == q.Open {
-			return found(quoted, quotedLength(rest, q))
+			length, finished := quotedLength(rest, q)
+			t := found(Quoted, length)
+			t.Open = !finished
+			return t
 		}
 	}
 	n := 0
@@ -209,23 +298,23 @@ func next(text string, at int, delimiter string, syntax Syntax) token {
 		n++
 	}
 	if n > 0 {
-		return found(word, n)
+		return found(Word, n)
 	}
-	return found(other, 1)
+	return found(Other, 1)
 }
 
 // quotedLength includes both quotes. A doubled quote inside reads as two texts
 // next to each other, which makes no difference here.
-func quotedLength(text string, q Quote) int {
+func quotedLength(text string, q Quote) (length int, finished bool) {
 	for i := 1; i < len(text); i++ {
 		switch {
 		case q.Backslash && text[i] == '\\':
 			i++
 		case text[i] == q.Close:
-			return i + 1
+			return i + 1, true
 		}
 	}
-	return len(text)
+	return len(text), false
 }
 
 // isWord counts the dot as well, so that a column like new.end is not an END.

@@ -47,6 +47,7 @@ const (
 	SelectLast      Action = "select last"
 	SelectPageDown  Action = "select page down"
 	SelectPageUp    Action = "select page up"
+	Refresh         Action = "refresh"
 	Choose          Action = "choose"
 	Submit          Action = "submit"
 	Cancel          Action = "cancel"
@@ -111,6 +112,7 @@ var Default = []Binding{
 	{In: panels, Keys: []string{":"}, Action: OpenCommandLine},
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart"},
 	{In: []Context{Grid, Waiting, List, Prompt, Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit"},
+	{In: []Context{List}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 }
 
 // Match is the result of adding one key to the keys already typed. At most one

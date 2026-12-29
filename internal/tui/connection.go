@@ -77,6 +77,7 @@ func (s *shell) closeConnection(id int) tea.Cmd {
 		return nil
 	}
 	delete(s.sessions, id)
+	s.stopLoading()
 	wait := s.stopQuery(id)
 	return func() tea.Msg {
 		wait()
@@ -93,6 +94,7 @@ func (s *shell) closeSession(session db.Session) {
 
 // closeConnections closes everything when the app ends.
 func (s *shell) closeConnections() {
+	s.stopLoading()
 	for _, cancel := range s.cancels {
 		cancel()
 	}

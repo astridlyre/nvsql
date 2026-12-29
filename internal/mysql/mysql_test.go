@@ -260,3 +260,31 @@ func TestIdleTooLong(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+// "use" changes what names without a database mean.
+func TestSchemaFollowsUse(t *testing.T) {
+	session, err := Adapter{}.Open(t.Context(), server(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	for _, name := range []string{"nvsql_test", "mysql"} {
+		if _, err := session.Run(t.Context(), "use "+name, db.Limit{}); err != nil {
+			t.Fatal(err)
+		}
+		lister, ok := session.(db.Lister)
+		if !ok {
+			t.Fatal("lists nothing")
+		}
+		schema, err := lister.Schema(t.Context())
+		if err != nil || schema.Current != name {
+			t.Errorf("current %q, %v; want %q", schema.Current, err, name)
+		}
+	}
+}
+
+func TestIsLister(t *testing.T) {
+	if _, ok := any(&session{}).(db.Lister); !ok {
+		t.Error("lists nothing")
+	}
+}

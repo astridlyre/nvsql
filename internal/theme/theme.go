@@ -86,7 +86,7 @@ var Roles = []RoleInfo{
 	{Notice, fg(3), "messages that need attention", []string{"WarningMsg", "DiagnosticWarn"}},
 	{Error, fg(1), "errors", []string{"ErrorMsg", "Error", "DiagnosticError"}},
 	{Comment, Look{Faint: true, Italic: true}, "SQL comments", []string{"Comment"}},
-	{Keyword, fg(5), "SQL keywords", []string{"Statement", "Keyword", "PreProc", "Special"}},
+	{Keyword, fg(5), "SQL keywords", []string{"Statement", "Keyword", "PreProc", "Special", "Label"}},
 	{String, fg(2), "SQL texts", []string{"String", "Character", "Quote"}},
 	{Number, fg(3), "SQL numbers and constants", []string{"Constant", "Number", "Float", "Boolean"}},
 	{Type, fg(6), "SQL types", []string{"Type"}},

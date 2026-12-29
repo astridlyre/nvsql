@@ -81,6 +81,21 @@ type QueryFailed struct {
 	ConnectionLost bool
 }
 
+// SchemaLoaded reports what the database of a connection contains.
+type SchemaLoaded struct {
+	Connection int
+	Schema     db.Schema
+}
+
+// CompletionRequested reports that Neovim wants suggestions.
+type CompletionRequested struct {
+	ID     int
+	Text   string
+	Cursor int // byte offset in Text
+}
+
+func (SchemaLoaded) isEvent()        {}
+func (CompletionRequested) isEvent() {}
 func (QueryRequested) isEvent()      {}
 func (QueryFinished) isEvent()       {}
 func (QueryFailed) isEvent()         {}

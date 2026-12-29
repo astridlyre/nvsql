@@ -33,6 +33,29 @@ type Session interface {
 	Close() error
 }
 
+// Lister is a Session that can say what the database contains. It is optional.
+type Lister interface {
+	// Schema may run at the same time as Run, and doesn't wait for it.
+	Schema(ctx context.Context) (Schema, error)
+}
+
+// Schema is what a database contains, as far as names go.
+type Schema struct {
+	Current string // the namespace that names without one belong to
+	Tables  []Table
+}
+
+// Table is anything with rows that a query can name.
+type Table struct {
+	Namespace string // the database or schema it is in
+	Name      string
+	View      bool
+	Columns   []Column
+}
+
+// Column is a column of a table. Type is written as the database writes it.
+type Column struct{ Name, Type string }
+
 // ErrPasswordRejected means that another password might work.
 var ErrPasswordRejected = errors.New("password rejected")
 

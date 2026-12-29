@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -95,4 +96,23 @@ func TestRestartingAMissingEditorWhileConnected(t *testing.T) {
 	term.waitFor(" SIDEBAR ")
 	term.typeKeys(ctrlQ)
 	term.waitForExit()
+}
+
+func TestCompletionEndToEnd(t *testing.T) {
+	state := app.New(config.Profile{Name: "work", Adapter: "fake", Fields: map[string]string{"name": "work"}})
+	state.Passwords = map[string]db.Secret{"work": db.NewSecret("letmein")}
+	state.QueryDir = t.TempDir()
+	term := open(t, state, Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')"), Adapters: []db.Adapter{&fakeDB{}}})
+	term.waitFor("enter run")
+	term.typeKeys(ctrlW + "h\r")
+	term.waitFor("● work")
+	term.typeKeys(ctrlW + "l")
+	term.waitFor(" QUERY ")
+	term.typeKeys("iselect * from cu")
+	term.waitFor("customers table")
+	term.typeKeys("\x0e\x19 c where c.")
+	term.waitFor("email column text")
+	if strings.Contains(term.logs.String(), "customers") {
+		t.Errorf("the log contains what was typed:\n%s", term.logs)
+	}
 }

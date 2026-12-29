@@ -1,0 +1,350 @@
+// Package complete works out which names fit at the cursor in a piece of SQL.
+// It copes with unfinished statements, since those are the ones being typed.
+package complete
+
+import (
+	"slices"
+	"strings"
+
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/grid"
+	"flat9.dev/nvsql/internal/sqltext"
+)
+
+// Kind is what a suggestion stands for.
+type Kind string
+
+const (
+	Column    Kind = "column"
+	Table     Kind = "table"
+	View      Kind = "view"
+	Alias     Kind = "alias" // a name given in the statement itself
+	Namespace Kind = "database"
+	Function  Kind = "function"
+	Keyword   Kind = "keyword"
+)
+
+// Completions are the suggestions for one place, the best ones first.
+type Completions struct {
+	Replace int // how many bytes before the cursor they replace
+	Items   []Item
+}
+
+// Item is one suggestion.
+type Item struct {
+	Kind   Kind
+	Label  string // what to show
+	Match  string // the name that the typed letters are compared with
+	Insert string
+	Detail string
+}
+
+// MaxItems is the most suggestions given at once. Typing on narrows them down.
+const MaxItems = 200
+
+const maxType = 30
+
+// At returns the suggestions for the cursor, a byte offset in text.
+func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Completions {
+	cursor = min(max(cursor, 0), len(text))
+	before, after := sqltext.Around(text, cursor, syntax)
+	left, inText := read(before, syntax)
+	if inText {
+		return Completions{}
+	}
+	typed := item{parts: []string{""}, lastStart: len(before), end: len(before)}
+	if n := len(left); n > 0 && left[n-1].end == len(before) && left[n-1].parts != nil {
+		typed, left = left[n-1], left[:n-1]
+	}
+	if typed.quoted && !typed.open { // the name is finished
+		return Completions{}
+	}
+	if n := len(left); n > 0 && left[n-1].symbol == "@" { // a variable
+		return Completions{}
+	}
+	right, _ := read(after, syntax)
+	statement := scan(slices.Concat(left, right), len(left))
+	if statement.position == expression && typed.lastStart == len(before) && len(typed.parts) == 1 && endsValue(left, syntax) {
+		return Completions{} // an operator or a clause comes next, not a name
+	}
+
+	first := typed
+	if len(left) > 0 {
+		first = left[0]
+	}
+	s := suggester{
+		syntax: syntax, schema: schema, statement: statement, typed: typed,
+		upper:  len(first.parts) > 0 && first.parts[0] != "" && first.parts[0] == strings.ToUpper(first.parts[0]),
+		closed: typed.open && isClosed(text[cursor:], before[typed.lastStart], syntax),
+	}
+	return Completions{Replace: len(before) - typed.lastStart, Items: s.suggest()}
+}
+
+// isClosed says whether the quote around the cursor has its end already.
+func isClosed(rest string, open byte, syntax sqltext.Syntax) bool {
+	for _, quote := range syntax.Quotes {
+		if quote.Open == open {
+			end := strings.IndexByte(rest, quote.Close)
+			return end >= 0 && !strings.ContainsAny(rest[:end], " \t\r\n,;()")
+		}
+	}
+	return false
+}
+
+// suggester gathers suggestions for one place.
+type suggester struct {
+	syntax    sqltext.Syntax
+	schema    db.Schema
+	statement statement
+	typed     item // the name under the cursor, up to the cursor
+	upper     bool // the statement is written in capitals
+	closed    bool // the name under the cursor is in quotes, both of them
+	items     []Item
+}
+
+func (s *suggester) suggest() []Item {
+	path, prefix := s.typed.parts[:len(s.typed.parts)-1], s.typed.parts[len(s.typed.parts)-1]
+	switch {
+	case s.statement.position == nowhere:
+	case len(path) > 0:
+		s.within(path)
+	case s.statement.position == namespaces:
+		s.namespaces("")
+	case s.statement.position == tables:
+		for _, source := range s.statement.withs {
+			s.name(Alias, source.alias, "")
+		}
+		s.tables(s.schema.Current)
+		s.namespaces(s.schema.Current)
+	case s.statement.position == expression:
+		s.columns(prefix)
+		for _, source := range s.statement.sources {
+			s.name(Alias, source.name(), "")
+		}
+		if prefix != "" {
+			s.words(Function, s.syntax.Functions)
+			s.words(Keyword, s.syntax.Keywords)
+		}
+	case prefix != "": // keywords only
+		s.words(Keyword, s.syntax.Keywords)
+	}
+	return s.items
+}
+
+// within suggests what comes after a name and a dot.
+func (s *suggester) within(path []string) {
+	last := path[len(path)-1]
+	if len(path) == 1 && s.statement.position != tables {
+		for _, source := range s.statement.sources {
+			if strings.EqualFold(source.name(), last) {
+				s.columnsOf(source)
+				return
+			}
+		}
+	}
+	namespace := s.schema.Current
+	if len(path) > 1 {
+		namespace = path[len(path)-2]
+	}
+	if table, ok := s.find(namespace, last); ok && s.statement.position != tables {
+		for _, column := range table.Columns {
+			s.name(Column, column.Name, detail(column, table.Name))
+		}
+		return
+	}
+	if len(path) == 1 {
+		s.tables(last)
+	}
+}
+
+func (s *suggester) find(namespace, name string) (db.Table, bool) {
+	for _, table := range s.schema.Tables {
+		if strings.EqualFold(table.Name, name) && strings.EqualFold(table.Namespace, namespace) {
+			return table, true
+		}
+	}
+	return db.Table{}, false
+}
+
+func (s *suggester) tables(namespace string) {
+	for _, table := range s.schema.Tables {
+		kind := Table
+		if table.View {
+			kind = View
+		}
+		if strings.EqualFold(table.Namespace, namespace) {
+			s.name(kind, table.Name, "")
+		}
+	}
+}
+
+func (s *suggester) namespaces(except string) {
+	seen := map[string]bool{except: true, "": true}
+	for _, table := range s.schema.Tables {
+		if !seen[table.Namespace] {
+			seen[table.Namespace] = true
+			s.name(Namespace, table.Namespace, "")
+		}
+	}
+}
+
+// resolved returns the columns of a table in the statement, and its real name.
+func (s *suggester) resolved(source source) ([]db.Column, string) {
+	if len(source.path) == 0 {
+		return source.columns, source.alias
+	}
+	last := source.path[len(source.path)-1]
+	if len(source.path) == 1 {
+		for _, with := range s.statement.withs {
+			if strings.EqualFold(with.alias, last) {
+				return with.columns, with.alias
+			}
+		}
+	}
+	namespace := s.schema.Current
+	if len(source.path) > 1 {
+		namespace = source.path[len(source.path)-2]
+	}
+	table, _ := s.find(namespace, last)
+	return table.Columns, table.Name
+}
+
+func (s *suggester) columnsOf(source source) {
+	columns, table := s.resolved(source)
+	for _, column := range columns {
+		s.name(Column, column.Name, detail(column, table))
+	}
+}
+
+// columns suggests the columns of every table in the statement. Those that
+// several tables have need the table's name in front.
+func (s *suggester) columns(prefix string) {
+	if len(s.statement.sources) == 0 {
+		if prefix != "" {
+			s.anyColumn()
+		}
+		return
+	}
+	count := map[string]int{}
+	for _, source := range s.statement.sources {
+		columns, _ := s.resolved(source)
+		for _, column := range columns {
+			count[strings.ToLower(column.Name)]++
+		}
+	}
+	for _, source := range s.statement.sources {
+		columns, table := s.resolved(source)
+		for _, column := range columns {
+			if count[strings.ToLower(column.Name)] == 1 {
+				s.name(Column, column.Name, detail(column, table))
+			} else if !s.typed.quoted {
+				s.add(Item{
+					Kind: Column, Label: grid.Clean(source.name() + "." + column.Name), Match: column.Name,
+					Insert: s.quote(source.name()) + "." + s.quote(column.Name), Detail: detail(column, table),
+				})
+			}
+		}
+	}
+}
+
+// anyColumn is for when the tables are not typed yet.
+func (s *suggester) anyColumn() {
+	seen := map[string]bool{}
+	for _, table := range s.schema.Tables {
+		if table.Namespace != s.schema.Current {
+			continue
+		}
+		for _, column := range table.Columns {
+			if s.fits(column.Name) && !seen[column.Name] {
+				seen[column.Name] = true
+				s.name(Column, column.Name, detail(column, table.Name))
+			}
+		}
+		if len(s.items) == MaxItems {
+			return
+		}
+	}
+}
+
+func detail(column db.Column, table string) string {
+	kind := []rune(column.Type) // an enum lists all its values
+	switch {
+	case len(kind) == 0:
+		return grid.Clean(table)
+	case len(kind) > maxType:
+		kind = append(kind[:maxType-1:maxType-1], '…')
+	}
+	return grid.Clean(string(kind) + " · " + table)
+}
+
+// name suggests a name, in quotes if it needs them or has one already.
+func (s *suggester) name(kind Kind, name, detail string) {
+	if !s.fits(name) {
+		return
+	}
+	item := Item{Kind: kind, Label: grid.Clean(name), Match: name, Insert: s.quote(name), Detail: detail}
+	if s.typed.quoted {
+		quote := s.typed.quote
+		item.Match = string(quote.Open) + name
+		item.Insert = inQuotes(name, quote)
+		if s.closed {
+			item.Insert = item.Insert[:len(item.Insert)-1]
+		}
+	}
+	s.add(item)
+}
+
+func (s *suggester) words(kind Kind, words []string) {
+	if s.typed.quoted {
+		return
+	}
+	for _, word := range words {
+		if s.upper {
+			word = strings.ToUpper(word)
+		}
+		if s.fits(word) {
+			s.add(Item{Kind: kind, Label: word, Match: word, Insert: word})
+		}
+	}
+}
+
+// add leaves out what is there already: a menu with only that would be in the
+// way.
+func (s *suggester) add(item Item) {
+	typed := s.typed.parts[len(s.typed.parts)-1]
+	if len(s.items) < MaxItems && s.fits(strings.TrimPrefix(item.Match, s.typed.opening())) && item.Insert != typed {
+		s.items = append(s.items, item)
+	}
+}
+
+func (s *suggester) fits(name string) bool {
+	prefix := s.typed.parts[len(s.typed.parts)-1]
+	return name != "" && len(name) >= len(prefix) && strings.EqualFold(name[:len(prefix)], prefix)
+}
+
+func (s *suggester) quote(name string) string {
+	if isPlain(name) && !slices.Contains(s.syntax.Keywords, strings.ToLower(name)) {
+		return name
+	}
+	for _, quote := range slices.Backward(s.syntax.Quotes) {
+		if quote.Names && quote.Open == quote.Close {
+			return inQuotes(name, quote)
+		}
+	}
+	return name
+}
+
+func inQuotes(name string, quote sqltext.Quote) string {
+	end := string(quote.Close)
+	return string(quote.Open) + strings.ReplaceAll(name, end, end+end) + end
+}
+
+func isPlain(name string) bool {
+	for i, r := range name {
+		letter := r == '_' || 'a' <= r|0x20 && r|0x20 <= 'z'
+		if !letter && (i == 0 || r < '0' || r > '9') {
+			return false
+		}
+	}
+	return true
+}

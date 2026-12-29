@@ -3,12 +3,15 @@ package dbtest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 var plenty = db.Limit{Rows: 1000, Bytes: 1 << 20}
@@ -154,5 +157,102 @@ func (s Subject) reportsErrors(t *testing.T) {
 			t.Errorf("%q: lost the session: %v", statement, err)
 		}
 		session.alive()
+	}
+}
+
+// listsSchema applies to adapters that can tell what a database contains.
+func (s Subject) listsSchema(t *testing.T) {
+	session := s.session(t)
+	lister, ok := session.db.(db.Lister)
+	if !ok {
+		t.Skip("lists nothing")
+	}
+	// Other test runs may share the database.
+	name := fmt.Sprintf("Contract %d", time.Now().UnixNano())
+	view := strings.ReplaceAll(name, " ", "_") + "_view"
+	quoted := "`" + name + "`"
+	session.must("create table "+quoted+" (id int, `odd ``name` varchar(20))", plenty)
+	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop table "+quoted, plenty) })
+	session.must("create view "+view+" as select id from "+quoted, plenty)
+	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop view "+view, plenty) })
+
+	// A slow query must not hold it up.
+	ctx, cancel := context.WithCancel(t.Context())
+	ended := make(chan struct{})
+	go func() { defer close(ended); _, _ = session.db.Run(ctx, s.Slow, plenty) }()
+	defer func() { cancel(); <-ended }()
+	time.Sleep(100 * time.Millisecond)
+	begin := time.Now()
+	schema, err := lister.Schema(timeout(t))
+	if err != nil {
+		t.Fatalf("Schema: %v", err)
+	}
+	if took := time.Since(begin); took > 2*time.Second {
+		t.Errorf("took %v", took)
+	}
+
+	found := map[string]db.Table{}
+	for _, table := range schema.Tables {
+		if table.Namespace == schema.Current {
+			found[strings.ToLower(table.Name)] = table
+		}
+	}
+	table, columns := found[strings.ToLower(name)], []string(nil)
+	for _, column := range table.Columns {
+		columns = append(columns, column.Name)
+		if column.Type == "" || column.Type != strings.ToLower(column.Type) {
+			t.Errorf("type of %s is %q", column.Name, column.Type)
+		}
+	}
+	if table.View || !reflect.DeepEqual(columns, []string{"id", "odd `name"}) {
+		t.Errorf("table: %+v", table)
+	}
+	if got := found[strings.ToLower(view)]; !got.View || len(got.Columns) != 1 {
+		t.Errorf("view: %+v", got)
+	}
+	cancelled, stop := context.WithCancel(t.Context())
+	stop()
+	if _, err := lister.Schema(cancelled); err == nil {
+		t.Error("Schema ignores a cancelled context")
+	}
+}
+
+// knowsWhatChangesSchema checks that whenever the names change, the adapter
+// lists the statement as one that does that. Otherwise nobody would look again.
+func (s Subject) knowsWhatChangesSchema(t *testing.T) {
+	session := s.session(t)
+	lister, ok := session.db.(db.Lister)
+	if !ok {
+		t.Skip("lists nothing")
+	}
+	name := fmt.Sprintf("reshaped_%d", time.Now().UnixNano())
+	ours := func() []db.Table {
+		schema, err := lister.Schema(timeout(t))
+		if err != nil {
+			t.Fatalf("Schema: %v", err)
+		}
+		return slices.DeleteFunc(schema.Tables, func(table db.Table) bool { return !strings.HasPrefix(table.Name, name) })
+	}
+	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop table if exists "+name, plenty) })
+
+	syntax, changes := s.Adapter.Describe().Syntax, 0
+	before := ours()
+	for _, statement := range []string{
+		"begin", "create table " + name + " (a int)", "commit",
+		"begin", "alter table " + name + " add column b int", "end", "commit",
+		"alter table " + name + " rename to " + name + "_b", "drop table " + name + "_b",
+	} {
+		_, _ = session.db.Run(timeout(t), statement, plenty) // not every database knows them all
+		after := ours()
+		if !reflect.DeepEqual(before, after) {
+			changes++
+			if !slices.Contains(syntax.Reshaping, sqltext.FirstWord(statement, syntax)) {
+				t.Errorf("%q changed the names, but isn't listed", statement)
+			}
+		}
+		before = after
+	}
+	if changes != 4 || len(before) != 0 {
+		t.Errorf("saw %d changes and %v at the end", changes, before)
 	}
 }

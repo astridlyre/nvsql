@@ -77,3 +77,9 @@ func TestHomeDirectory(t *testing.T) {
 	}
 	_ = session.Close()
 }
+
+func TestIsLister(t *testing.T) {
+	if _, ok := any(&session{}).(db.Lister); !ok {
+		t.Error("lists nothing")
+	}
+}

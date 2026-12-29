@@ -19,6 +19,7 @@ type session struct {
 	t      *testing.T
 	exited chan error
 	runs   chan string
+	asks   chan [2]any // id, and the text with the cursor as |
 
 	mu     sync.Mutex
 	screen screen.Screen
@@ -34,7 +35,7 @@ func start(t *testing.T, command []string) *session {
 
 func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logger) *session {
 	t.Helper()
-	s := &session{t: t, exited: make(chan error, 1), runs: make(chan string, 10)}
+	s := &session{t: t, exited: make(chan error, 1), runs: make(chan string, 10), asks: make(chan [2]any, 100)}
 	editor, err := Start(command, setup, Handlers{
 		Redraw: func(events [][]any) {
 			changes, err := screen.Decode(events)
@@ -50,8 +51,9 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 			defer s.mu.Unlock()
 			s.splits = strings.Join(directions, "")
 		},
-		Run:  func(text string, cursor int, selected bool) { s.runs <- fmt.Sprint(cursor, selected, " ", text) },
-		Exit: func(err error) { s.exited <- err },
+		Run:      func(text string, cursor int, selected bool) { s.runs <- fmt.Sprint(cursor, selected, " ", text) },
+		Complete: func(id int, text string, cursor int) { s.asks <- [2]any{id, text[:cursor] + "|" + text[cursor:]} },
+		Exit:     func(err error) { s.exited <- err },
 		Colors: func(palette bool) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
