@@ -64,6 +64,15 @@ func CSV(row []db.Value) string {
 	return strings.Join(fields, ",")
 }
 
+// CSVNames writes the names of the columns as a line of CSV.
+func CSVNames(columns []string) string {
+	names := make([]db.Value, len(columns))
+	for i, name := range columns {
+		names[i] = db.Value{Kind: db.Text, Text: name}
+	}
+	return CSV(names)
+}
+
 func quoteCSV(text string) string {
 	if text != "" && !strings.ContainsAny(text, ",\"\r\n") && strings.TrimSpace(text) == text {
 		return text

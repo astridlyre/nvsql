@@ -3,6 +3,6 @@
  Add one to            │  has to wrap to fit inside
  ~/.config/nvsql/confi │
  g.toml, see nvsql --  │
- help.                 │
+ example-config.       │
                        │
  no connection   h j k l move   p back   ? all keys                      ctrl+w

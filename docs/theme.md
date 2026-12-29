@@ -18,8 +18,8 @@ your statements run on, and nothing else. Blue is what is selected.
 
 ## Your own theme
 
-The quickest start is a copy of [light.toml](../internal/theme/light.toml) or
-[dark.toml](../internal/theme/dark.toml). Whatever a file leaves out follows
+The quickest start is `nvsql --example-theme > ~/.config/nvsql/theme.toml`, which
+is the dark theme, or a copy of [light.toml](../internal/theme/light.toml). Whatever a file leaves out follows
 your terminal's palette. For example, `~/.config/nvsql/theme.toml`:
 
 ```toml

@@ -197,7 +197,7 @@ func TestStatusLine(t *testing.T) {
 	}{
 		{"results", working(app.Results), " work   row 2 of 3   y copy", "ctrl+w ? keys"},
 		{"no rows", base(func(s *app.State) { s.Run = app.Run{} }), " work", "ctrl+w ? keys"},
-		{"after y", base(func(s *app.State) { s.PendingKeys = "y" }), " work   c value   j row as JSON   v row as CSV", "y"},
+		{"after y", base(func(s *app.State) { s.PendingKeys = "y" }), " work   c value   j row as JSON   v row as CSV   V CSV + names", "y"},
 		{"evil notice", base(func(s *app.State) { s.Notice = "a\x1b[2J" }), " work    a␛[2J", "ctrl+w ? keys"},
 		{"query", working(app.Query), " work   enter run", "ctrl+w ? keys"},
 		{"sidebar", working(app.Sidebar), " work   enter open, close   ctrl+l refresh names", "ctrl+w ? keys"},

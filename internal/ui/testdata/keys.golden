@@ -5,20 +5,20 @@
   ctrl+w ?        all keys      y c  copy value               Query
                                 y j  copy row as JSON         enter   run
   Outside the query             y v  copy row as CSV          ctrl+c  cancel
-  ctrl+w o  zoom
-  ctrl+w q  hide                While a query runs            Definition
-  :         command line        ctrl+c  cancel                q  close
-  ctrl+q    quit
-                                Connections
-  Lists and results             enter   connect
-  j/k            down, up       ctrl+l  refresh names
-  g g            first
-  G              last           Tables
-  ctrl+d/ctrl+u  half a page    enter/l/h  open, close
+  ctrl+w o  zoom                y V  copy CSV + names
+  ctrl+w q  hide                                              Definition
+  :         command line        While a query runs            q  close
+  ctrl+q    quit                ctrl+c  cancel
+
+  Lists and results             Connections
+  j/k            down, up       enter   connect
+  g g            first          ctrl+l  refresh names
+  G              last
+  ctrl+d/ctrl+u  half a page    Tables
+                                enter/l/h  open, close
                                 i          indexes
                                 s          create table
                                 esc        back to results
                                 ctrl+l     refresh names
-
 
  no connection   any key closes this

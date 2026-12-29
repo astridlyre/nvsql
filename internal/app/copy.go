@@ -16,6 +16,9 @@ var copies = map[keymap.Action]func(Run) Copy{
 	keymap.CopyCSV: func(run Run) Copy {
 		return Copy{What: "the row as CSV", Text: export.CSV(run.Result.Rows[run.Row])}
 	},
+	keymap.CopyNamedCSV: func(run Run) Copy {
+		return Copy{What: "the row as CSV with names", Text: export.CSVNames(run.Result.Columns) + "\n" + export.CSV(run.Result.Rows[run.Row])}
+	},
 }
 
 // Copies says whether an action needs a result with rows to copy from.

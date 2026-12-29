@@ -71,15 +71,26 @@ func runWith(args []string, configFile *string, typed string) (*fakeWorld, error
 
 func TestInformationNeedsNoConfig(t *testing.T) {
 	broken := "[[["
-	for arg, want := range map[string]string{"--version": "nvsql dev\n", "--help": cli.Usage()} {
+	for arg, want := range map[string]string{"--version": "nvsql dev\n", "--help": cli.Usage() + "\n", "--example-config": config.Example} {
 		f, err := runWith([]string{arg}, &broken, "")
-		if err != nil || !strings.Contains(f.out.String(), want) || f.started != nil {
+		if err != nil || f.out.String() != want || f.started != nil {
 			t.Errorf("%s: error %v, output %q", arg, err, f.out.String())
 		}
 	}
-	f, _ := runWith([]string{"--help"}, nil, "")
-	if !strings.Contains(f.out.String(), config.Example) {
-		t.Error("--help does not show an example config")
+}
+
+// People redirect it into a file, so it has to work as it is.
+func TestExampleTheme(t *testing.T) {
+	f, err := runWith([]string{"--example-theme"}, nil, "")
+	if err != nil || f.started != nil {
+		t.Fatalf("error %v, started %v", err, f.started)
+	}
+	got, err := theme.Parse(f.out.Bytes())
+	if want, _ := theme.BuiltIn("dark"); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("not the dark theme: %v", err)
+	}
+	if !strings.Contains(f.out.String(), `theme = "theme.toml"`) {
+		t.Error("does not say how to use it")
 	}
 }
 

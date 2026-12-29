@@ -47,6 +47,7 @@ func TestCopyRow(t *testing.T) {
 	for typed, want := range map[string]Copy{
 		"l y j": {What: "the row as JSON", Text: `{"a":1,"b":"x, y","c":null}`},
 		"l y v": {What: "the row as CSV", Text: `1,"x, y",`},
+		"l y V": {What: "the row as CSV with names", Text: "a,b,c\n1,\"x, y\","},
 	} {
 		if _, effects := play(state, keys(typed)); !reflect.DeepEqual(effects, []Effect{want}) {
 			t.Errorf("%s: %q", typed, effects)

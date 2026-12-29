@@ -78,7 +78,11 @@ func run(args []string, w world) error {
 	case cli.ShowVersion:
 		_, err = fmt.Fprintln(w.out, "nvsql", version)
 	case cli.ShowUsage:
-		_, err = fmt.Fprintf(w.out, "%s\n\nExample config file:\n\n%s", cli.Usage(), config.Example)
+		_, err = fmt.Fprintln(w.out, cli.Usage())
+	case cli.ShowExampleConfig:
+		_, err = fmt.Fprint(w.out, config.Example)
+	case cli.ShowExampleTheme:
+		_, err = fmt.Fprint(w.out, theme.Example)
 	case cli.SetPassword:
 		err = setPassword(command.Connection, w)
 	case cli.DeletePassword:

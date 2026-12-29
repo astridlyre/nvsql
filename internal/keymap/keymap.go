@@ -81,6 +81,7 @@ const (
 	CopyValue       Action = "copy value"
 	CopyJSON        Action = "copy row as JSON"
 	CopyCSV         Action = "copy row as CSV"
+	CopyNamedCSV    Action = "copy row as CSV with names"
 	RunStatement    Action = "run statement" // carried out by Neovim
 	CancelQuery     Action = "cancel query"
 	ConfirmRun      Action = "confirm run"
@@ -242,6 +243,7 @@ var Default = []Binding{
 	{In: tables, Keys: []string{"y c"}, Action: CopyValue, Help: "copy value", Hint: true},
 	{In: tables, Keys: []string{"y j"}, Action: CopyJSON, Help: "copy row as JSON"},
 	{In: tables, Keys: []string{"y v"}, Action: CopyCSV, Help: "copy row as CSV"},
+	{In: tables, Keys: []string{"y V"}, Action: CopyNamedCSV, Help: "copy CSV + names"},
 	{In: lists, Keys: []string{"j", "down", "ctrl+n"}, Action: SelectNext, Help: "down, up"},
 	{In: lists, Keys: []string{"k", "up", "ctrl+p"}, Action: SelectPrevious, Help: "down, up"},
 	{In: lists, Keys: []string{"g g", "home"}, Action: SelectFirst, Help: "first"},

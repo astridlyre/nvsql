@@ -30,7 +30,7 @@ var connectionNews = map[app.ConnectionStatus]string{
 // drawSidebar shows the connections and what is open below them, with news about the current one below.
 func drawSidebar(state app.State, width, height int) string {
 	if len(state.Profiles) == 0 {
-		return ansi.Wrap("No connections yet. Add one to "+state.ConfigPath+", see nvsql --help.", width, "")
+		return ansi.Wrap("No connections yet. Add one to "+state.ConfigPath+", see nvsql --example-config.", width, "")
 	}
 	var lines []string
 	if app.HasHeading(app.Region{Height: height}) {

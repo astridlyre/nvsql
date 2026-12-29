@@ -22,17 +22,23 @@ type (
 	ShowVersion struct{}
 	// ShowUsage prints the usage text.
 	ShowUsage struct{}
+	// ShowExampleConfig prints a config file with every setting.
+	ShowExampleConfig struct{}
+	// ShowExampleTheme prints a theme file to start from.
+	ShowExampleTheme struct{}
 	// SetPassword stores a connection's password in the keyring.
 	SetPassword struct{ Connection string }
 	// DeletePassword removes it from the keyring.
 	DeletePassword struct{ Connection string }
 )
 
-func (StartTUI) isCommand()       {}
-func (ShowVersion) isCommand()    {}
-func (ShowUsage) isCommand()      {}
-func (SetPassword) isCommand()    {}
-func (DeletePassword) isCommand() {}
+func (StartTUI) isCommand()          {}
+func (ShowVersion) isCommand()       {}
+func (ShowUsage) isCommand()         {}
+func (ShowExampleConfig) isCommand() {}
+func (ShowExampleTheme) isCommand()  {}
+func (SetPassword) isCommand()       {}
+func (DeletePassword) isCommand()    {}
 
 type option struct {
 	names   []string
@@ -44,6 +50,8 @@ type option struct {
 // first one listed here wins.
 var options = []option{
 	{names: []string{"h", "help"}, help: "show this help", command: ShowUsage{}},
+	{names: []string{"example-config"}, help: "print a config file with every setting", command: ShowExampleConfig{}},
+	{names: []string{"example-theme"}, help: "print a theme file to start from", command: ShowExampleTheme{}},
 	{names: []string{"version"}, help: "print the version", command: ShowVersion{}},
 }
 

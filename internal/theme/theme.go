@@ -122,6 +122,14 @@ var (
 	builtIn = map[string][]byte{"dark": dark, "light": light, "terminal": nil}
 )
 
+// Example is a theme file to start from: the dark one.
+var Example = `# Save this as ~/.config/nvsql/theme.toml, and put this line at the top of
+# ~/.config/nvsql/config.toml:
+#
+#   theme = "theme.toml"
+
+` + string(dark)
+
 // Look returns the look of a role.
 func (t Theme) Look(role Role) Look {
 	if look, ok := t.Looks[role]; ok {
