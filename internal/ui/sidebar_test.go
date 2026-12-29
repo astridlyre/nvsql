@@ -188,10 +188,10 @@ func TestConnectionNews(t *testing.T) {
 		want       string
 	}{
 		"connecting":   {app.Connection{Status: app.Connecting}, "Connecting, ctrl+c stops"},
-		"keyring":      {app.Connection{Status: app.FindingPassword}, "Asking the keyring"},
+		"keyring":      {app.Connection{Status: app.FindingPassword}, "Asking the keyring, ctrl+c stops"},
 		"reconnecting": {app.Connection{Status: app.Connecting, Reopening: true}, "Reconnecting, ctrl+c stops"},
 		"dropped":      {app.Connection{Status: app.Dropped, Problem: "gone"}, "gone\nctrl+l connects again"},
-		"in a pause":   {app.Connection{Status: app.Dropped, Problem: "gone", Attempt: 2}, "gone\nTrying again soon, ctrl+c stops"},
+		"in a pause":   {app.Connection{Status: app.Dropped, Problem: "gone", Attempt: 2}, "gone\nTrying again in 1 s, ctrl+c stops"},
 		"evil":         {app.Connection{Status: app.ConnectionFailed, Problem: "a\x1b[2J\nb"}, "a␛[2J\nb"},
 		"fine":         {app.Connection{Status: app.Connected}, ""},
 	} {
@@ -207,7 +207,7 @@ func TestConnectionNews(t *testing.T) {
 	if got := sidebarNews(partial); !strings.HasPrefix(got, "gone\n") {
 		t.Errorf("a lost connection matters more: %q", got)
 	}
-	setup := app.State{Connection: app.Connection{Status: app.Connecting}, Profiles: []config.Profile{{Setup: config.Setup{Command: "ssh"}}}}
+	setup := app.State{Connection: app.Connection{Status: app.Connecting, Preparing: true}}
 	if got := sidebarNews(setup); got != "Running the setup command, ctrl+c stops" {
 		t.Errorf("setup: %q", got)
 	}

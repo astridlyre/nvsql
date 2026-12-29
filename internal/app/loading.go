@@ -7,6 +7,7 @@ type Load string
 
 const (
 	LoadingConnection Load = "connection"
+	LoadingRetry      Load = "retry" // the pause before we connect again
 	LoadingNames      Load = "names" // of tables and so on
 	LoadingRows       Load = "rows"
 	LoadingDetail     Load = "detail" // indexes or a plan
@@ -29,6 +30,9 @@ var loads = map[Load]func(State) (id int, loading bool){
 	LoadingConnection: func(s State) (int, bool) {
 		return s.Connection.ID, s.Connection.Status == FindingPassword || s.Connection.Status == Connecting
 	},
+	LoadingRetry: func(s State) (int, bool) {
+		return s.Connection.ID, s.Connection.Status == Dropped && s.Connection.Attempt > 0
+	},
 	LoadingNames: func(s State) (int, bool) { return s.Connection.ID, s.Listing && s.Connection.Status == Connected },
 	LoadingRows:  func(s State) (int, bool) { return s.Run.ID, s.Run.active() },
 	LoadingDetail: func(s State) (int, bool) {
@@ -43,6 +47,20 @@ var loads = map[Load]func(State) (id int, loading bool){
 func Loader(state State, load Load) (picture int, visible bool) {
 	ticks := state.Waits[load].Ticks
 	return max(ticks-patience, 0), ticks >= patience
+}
+
+// Waited is roughly how long something has been loading.
+func Waited(state State, load Load) time.Duration {
+	return time.Duration(state.Waits[load].Ticks) * TickInterval
+}
+
+// Pause returns how long it is until we connect again, if we will by ourselves.
+func Pause(state State) (time.Duration, bool) {
+	c := state.Connection
+	if c.Status != Dropped || c.Attempt == 0 {
+		return 0, false
+	}
+	return max(retries[c.Attempt-1]-Waited(state, LoadingRetry), 0), true
 }
 
 // fitWaits keeps the counts in step with what is loading, and the clock

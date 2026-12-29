@@ -22,6 +22,37 @@ func inSidebar(events ...Event) State {
 	return state
 }
 
+// A setup command comes before the connection, each time anew.
+func TestPreparing(t *testing.T) {
+	tunnel := local
+	tunnel.Setup.Command = "ssh"
+	state, _ := play(atQuery(tunnel), keys("ctrl+w h enter"))
+	if !state.Connection.Preparing || state.Connection.Status != Connecting {
+		t.Fatalf("%+v", state.Connection)
+	}
+	if after, _ := play(state, []Event{SetupReady{ID: 7}}); !after.Connection.Preparing {
+		t.Error("another one was ready")
+	}
+	for name, events := range map[string][]Event{
+		"in order":            {SetupReady{ID: 1}, ConnectionOpened{ID: 1}},
+		"the other way round": {ConnectionOpened{ID: 1}, SetupReady{ID: 1}},
+		"unheard":             {ConnectionOpened{ID: 1}},
+		"not yet":             {SetupReady{ID: 1}},
+	} {
+		after, _ := play(state, events)
+		if after.Connection.Preparing || (after.Connection.Status == Connected) != (name != "not yet") {
+			t.Errorf("%s: %+v", name, after.Connection)
+		}
+	}
+	lost, _ := play(state, []Event{SetupReady{ID: 1}, ConnectionOpened{ID: 1}, ConnectionChecked{ID: 1, Problem: "gone"}})
+	if again, _, _ := reopenFor(lost, Next{}); !again.Connection.Preparing {
+		t.Errorf("again: %+v", again.Connection)
+	}
+	if state, _ := play(atQuery(local), keys("ctrl+w h enter")); state.Connection.Preparing {
+		t.Error("without a command")
+	}
+}
+
 func TestSelecting(t *testing.T) {
 	tests := map[string]int{
 		"j": 1, "j j": 2, "j j j j": 2, "down": 1, "ctrl+n": 1,

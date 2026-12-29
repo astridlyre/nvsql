@@ -78,6 +78,7 @@ func (s *shell) open(ctx context.Context, effect app.OpenConnection) (db.Session
 		if err != nil {
 			return nil, nil, setupError{err}
 		}
+		s.send(app.SetupReady{ID: effect.ID})
 	}
 	ctx, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()

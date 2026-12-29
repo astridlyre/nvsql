@@ -150,7 +150,7 @@ func TestColoursMeanOneThing(t *testing.T) {
 		if focus == app.Results {
 			state.Run.Column = 1
 		}
-		if got := colored(state, theme.Accent); !slices.Equal(got, []string{" work "}) {
+		if got := colored(state, theme.Accent); !slices.Equal(got, []string{" ● work "}) {
 			t.Errorf("in %s orange is on %q", focus, got)
 		}
 		got := colored(state, theme.Selection)
@@ -202,29 +202,29 @@ func TestStatusLine(t *testing.T) {
 		state       app.State
 		left, right string
 	}{
-		{"results", working(app.Results), " work   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
-		{"no rows", base(func(s *app.State) { s.Run = app.Run{} }), " work", "ctrl+w ? keys"},
-		{"after y", base(func(s *app.State) { s.PendingKeys = "y" }), " work   c value   j as JSON   v as CSV   m as Markdown   J V M all rows", "y"},
-		{"after e", base(func(s *app.State) { s.PendingKeys = "e" }), " work   j v JSON, CSV", "e"},
-		{"evil notice", base(func(s *app.State) { s.Notice = "a\x1b[2J" }), " work    a␛[2J", "ctrl+w ? keys"},
-		{"query", working(app.Query), " work   enter run", "ctrl+w ? keys"},
-		{"sidebar", working(app.Sidebar), " work   enter open, close   ctrl+l refresh names   - connections", "ctrl+w ? keys"},
-		{"another connection", base(func(s *app.State) { s.Focus, s.Selected.Profile, s.Choice.Open = app.Sidebar, 1, true }), " work   enter connect   esc back   X disconnect", "ctrl+w ? keys"},
-		{"a table", treeState(), " work   enter open, close   p first rows   i about   s create table", "ctrl+w ? keys"},
-		{"reading", base(func(s *app.State) { s.Focus, s.Editor.Reading = app.Query, true }), " work   q close", "ctrl+w ? keys"},
-		{"typing", base(func(s *app.State) { s.Focus, s.Editor.Screen.Mode = app.Query, "insert" }), " work", ""},
-		{"after ctrl+w", base(func(s *app.State) { s.PendingKeys = "ctrl+w" }), " work   h j k l move   p back   o zoom   q hide   ? all keys", "ctrl+w"},
-		{"zoomed", base(func(s *app.State) { s.Zoomed = true }), " work   row 2 of 3   enter whole row   y copy   e export", "zoomed   ctrl+w ? keys"},
-		{"notice", base(func(s *app.State) { s.Notice = "Nothing to run" }), " work    Nothing to run", "ctrl+w ? keys"},
-		{"cancelling", base(func(s *app.State) { s.Run.Status = app.Running }), " work   ctrl+c cancel", "ctrl+w ? keys"},
+		{"results", working(app.Results), " ● work   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
+		{"no rows", base(func(s *app.State) { s.Run = app.Run{} }), " ● work", "ctrl+w ? keys"},
+		{"after y", base(func(s *app.State) { s.PendingKeys = "y" }), " ● work   c value   j as JSON   v as CSV   m as Markdown   J V M all rows", "y"},
+		{"after e", base(func(s *app.State) { s.PendingKeys = "e" }), " ● work   j v JSON, CSV", "e"},
+		{"evil notice", base(func(s *app.State) { s.Notice = "a\x1b[2J" }), " ● work    a␛[2J", "ctrl+w ? keys"},
+		{"query", working(app.Query), " ● work   enter run", "ctrl+w ? keys"},
+		{"sidebar", working(app.Sidebar), " ● work   enter open, close   ctrl+l refresh names   - connections", "ctrl+w ? keys"},
+		{"another connection", base(func(s *app.State) { s.Focus, s.Selected.Profile, s.Choice.Open = app.Sidebar, 1, true }), " ● work   enter connect   esc back   X disconnect", "ctrl+w ? keys"},
+		{"a table", treeState(), " ● work   enter open, close   p first rows   i about   s create table", "ctrl+w ? keys"},
+		{"reading", base(func(s *app.State) { s.Focus, s.Editor.Reading = app.Query, true }), " ● work   q close", "ctrl+w ? keys"},
+		{"typing", base(func(s *app.State) { s.Focus, s.Editor.Screen.Mode = app.Query, "insert" }), " ● work", ""},
+		{"after ctrl+w", base(func(s *app.State) { s.PendingKeys = "ctrl+w" }), " ● work   h j k l move   p back   o zoom   q hide   ? all keys", "ctrl+w"},
+		{"zoomed", base(func(s *app.State) { s.Zoomed = true }), " ● work   row 2 of 3   enter whole row   y copy   e export", "zoomed   ctrl+w ? keys"},
+		{"notice", base(func(s *app.State) { s.Notice = "Nothing to run" }), " ● work    Nothing to run", "ctrl+w ? keys"},
+		{"cancelling", base(func(s *app.State) { s.Run.Status = app.Running }), " ● work   ctrl+c cancel", "ctrl+w ? keys"},
 		{"not connected", base(func(s *app.State) { s.Connection = app.Connection{} }), " no connection   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
-		{"connecting", base(func(s *app.State) { s.Connection.Status = app.Connecting }), " work …   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
-		{"failed", base(func(s *app.State) { s.Connection.Status = app.ConnectionFailed }), " ✗ work   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
-		{"dropped", base(func(s *app.State) { s.Connection.Status = app.Dropped }), " ✗ work   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
+		{"connecting", base(func(s *app.State) { s.Connection.Status = app.Connecting }), " … work   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
+		{"failed", base(func(s *app.State) { s.Connection.Status = app.ConnectionFailed }), " ✗ work  could not connect   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
+		{"dropped", base(func(s *app.State) { s.Connection.Status = app.Dropped }), " ✗ work  connection lost   row 2 of 3   enter whole row   y copy   e export", "ctrl+w ? keys"},
 		{"a question", base(func(s *app.State) {
 			s.Confirmation = app.Confirmation{Statement: "x", Summary: "delete from users where name = 'a\x1b[2J' and " + strings.Repeat("x", 200)}
-		}), " work    Run delete from users where name = 'a␛[2J' and xxxxxxxxxxxxxxxxxxxx…?    y run   n cancel", ""},
-		{"all keys", base(func(s *app.State) { s.Keys = true }), " work   any key closes this", ""},
+		}), " ● work    Run delete from users where name = 'a␛[2J' and xxxxxxxxxxxxxxxxxx…?    y run   n cancel", ""},
+		{"all keys", base(func(s *app.State) { s.Keys = true }), " ● work   any key closes this", ""},
 	}
 	for _, tt := range tests {
 		bar := ansi.Strip(statusBar(tt.state))
@@ -258,12 +258,12 @@ func TestStatusLineOnNarrowTerminals(t *testing.T) {
 		if lipgloss.Width(bar) != width {
 			t.Fatalf("width %d: %q", width, bar)
 		}
-		rest, connected := strings.CutPrefix(bar, " work ")
-		if width >= 6 && !connected {
+		rest, connected := strings.CutPrefix(bar, " ● work ")
+		if width >= 8 && !connected {
 			t.Fatalf("width %d lost the connection: %q", width, bar)
 		}
 		shown := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rest), "ctrl+w"))
-		if want := strings.Join(hints[:strings.Count(shown, "   ")+1], "   "); width >= 6 && shown != "" && shown != want {
+		if want := strings.Join(hints[:strings.Count(shown, "   ")+1], "   "); width >= 8 && shown != "" && shown != want {
 			t.Fatalf("width %d shows %q", width, shown)
 		}
 	}

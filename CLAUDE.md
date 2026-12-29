@@ -157,6 +157,7 @@ Create a package only when a test needs it.
 
 ### Loading
 - Whatever makes the user wait gets a row in `loads` in `app/loading.go`; `ui` asks `app.Loader` for the picture. Everything loading needs an answer, or the loader turns forever.
+- `connectionStage` in `ui/connection.go` says what a connection is doing, for the status line and the sidebar alike. In the status line it gives way to whatever the user has to read or answer, so a message that is out of date must go. The pause between two attempts is a load too, because it counts down.
 - It shows after 200 ms, so that quick answers don't flicker. `Tick` runs only while something loads: an idle app draws nothing.
 
 ### Copying
@@ -213,6 +214,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - A new session lacks the old one's transaction, temporary tables and current database. So `Next` holds only statements that change nothing. Others are dropped with a message.
 - An idle connection is checked every `heartbeat`. The chain of `CheckDue` events ends with its connection ID. While something uses the session there is no check: it finds out by itself.
 - `setup` is a command that lives as long as its connection. `setups` in `internal/tui` guarantees that none outlives nvsql. It stops after the session has closed, and the next one starts once it is gone, because both may want the same port. If the port was taken beforehand, only a command that has finished is trusted.
+- `Preparing` lasts until `SetupReady`. That event only changes what we say: the connection may be there before it arrives.
 - What a setup command writes may be secret: show it, but never log it, nor the command.
 - Passwords travel as `db.Secret`, which prints as `[hidden]`. Call `Reveal` only where the text is really needed.
 

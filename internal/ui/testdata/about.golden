@@ -13,4 +13,4 @@
                           │  index            by_customer   customer_id, at desc              btree, invisible
                           │  refers to        customers     customer_id → id                  on delete cascad
                           │  referred to by   order_items   shop_id, order_id → shop_id, id   fk_order
- work   enter open, close   p first rows   i about   s create table   - connections             ctrl+w ? keys
+ ● work   enter open, close   p first rows   i about   s create table   - connections           ctrl+w ? keys

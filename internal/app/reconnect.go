@@ -70,7 +70,7 @@ func loseConnection(state State, problem string) (State, []Effect) {
 	state.Connection.Lost = InTransaction(state)
 	state.Connection.Status, state.Connection.Problem = Dropped, problem
 	if currentProfile(state).AutoReconnect {
-		state.Connection.Attempt = 1
+		state.Connection.Attempt, state.Notice = 1, "" // an old message would hide what goes on
 		state, open := reopen(state, Next{})
 		return state, append(effects, open...)
 	}
@@ -144,6 +144,7 @@ func reopenFailed(state State, problem string) (State, []Effect) {
 	c.Status, c.Problem = Dropped, problem
 	if c.Attempt > 0 && c.Attempt < len(retries) {
 		c.Attempt++
+		state.Notice = ""
 		return state, []Effect{Later{After: retries[c.Attempt-1], Event: RetryDue{ID: c.ID}}}
 	}
 	c.Attempt, c.Next = 0, Next{}

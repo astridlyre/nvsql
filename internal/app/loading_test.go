@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"testing"
+	"time"
 
 	"flat9.dev/nvsql/internal/db"
 )
@@ -23,7 +24,7 @@ func ticks(state State, limit int) (State, int) {
 
 func loaders(state State) []Load {
 	var shown []Load
-	for _, load := range []Load{LoadingConnection, LoadingNames, LoadingRows, LoadingDetail, LoadingDefinition} {
+	for _, load := range []Load{LoadingConnection, LoadingRetry, LoadingNames, LoadingRows, LoadingDetail, LoadingDefinition} {
 		if _, ok := Loader(state, load); ok {
 			shown = append(shown, load)
 		}
@@ -49,6 +50,7 @@ func TestLoaders(t *testing.T) {
 	}{
 		{"connecting", fresh, []Load{LoadingConnection}, []Event{ConnectionRefused{ID: 1}}},
 		{"the keyring", asking, []Load{LoadingConnection}, []Event{PasswordMissing{ID: 1}}},
+		{"a pause", inPause(2), []Load{LoadingRetry}, []Event{keys("ctrl+c")[0]}},
 		{"the first list", connected(), []Load{LoadingNames}, []Event{listed, SchemaFailed{Connection: 1}}},
 		{"another list", from(keys("ctrl+l")...), []Load{LoadingNames}, []Event{listed, SchemaFailed{Connection: 1}}},
 		{"a query", from(request), []Load{LoadingRows}, []Event{QueryFinished{ID: 1}, QueryFailed{ID: 1}, QueryFailed{ID: 1, ConnectionLost: true}}},
@@ -76,6 +78,80 @@ func TestLoaders(t *testing.T) {
 				t.Errorf("%s: %d more ticks after %#v", tt.name, n, end)
 			}
 		}
+	}
+}
+
+// inPause has tried a number of times to connect again, and waits for the next.
+func inPause(tries int) State {
+	state := browsing()
+	state.Profiles = slices.Clone(state.Profiles)
+	for i := range state.Profiles {
+		state.Profiles[i].AutoReconnect = true
+	}
+	state, _ = play(state, []Event{ConnectionChecked{ID: 1, Problem: "gone"}})
+	for i := range tries {
+		if i > 0 {
+			state, _ = play(state, []Event{RetryDue{ID: state.Connection.ID}})
+		}
+		state, _ = play(state, []Event{ConnectionRefused{ID: state.Connection.ID, Problem: "no route"}})
+	}
+	return state
+}
+
+// The user can count along until the next attempt.
+func TestPause(t *testing.T) {
+	for tries := 1; tries < len(retries); tries++ {
+		state := inPause(tries)
+		if left, ok := Pause(state); !ok || left != retries[tries] {
+			t.Fatalf("after %d tries %v, %v, want %v", tries, left, ok, retries[tries])
+		}
+		for n := 1; n <= 5; n++ {
+			state, _ = Update(state, Ticked{})
+			if left, _ := Pause(state); left != retries[tries]-time.Duration(n)*TickInterval {
+				t.Errorf("after %d tries and %d ticks: %v", tries, n, left)
+			}
+		}
+		// A late clock must not show a time that is over.
+		if state, _ = ticks(state, 400); state.Waits[LoadingRetry].Ticks != 405 {
+			t.Fatalf("the clock stopped at %d", state.Waits[LoadingRetry].Ticks)
+		}
+		if left, ok := Pause(state); left != 0 || !ok {
+			t.Errorf("overdue: %v, %v", left, ok)
+		}
+		again, _ := play(state, []Event{RetryDue{ID: state.Connection.ID}})
+		if _, ok := Pause(again); ok || again.Connection.Status != Connecting {
+			t.Errorf("connecting again: %+v", again.Connection)
+		}
+	}
+	if left, ok := Pause(inPause(len(retries))); ok {
+		t.Errorf("no attempt is coming, but in %v", left)
+	}
+	if _, ok := Pause(browsing()); ok {
+		t.Error("nothing is wrong")
+	}
+}
+
+// A message from before would hide what goes on, for as long as that takes.
+func TestOldMessagesGo(t *testing.T) {
+	state := inPause(1)
+	state.Notice = "Still connecting."
+	state, _ = play(state, []Event{RetryDue{ID: state.Connection.ID}, ConnectionRefused{ID: state.Connection.ID + 1, Problem: "no route"}})
+	if state.Notice != "" || state.Connection.Attempt == 0 {
+		t.Errorf("in a pause: %q", state.Notice)
+	}
+	state = browsing()
+	state.Profiles = slices.Clone(state.Profiles)
+	state.Profiles[0].AutoReconnect = true
+	state.Notice = "Could not list the tables: invalid connection"
+	if state, _ = play(state, []Event{ConnectionChecked{ID: 1, Problem: "gone"}}); state.Notice != "" {
+		t.Errorf("connecting again: %q", state.Notice)
+	}
+}
+
+func TestWaited(t *testing.T) {
+	state, _ := play(browsing(), []Event{request})
+	if state, _ = ticks(state, 25); Waited(state, LoadingRows) != 2500*time.Millisecond || Waited(state, LoadingDetail) != 0 {
+		t.Errorf("%v, %v", Waited(state, LoadingRows), Waited(state, LoadingDetail))
 	}
 }
 

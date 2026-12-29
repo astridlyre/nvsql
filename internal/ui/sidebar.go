@@ -12,31 +12,17 @@ import (
 	"flat9.dev/nvsql/internal/theme"
 )
 
-// connectionMarks show the status of a connection in one character.
-var connectionMarks = map[app.ConnectionStatus]string{
-	app.FindingPassword:  "…",
-	app.AskingPassword:   "?",
-	app.Connecting:       "…",
-	app.Connected:        "●",
-	app.ConnectionFailed: "✗",
-	app.Dropped:          "✗",
-}
-
 // connectionNews says more about the connection.
 func connectionNews(state app.State) string {
 	c := state.Connection
 	problem := cleanLines(c.Problem) // a server or a command wrote it
+	doing := connectionStage(state)
+	doing = strings.ToUpper(doing[:min(len(doing), 1)]) + doing[min(len(doing), 1):] + ", ctrl+c stops"
 	switch {
-	case c.Status == app.FindingPassword:
-		return "Asking the keyring"
-	case c.Status == app.Connecting && c.Profile < len(state.Profiles) && state.Profiles[c.Profile].Setup.Command != "":
-		return "Running the setup command, ctrl+c stops"
-	case c.Status == app.Connecting && c.Reopening:
-		return "Reconnecting, ctrl+c stops"
-	case c.Status == app.Connecting:
-		return "Connecting, ctrl+c stops"
+	case c.Status == app.FindingPassword, c.Status == app.Connecting:
+		return doing
 	case c.Status == app.Dropped && c.Attempt > 0:
-		return problem + "\nTrying again soon, ctrl+c stops"
+		return problem + "\n" + doing
 	case c.Status == app.Dropped:
 		return problem + "\nctrl+l connects again"
 	}

@@ -32,6 +32,7 @@ type Connection struct {
 	Problem string    // why it failed, or why we ask for a password
 	Typed   db.Secret // the password so far, while asking
 
+	Preparing bool // its setup command has yet to do its job
 	Reopening bool // it worked before, so what we know of the database stays
 	Attempt   int  // counts how often we tried by ourselves; 0 if the user asked
 	Next      Next // what the user is waiting to do
@@ -135,6 +136,7 @@ func dial(state State) (State, []Effect) {
 func openWith(state State, password db.Secret) (State, []Effect) {
 	c := &state.Connection // our own copy
 	c.Status, c.Problem, c.Typed = Connecting, "", db.Secret{}
+	c.Preparing = currentProfile(state).Setup.Command != ""
 	return state, []Effect{OpenConnection{ID: c.ID, Profile: currentProfile(state), Password: password}}
 }
 
@@ -152,6 +154,13 @@ func passwordFound(state State, event PasswordFound) (State, []Effect) {
 func passwordMissing(state State, event PasswordMissing) State {
 	if state.Connection.awaits(event.ID, FindingPassword) {
 		state.Connection.Status, state.Connection.Problem = AskingPassword, event.Problem
+	}
+	return state
+}
+
+func setupReady(state State, event SetupReady) State {
+	if state.Connection.awaits(event.ID, Connecting) {
+		state.Connection.Preparing = false
 	}
 	return state
 }
@@ -175,6 +184,7 @@ func connectionRefused(state State, event ConnectionRefused) (State, []Effect) {
 	if !state.Connection.awaits(event.ID, Connecting) {
 		return state, nil
 	}
+	state.Connection.Preparing = false
 	// Never try a wrong password again by ourselves: it could lock the account.
 	if profile := currentProfile(state); event.PasswordRejected && profile.Password {
 		state.Connection.Status, state.Connection.Problem = AskingPassword, event.Problem

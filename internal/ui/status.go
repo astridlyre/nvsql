@@ -20,21 +20,6 @@ const wordyWidth = 60
 // between separates the items of the status line.
 const between = "   "
 
-// connectionLabels say where a statement would run. Only an open connection
-// gets the accent, because only then does anything run.
-var connectionLabels = map[app.ConnectionStatus]struct {
-	format string
-	role   theme.Role
-}{
-	app.Disconnected:     {" no connection ", theme.Muted},
-	app.FindingPassword:  {" %s … ", theme.Muted},
-	app.AskingPassword:   {" %s ? ", theme.Muted},
-	app.Connecting:       {" %s … ", theme.Muted},
-	app.Connected:        {" %s ", theme.Accent},
-	app.ConnectionFailed: {" ✗ %s ", theme.Error},
-	app.Dropped:          {" ✗ %s ", theme.Error},
-}
-
 // statusBar shows the connection, then news or useful keys, and on the right
 // how to find the other keys.
 func statusBar(state app.State) string {
@@ -91,15 +76,6 @@ func transactionLabel(state app.State) string {
 		text = " ◆ "
 	}
 	return over(state.Theme, theme.Notice, theme.Surface).Render(text)
-}
-
-func connectionLabel(state app.State) string {
-	label := connectionLabels[state.Connection.Status]
-	text := label.format
-	if state.Connection.Status != app.Disconnected && len(state.Profiles) > 0 {
-		text = fmt.Sprintf(label.format, ansi.Truncate(state.Profiles[state.Connection.Profile].Name, 24, "…"))
-	}
-	return over(state.Theme, label.role, theme.Surface).Render(text)
 }
 
 // statusItems are what is most useful to know now.

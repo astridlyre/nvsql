@@ -40,8 +40,8 @@ func TestNamePrompt(t *testing.T) {
 		"exists":        {naming("a/b/x|.csv", func(s *app.State) { s.Saving.Exists = true }), " Replace a/b/x.csv?    y replace   n another name"},
 		"over a notice": {naming("|.csv", func(s *app.State) { s.Notice = "Copied." }), " Export 3 rows as CSV to  .csv" + keys},
 	} {
-		if got := strings.TrimRight(ansi.Strip(statusBar(tt.state)), " "); got != " work   "+tt.want {
-			t.Errorf("%s:\n%q, want\n%q", name, got, " work   "+tt.want)
+		if got := strings.TrimRight(ansi.Strip(statusBar(tt.state)), " "); got != " ● work   "+tt.want {
+			t.Errorf("%s:\n%q, want\n%q", name, got, " ● work   "+tt.want)
 		}
 	}
 }

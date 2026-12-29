@@ -147,6 +147,8 @@ func handle(state State, event Event) (State, []Effect) {
 		return connectionRefused(state, event)
 	case CheckDue:
 		return state, checkDue(state, event.ID)
+	case SetupReady:
+		return setupReady(state, event), nil
 	case SetupEnded:
 		return state, checkConnection(state, event.ID)
 	case ConnectionChecked:

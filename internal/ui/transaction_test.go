@@ -25,7 +25,7 @@ func TestTransactionShows(t *testing.T) {
 	light, _ := theme.BuiltIn("light")
 	state := inTransaction(80)
 	state.Theme = light
-	if got := bottomLine(state); !strings.HasPrefix(plain(got), " work  ◆ in transaction ") || !strings.Contains(transactionLabel(state), over(light, theme.Notice, theme.Surface).Render(" ◆ in transaction ")) {
+	if got := bottomLine(state); !strings.HasPrefix(plain(got), " ● work  ◆ in transaction ") || !strings.Contains(transactionLabel(state), over(light, theme.Notice, theme.Surface).Render(" ◆ in transaction ")) {
 		t.Errorf("got %q", got)
 	}
 	state.Connection.Transaction = app.NoTransaction

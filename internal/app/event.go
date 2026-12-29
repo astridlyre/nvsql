@@ -70,6 +70,10 @@ type ConnectionChecked struct {
 	Transaction Transaction
 }
 
+// SetupReady reports that the command behind a connection has done what the
+// connection needs, which comes next.
+type SetupReady struct{ ID int }
+
 // SetupEnded reports that the command behind a connection has ended. That may
 // have been its job, or the end of the connection.
 type SetupEnded struct{ ID int }
@@ -272,6 +276,7 @@ func (ExportFinished) isEvent()       {}
 func (ExportFailed) isEvent()         {}
 func (CheckDue) isEvent()             {}
 func (ConnectionChecked) isEvent()    {}
+func (SetupReady) isEvent()           {}
 func (SetupEnded) isEvent()           {}
 func (RetryDue) isEvent()             {}
 func (Ticked) isEvent()               {}

@@ -45,13 +45,18 @@ type tunnel struct {
 // stands for the port and PID for a file that wants the command's process.
 func withTunnel(t *testing.T, command string) tunnel {
 	t.Helper()
+	return withTunnelTo(t, &fakeDB{}, command)
+}
+
+func withTunnelTo(t *testing.T, fake *fakeDB, command string) tunnel {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, port, _ := net.SplitHostPort(listener.Addr().String())
 	_ = listener.Close()
-	tun := tunnel{fake: &fakeDB{}, pidFile: filepath.Join(t.TempDir(), "pid")}
+	tun := tunnel{fake: fake, pidFile: filepath.Join(t.TempDir(), "pid")}
 	command = strings.NewReplacer("PORT", port, "PID", tun.pidFile).Replace(command)
 	work := config.Profile{Name: "work", Adapter: "network", Fields: map[string]string{"name": "work", "host": "127.0.0.1", "port": port}, Setup: config.Setup{Command: command, Timeout: 10 * time.Second}}
 	other := config.Profile{Name: "other", Adapter: "fake", Fields: map[string]string{"name": "other"}}
@@ -89,6 +94,7 @@ func TestTheSetupCommandLivesAsLongAsItsConnection(t *testing.T) {
 			t.Parallel()
 			tun := withTunnel(t, listens)
 			tun.term.waitFor("Running the setup")
+			tun.term.waitFor("work  running the setup command") // in the status line
 			tun.term.waitForConnection("work")
 			pid := tun.pid(t)
 			if tun.fake.saw("too early")("") || gone(pid)("") {
@@ -112,6 +118,15 @@ func TestTheSetupCommandLivesAsLongAsItsConnection(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Once the command has done its job, it is the database that keeps us waiting.
+func TestAfterTheSetupCommand(t *testing.T) {
+	tun := withTunnelTo(t, &fakeDB{opening: 1500 * time.Millisecond}, listens)
+	tun.term.waitFor("work  running the setup command")
+	tun.term.waitFor("work  connecting")
+	tun.term.waitForConnection("work")
+	tun.term.waitFor("● work")
 }
 
 func TestTheSetupCommandFails(t *testing.T) {

@@ -24,6 +24,8 @@ type fakeDB struct {
 	events []string
 	broken bool // no session works any more
 	open   bool // a transaction
+
+	opening time.Duration // how long that takes
 }
 
 func (f *fakeDB) record(event string) {
@@ -46,6 +48,7 @@ func (f *fakeDB) Describe() db.Description {
 
 func (f *fakeDB) Open(ctx context.Context, target db.Target) (db.Session, error) {
 	name := target.Fields["name"]
+	time.Sleep(f.opening)
 	switch target.Fields["mood"] {
 	case "slow":
 		f.record("waiting " + name)
