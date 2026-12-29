@@ -43,16 +43,23 @@ func TestText(t *testing.T) {
 }
 
 // Documents of many megabytes are common in databases, and every key press
-// draws the visible ones again.
+// draws the visible ones again. So the cost must not grow with the size, however
+// fast the machine is.
 func TestHugeValuesAreCheap(t *testing.T) {
-	for _, kind := range []db.Kind{db.Text, db.Binary} {
-		value := db.Value{Kind: kind, Text: strings.Repeat("日本\n", 5<<20)}
-		begin := time.Now()
-		for range 100 {
+	cost := func(kind db.Kind, size int) time.Duration {
+		value := db.Value{Kind: kind, Text: strings.Repeat("日本\n", size/len("日本\n"))}
+		fastest := time.Hour // the others were interrupted
+		for range 20 {
+			begin := time.Now()
 			Text(value)
+			fastest = min(fastest, time.Since(begin))
 		}
-		if took := time.Since(begin); took > 100*time.Millisecond {
-			t.Errorf("kind %d: 100 times took %v", kind, took)
+		return fastest
+	}
+	for _, kind := range []db.Kind{db.Text, db.Binary} {
+		small, huge := cost(kind, 4<<10), cost(kind, 32<<20)
+		if huge > 10*small+time.Millisecond {
+			t.Errorf("kind %d: %v for 4 kB, but %v for 32 MB", kind, small, huge)
 		}
 	}
 }
