@@ -137,7 +137,7 @@ func TestDurations(t *testing.T) {
 	for took, want := range map[time.Duration]string{
 		400 * time.Microsecond: "0.4 ms", 12345 * time.Microsecond: "12 ms", 1234 * time.Millisecond: "1.23 s", 90 * time.Second: "1m30s",
 	} {
-		if got := duration(took); got != want {
+		if got := grid.Duration(took); got != want {
 			t.Errorf("%v: %q, want %q", took, got, want)
 		}
 	}
@@ -285,4 +285,32 @@ func TestLookSaysWhatItIs(t *testing.T) {
 	if got := plain(Render(state)); !strings.Contains(got, "evil") {
 		t.Errorf("while loading:\n%s", got)
 	}
+}
+
+func TestOverviewOfStatements(t *testing.T) {
+	ok := app.Run{ID: 1, Status: app.Succeeded, Statement: "begin", Took: time.Millisecond}
+	bad := app.Run{ID: 2, Status: app.Failed, Problem: "no\x1b[2J table", Statement: "select x", Took: 2 * time.Millisecond}
+	view := db.Result{Columns: []string{"#", "outcome"}, Rows: [][]db.Value{{{Kind: db.Number, Text: "1"}, {Kind: db.Text, Text: "done"}}}}
+	state := app.State{Width: 100, Height: 20, Focus: app.Results, Run: bad, Batch: app.Batch{
+		Shown: true, At: 1, Runs: []app.Run{ok, bad, {Statement: "commit"}}, View: app.Run{Status: app.Succeeded, Result: view, Widths: grid.Widths(view)},
+	}}
+	check := func(name string, want ...string) {
+		t.Helper()
+		got := plain(Render(state))
+		for _, text := range want {
+			if !strings.Contains(got, text) {
+				t.Errorf("%s: no %q in\n%s", name, text, got)
+			}
+		}
+	}
+	check("stopped", "─ stopped at 2 of 3  3.0 ms ─", "1   done", "enter its result")
+	state.Batch.At, state.Run = 0, ok // they looked at the first one
+	check("after a look at another", "─ stopped at 2 of 3  3.0 ms ─")
+	state.Batch.Shown = false
+	check("inside", "─ 1 of 3  1.0 ms ─", "esc back to results")
+	state.Batch.Runs = []app.Run{ok, ok}
+	state.Batch.Shown = true
+	check("all done", "─ 2 statements  2.0 ms ─")
+	state.Run.Status = app.Running
+	check("on its way", "─ running 1 of 2  ctrl+c cancels ─")
 }

@@ -99,6 +99,7 @@ func handle(state State, event Event) (State, []Effect) {
 		case state.Behind.ID:
 			state.Behind.Total = event.Rows
 		}
+		return countedInBatch(state, event), nil
 	case FoldersListed:
 		return foldersListed(state, event), nil
 	case FileChecked:
@@ -256,11 +257,13 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Record
 	case state.Focus == Results && state.Detail.Open:
 		return keymap.Detail
+	case state.Focus == Results && state.Batch.Shown:
+		return keymap.Overview
 	case state.Focus == Results:
 		if state.Run.active() {
 			return keymap.Waiting
 		}
-		if state.Run.Title != "" {
+		if state.Run.Title != "" || inBatch(state) {
 			return keymap.Looking
 		}
 		return keymap.Grid
@@ -364,6 +367,8 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return searchAgain(state, 1), nil
 	case keymap.FindPrevious:
 		return searchAgain(state, -1), nil
+	case keymap.OpenStatement:
+		return openStatement(state)
 	case keymap.OpenRecord:
 		return openRecord(state), nil
 	case keymap.CloseRecord:

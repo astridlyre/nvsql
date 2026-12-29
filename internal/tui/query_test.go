@@ -272,3 +272,22 @@ func TestQuittingATransaction(t *testing.T) {
 	term.typeKeys("y")
 	term.waitForExit()
 }
+
+func TestSeveralStatements(t *testing.T) {
+	fake := &fakeDB{}
+	term := ready(t, fake)
+	term.typeKeys("ibegin;\rselect 1;\rselect nme;\rcommit;\x1bggVG\r")
+	term.waitFor("stopped at 3 of 4")
+	term.waitFor("begin;  ✓ 1 row")
+	term.waitFor("◆ in transaction")
+	if fake.saw("run commit")("") {
+		t.Error("went on after a mistake")
+	}
+	term.typeKeys("3Gdd" + "ggVG\r")
+	term.waitFor("3 statements")
+	term.wait("the transaction gone", func(screen string) bool { return !strings.Contains(screen, "in transaction") })
+	term.typeKeys(ctrlW + "j" + "gg\r")
+	term.waitFor("1 of 3")
+	term.typeKeys("\x1b")
+	term.waitFor("3 statements")
+}

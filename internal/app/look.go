@@ -19,7 +19,9 @@ func lookInto(state State, table db.Object) (State, []Effect) {
 	if behind.Title != "" { // a look too
 		behind = state.Behind
 	}
-	state, effects := run(state, statement, Place{})
+	state.Batch.Covered = state.Batch.Covered || state.Batch.Shown
+	state.Batch.Shown = false
+	state, effects := start(state, statement, Place{}, queryLimit)
 	state.Run.Title, state.Behind = table.Name, behind
 	return showResults(state), effects
 }
@@ -34,10 +36,11 @@ func endLook(state State) (State, []Effect) {
 	if state.Run.Status == NotRun {
 		return hideResults(state, Sidebar), nil
 	}
-	if state.Run.Total == 0 && state.Connection.awaits(state.Run.Connection, Connected) && !busy(state) {
-		return state, countRows(state) // the look stopped it
+	if state.Batch.Covered {
+		state.Batch.Shown, state.Batch.Covered = true, false
+		return state, nil
 	}
-	return state, nil
+	return state, recount(state) // the look stopped it
 }
 
 // showResults makes sure that the results can be seen. The focus stays, so that

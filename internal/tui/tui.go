@@ -182,6 +182,9 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.OpenQueries:
 		s.log(effect)
 		s.editor.OpenQueries(effect.Path, effect.Adapter)
+	case app.NoteOutcome:
+		s.log(effect)
+		s.editor.NoteOutcome(effect.Place.Buffer, effect.Place.At, effect.Statement, effect.Text)
 	case app.MarkMistake:
 		s.log(effect)
 		s.editor.MarkMistake(effect.Place.Buffer, effect.Place.At, effect.Statement, effect.Start, effect.End, effect.Message)

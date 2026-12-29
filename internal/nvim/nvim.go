@@ -207,6 +207,12 @@ func (e *Editor) MarkMistake(buffer, at int, statement string, start, end int, m
 	e.finish("nvim_exec_lua", "require('nvsql').mark(...)", []any{buffer, at, statement, start, end, message})
 }
 
+// NoteOutcome shows a text behind a statement until that changes or something
+// else runs. It does nothing if the statement is no longer at that place.
+func (e *Editor) NoteOutcome(buffer, at int, statement, text string) {
+	e.finish("nvim_exec_lua", "require('nvsql').note(...)", []any{buffer, at, statement, text})
+}
+
 // ShowDefinition shows a statement in a tab of its own, the same one each time.
 func (e *Editor) ShowDefinition(name, text string) {
 	e.finish("nvim_exec_lua", "require('nvsql').show(...)", []any{name, text})

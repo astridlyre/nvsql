@@ -88,6 +88,14 @@ type Inspect struct {
 	Aspect     Aspect
 }
 
+// NoteOutcome shows in Neovim, behind a statement, what came of it, if the
+// statement is still at its place.
+type NoteOutcome struct {
+	Place     Place
+	Statement string
+	Text      string
+}
+
 // MarkMistake shows in Neovim what is wrong with a statement, if that is still
 // there. Start and End are offsets into it; if they are the same, only the line is
 // known.
@@ -187,6 +195,7 @@ func (Copy) isEffect()             {}
 func (LoadSchema) isEffect()       {}
 func (ShowDefinition) isEffect()   {}
 func (MarkMistake) isEffect()      {}
+func (NoteOutcome) isEffect()      {}
 func (Inspect) isEffect()          {}
 func (Explain) isEffect()          {}
 func (CancelExplain) isEffect()    {}

@@ -49,8 +49,8 @@ func TestRunning(t *testing.T) {
 		wantNotice string
 	}{
 		{name: "the statement under the cursor", events: []Event{request}, want: []Effect{run(1)}, wantStatus: Running},
-		{name: "a selection as it is", events: []Event{QueryRequested{Text: " a; b;\n", Selected: true, For: ToRun}},
-			want: []Effect{RunQuery{ID: 1, Connection: 1, Statement: "a; b;", Limit: queryLimit}}, wantStatus: Running},
+		{name: "a selected statement", events: []Event{QueryRequested{Text: " a  b;\n", Selected: true, For: ToRun}},
+			want: []Effect{RunQuery{ID: 1, Connection: 1, Statement: "a  b", Limit: queryLimit}}, wantStatus: Running},
 		{name: "nothing there", events: []Event{QueryRequested{Text: "\n\nselect 1", For: ToRun}}, wantNotice: "No statement"},
 		{name: "blank selection", events: []Event{QueryRequested{Text: " \n", Selected: true, For: ToRun}}, wantNotice: "No statement"},
 		{name: "not connected", start: atQuery(local), events: []Event{request}, wantNotice: "Not connected"},

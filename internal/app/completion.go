@@ -34,11 +34,14 @@ func schemaFailed(state State, event SchemaFailed) State {
 // reloadSchema loads the names again if the last statement may have changed
 // them.
 func reloadSchema(state State) (State, []Effect) {
-	syntax := currentProfile(state).Syntax
-	if slices.Contains(syntax.Reshaping, sqltext.FirstWord(state.Run.Statement, syntax)) {
+	if reshapes(state.Run.Statement, currentProfile(state).Syntax) {
 		return loadSchema(state)
 	}
 	return state, nil
+}
+
+func reshapes(statement string, syntax sqltext.Syntax) bool {
+	return slices.Contains(syntax.Reshaping, sqltext.FirstWord(statement, syntax))
 }
 
 // offerCompletions always answers, if only with nothing, because Neovim waits.

@@ -58,8 +58,15 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 		return state, nil
 	}
 	statement, start := strings.TrimSpace(event.Text), len(event.Text)-len(strings.TrimLeftFunc(event.Text, unicode.IsSpace))
-	if !event.Selected && state.Connection.familiar() {
+	var pieces []sqltext.Piece // of a selection
+	switch familiar := state.Connection.familiar(); {
+	case familiar && !event.Selected:
 		statement, start = sqltext.Find(event.Text, event.Cursor, currentProfile(state).Syntax)
+	case familiar:
+		pieces = sqltext.Pieces(statement, currentProfile(state).Syntax)
+	}
+	if len(pieces) == 1 {
+		statement, start = pieces[0].Text, start+pieces[0].Start
 	}
 	place := event.Place
 	if place.Buffer != 0 {
@@ -75,6 +82,8 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	case statement == "":
 		state.Notice = "No statement here to " + string(event.For) + "."
 		return state, nil
+	case len(pieces) > 1:
+		return requestAll(state, statement, place, pieces, event.For)
 	case event.For != ToRun:
 		return requestPlan(state, statement, place, event.For == ToMeasure)
 	case state.Connection.Status != Connected:
@@ -99,12 +108,44 @@ func occupied(state State) string {
 	return ""
 }
 
+// requestAll is requestQuery for a text with several statements.
+func requestAll(state State, text string, place Place, pieces []sqltext.Piece, purpose Purpose) (State, []Effect) {
+	changing := 0
+	for _, piece := range pieces {
+		if sqltext.Changes(piece.Text, currentProfile(state).Syntax) {
+			changing++
+		}
+	}
+	switch {
+	case purpose != ToRun:
+		state.Notice = "Select one statement to " + string(purpose) + ". These are " + grid.Digits(len(pieces)) + "."
+		return state, nil
+	case len(pieces) > longestBatch:
+		state.Notice = "Not run: " + grid.Count(len(pieces), "statement") + ". The most at once is " + grid.Digits(longestBatch) + "."
+		return state, nil
+	case state.Connection.Status != Connected:
+		state, effects, _ := reopenFor(state, Next{Statement: text, Several: true, Place: place})
+		if changing > 0 {
+			state.Connection.Next = Next{Held: true}
+		}
+		return state, effects
+	case state.PromptForMutations && changing > 0:
+		return askAll(state, text, place, len(pieces), changing), nil
+	}
+	return runAll(state, text, place)
+}
+
+// run runs a statement of the user, in place of whatever ran before.
 func run(state State, statement string, place Place) (State, []Effect) {
+	state.Behind, state.Batch = Run{}, Batch{}
+	return start(state, statement, place, queryLimit)
+}
+
+func start(state State, statement string, place Place, limit db.Limit) (State, []Effect) {
 	state.ResultsHidden, state.Detail.Open = false, false
 	state.Runs++
-	state.Behind = Run{}
 	state.Run = Run{ID: state.Runs, Profile: currentProfile(state).Name, Connection: state.Connection.ID, Statement: statement, Place: place, Status: Running}
-	return state, []Effect{RunQuery{ID: state.Run.ID, Connection: state.Connection.ID, Statement: statement, Limit: queryLimit}}
+	return state, []Effect{RunQuery{ID: state.Run.ID, Connection: state.Connection.ID, Statement: statement, Limit: limit}}
 }
 
 func cancelQuery(state State) (State, []Effect) {
@@ -120,8 +161,12 @@ func queryFinished(state State, event QueryFinished) (State, []Effect) {
 		return state, nil
 	}
 	state = learnTransaction(state, event.Transaction)
+	stop := state.Run.Status == Cancelling
 	state.Run.Status, state.Run.Took = Succeeded, event.Took
 	state.Run.Result, state.Run.Widths = event.Result, grid.Widths(event.Result)
+	if inBatch(state) {
+		return answeredInBatch(state, stop)
+	}
 	state, effects := reloadSchema(state)
 	return state, append(effects, countRows(state)...)
 }
@@ -134,14 +179,19 @@ func queryFailed(state State, event QueryFailed) (State, []Effect) {
 	state.Run.Status, state.Run.Took, state.Run.Problem = Failed, event.Took, event.Problem
 	if event.Cancelled {
 		state.Run.Status = Cancelled
-		if !event.ConnectionLost {
-			return state, nil
-		}
 	}
-	if !event.ConnectionLost {
-		return state, markMistake(state, state.Run, event.Mistake)
+	var effects []Effect
+	if inBatch(state) {
+		state, effects = answeredInBatch(state, true)
 	}
-	return loseConnection(state, event.Problem)
+	var more []Effect
+	switch {
+	case event.ConnectionLost:
+		state, more = loseConnection(state, event.Problem)
+	case !event.Cancelled:
+		more = markMistake(state, state.Run, event.Mistake)
+	}
+	return state, append(effects, more...)
 }
 
 // countRows finds out how many rows there are if we haven't read them all, but
@@ -154,6 +204,14 @@ func countRows(state State) []Effect {
 	return []Effect{CountRows{
 		Run: run.ID, Connection: run.Connection, Statement: run.Statement, Columns: len(run.Result.Columns), Within: countPatience,
 	}}
+}
+
+// recount counts for a result that comes back into sight, if nobody has.
+func recount(state State) []Effect {
+	if state.Run.Total > 0 || state.Run.Status != Succeeded || !state.Connection.awaits(state.Run.Connection, Connected) || busy(state) {
+		return nil
+	}
+	return countRows(state)
 }
 
 // columnMoves says where each action moves the cursor. The result may lie

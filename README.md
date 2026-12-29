@@ -237,6 +237,10 @@ refused, and SQLite can't do this.
 - Nothing changes in your database unless you run it, but what you run is real:
   there is no undo. nvsql asks before anything but `SELECT`, `SHOW` and the like.
   To turn that off, put `prompt_for_mutations = false` at the top of the config.
+- To run several statements, select them and press `enter`: `vip` takes the block
+  you are in, `ggVG` the whole file. They run one after the other, up to the first
+  that fails. Then you see a list of what came of each, where `enter` shows its
+  rows and `esc` leads back.
 - While a transaction is open the status line says `◆ in transaction`. Quitting or
   choosing another connection would roll it back, so nvsql asks before it does.
 - It shows the first 1,000 rows of a result, and counts the rest if that takes

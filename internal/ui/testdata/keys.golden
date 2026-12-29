@@ -10,15 +10,15 @@
   ctrl+w q  hide             e j    export JSON      p          first rows
   :         command line     e v    export CSV       i          indexes
   ctrl+q    quit                                     s          create table
-                             Whole row               ctrl+l     refresh names
-  Lists and results          esc  back
-  j/k            down, up    h/l  other rows         Procedures, events
-  g g            first                               s  definition
-  G              last        While a query runs
-  /              search      ctrl+c  cancel          Query
+                             Several statements      ctrl+l     refresh names
+  Lists and results          enter  its result
+  j/k            down, up                            Procedures, events
+  g g            first       Whole row               s  definition
+  G              last        esc  back
+  /              search      h/l  other rows         Query
   n/N            matches                             enter    run
-  ctrl+d/ctrl+u  half page   Definition              gK       explain
-                             q  close                g enter  run and explain
-
-
+  ctrl+d/ctrl+u  half page   While a query runs      gK       explain
+                             ctrl+c  cancel          g enter  run and explain
+  Definition
+  q  close
  no connection   any key closes this

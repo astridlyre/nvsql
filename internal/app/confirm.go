@@ -1,6 +1,9 @@
 package app
 
-import "flat9.dev/nvsql/internal/sqltext"
+import (
+	"flat9.dev/nvsql/internal/grid"
+	"flat9.dev/nvsql/internal/sqltext"
+)
 
 // Confirmation is what happens only if the user says so: a statement, or leaving
 // a transaction.
@@ -9,7 +12,8 @@ type Confirmation struct {
 	Connection int     // the one it is meant for
 	Statement  string
 	Place      Place
-	Summary    string // the statement on one line
+	Several    bool   // it is a text with more than one
+	Summary    string // the statement on one line, or what they are
 }
 
 // Asking says whether we wait for a yes or a no.
@@ -26,6 +30,14 @@ func ask(state State, statement string, place Place) State {
 	return state
 }
 
+// askAll is ask for a text with several statements.
+func askAll(state State, text string, place Place, count, changing int) State {
+	state = ask(state, text, place)
+	state.Confirmation.Several = true
+	state.Confirmation.Summary = grid.Count(count, "statement") + ", " + grid.Digits(changing) + " of which may change something"
+	return state
+}
+
 // confirm runs the statement we asked about, on the connection it was meant
 // for.
 func confirm(state State) (State, []Effect) {
@@ -38,6 +50,9 @@ func confirm(state State) (State, []Effect) {
 	if !state.Connection.awaits(asked.Connection, Connected) {
 		state.Notice = "Not connected any more, so it did not run."
 		return state, nil
+	}
+	if asked.Several {
+		return runAll(state, asked.Statement, asked.Place)
 	}
 	return run(state, asked.Statement, asked.Place)
 }

@@ -9,6 +9,7 @@ import (
 // Next is what made us connect again, to be done once that worked.
 type Next struct {
 	Statement string // changes nothing, so it can run without another look
+	Several   bool   // it is a text with more than one
 	Held      bool   // there was one that may change something, and it won't run
 	Plan      string // the statement to explain
 	Measure   bool   // and to run, for the real numbers
@@ -119,6 +120,8 @@ func reopened(state State, next Next) (State, []Effect) {
 	switch {
 	case next.Held:
 		state.Notice = "Reconnected, but not run: this session has no transaction or temporary tables yet."
+	case next.Several:
+		return runAll(state, next.Statement, next.Place)
 	case next.Statement != "":
 		return run(state, next.Statement, next.Place)
 	case next.Plan != "":

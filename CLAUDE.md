@@ -117,6 +117,12 @@ Create a package only when a test needs it.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
 - Each connection has a file of queries that saves itself. Switching closes the old file in every window, or its statements would run on the new connection; what can't be saved goes to a copy next to it. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
 
+### Several statements
+- A selection with more than one statement is a `Batch` (`app/batch.go`): one `Run` each, one after the other. The one that runs, or that the user has opened, is also `state.Run`, so everything that works on a result works on each.
+- Nothing runs after a failure, a `ctrl+c` or a lost connection, not even if the statement was done by then. There is one question for all of them.
+- The overview is a table (`Batch.View`) that `Shown` returns. If only one statement gave rows, those show at once. `start` runs something, `run` also forgets what was there before.
+- `note` in `queries.lua` puts the outcome behind each statement, until that changes or something else runs. A failure has its mark instead.
+
 ### Transactions
 - The database says whether one is open (`db.Transactor`, optional), never the SQL we saw: `autocommit = 0`, a deadlock or a `create table` change it without a word. We ask after every query and with every heartbeat. An answer from before the last run is ignored.
 - MySQL sends this with every answer, but the driver keeps it in a private field, which `mysql/transaction.go` reads. The contract suite notices if an update of the driver moves it.

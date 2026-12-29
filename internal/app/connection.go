@@ -120,6 +120,9 @@ func switchConnection(state State) (State, []Effect) {
 	}
 	if state.Run.active() { // closing the connection ends it
 		state.Run.Status = Cancelled
+		if inBatch(state) {
+			state = drawOverview(keepRun(state))
+		}
 	}
 
 	state.Connection = Connection{ID: old.ID + 1, Profile: state.Selected.Profile}

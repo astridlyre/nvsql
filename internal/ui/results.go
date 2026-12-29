@@ -2,9 +2,8 @@ package ui
 
 import (
 	"cmp"
-	"fmt"
+	"slices"
 	"strings"
-	"time"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -179,28 +178,43 @@ func resultsSummary(state app.State) string {
 			parts = append(parts, "failed")
 		}
 		if state.Detail.Run.Took > 0 {
-			parts = append(parts, duration(state.Detail.Run.Took))
+			parts = append(parts, grid.Duration(state.Detail.Run.Took))
 		}
 		return strings.Join(parts, "  ")
 	}
-	if run.Title != "" {
-		parts = append(parts, grid.Clean(run.Title))
+	batch := state.Batch
+	reached := slices.IndexFunc(batch.Runs, func(r app.Run) bool { return r.Status == app.NotRun })
+	if reached < 0 {
+		reached = len(batch.Runs)
 	}
 	switch {
+	case run.Title != "":
+		parts = append(parts, grid.Clean(run.Title))
+	case batch.Shown && run.Status == app.Running:
+		parts = append(parts, strings.TrimPrefix(loader(state, app.LoadingRows, "")+" ", " ")+"running "+position(batch.At, batch), "ctrl+c cancels")
+	case batch.Shown && reached < len(batch.Runs):
+		parts = append(parts, "stopped at "+position(reached-1, batch))
+	case batch.Shown:
+		parts = append(parts, grid.Count(len(batch.Runs), "statement"))
+	case len(batch.Runs) > 0:
+		parts = append(parts, position(batch.At, batch))
+	}
+	switch {
+	case batch.Shown: // it tells for each
 	case run.Status == app.Failed:
 		parts = append(parts, "failed")
 	case run.Status == app.Succeeded && len(run.Result.Columns) > 0:
-		rows := grid.Count(len(run.Result.Rows), "row")
-		switch {
-		case run.Total > len(run.Result.Rows):
-			rows = "first " + grid.Digits(len(run.Result.Rows)) + " of " + grid.Count(run.Total, "row")
-		case run.Result.Truncated:
-			rows = "first " + rows
+		parts = append(parts, app.RowsOf(run))
+	}
+	took := run.Took
+	if batch.Shown {
+		took = 0
+		for _, one := range batch.Runs {
+			took += one.Took
 		}
-		parts = append(parts, rows)
 	}
 	if run.Status == app.Succeeded || run.Status == app.Failed {
-		parts = append(parts, duration(run.Took))
+		parts = append(parts, grid.Duration(took))
 	}
 	current := ""
 	if len(state.Profiles) > 0 && state.Connection.Status != app.Disconnected {
@@ -212,15 +226,7 @@ func resultsSummary(state app.State) string {
 	return strings.Join(parts, "  ")
 }
 
-// duration writes a time with the precision people care about.
-func duration(d time.Duration) string {
-	switch {
-	case d < 10*time.Millisecond:
-		return fmt.Sprintf("%.1f ms", d.Seconds()*1000)
-	case d < time.Second:
-		return fmt.Sprintf("%.0f ms", d.Seconds()*1000)
-	case d < time.Minute:
-		return fmt.Sprintf("%.2f s", d.Seconds())
-	}
-	return d.Round(time.Second).String()
+// position says which of several statements it is.
+func position(at int, batch app.Batch) string {
+	return grid.Digits(at+1) + " of " + grid.Digits(len(batch.Runs))
 }

@@ -31,29 +31,79 @@ local function forget()
   end
 end
 
+-- What came of statements that ran together, behind their last lines.
+local outcomes = vim.api.nvim_create_namespace('nvsql_outcomes')
+local noted = {} -- by buffer: a list of marks, each with what must not change
+
+local function forget_outcomes()
+  for buffer in pairs(noted) do
+    if vim.api.nvim_buf_is_valid(buffer) then
+      vim.api.nvim_buf_clear_namespace(buffer, outcomes, 0, -1)
+    end
+  end
+  noted = {}
+end
+
 local function contents(buffer)
   return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, true), '\n')
 end
 
 local function lines(text) return '\n' .. text .. '\n' end
 
--- Offsets count bytes: at is where the statement starts in the buffer, first and
--- last are in the statement. Without anything in between, nothing is underlined.
-local function mark(buffer, at, statement, first, last, message)
-  forget()
+-- Returns a function that turns an offset into a row and a column, or nil if the
+-- user has changed the statement in the meantime. Offsets count bytes: at is where
+-- the statement starts in the buffer.
+local function placing(buffer, at, statement)
   local text = vim.api.nvim_buf_is_loaded(buffer) and contents(buffer) or ''
-  local rest = text:sub(at + #statement + 1)
-  local longer = (statement:sub(-1) .. rest:sub(1, 1)):find('^[%w_$\128-\255][%w_$\128-\255]') -- its last word
+  local rest = text:sub(at + #statement + 1, at + #statement + 1)
+  local longer = (statement:sub(-1) .. rest):find('^[%w_$\128-\255][%w_$\128-\255]') -- its last word
   if text:sub(at + 1, at + #statement) ~= statement or longer then
-    return -- the user has changed it in the meantime
+    return nil
   end
-  local function place(offset)
+  return function(offset)
     for row, line in ipairs(vim.api.nvim_buf_get_lines(buffer, 0, -1, true)) do
       if offset <= #line then
         return row - 1, offset
       end
       offset = offset - #line - 1
     end
+  end
+end
+
+-- What a mark is about: the statement, and what is before it on its first line.
+local function around(buffer, id)
+  local row, column, details = unpack(vim.api.nvim_buf_get_extmark_by_id(buffer, outcomes, id, { details = true }))
+  if not row then
+    return nil
+  end
+  local ok, found = pcall(vim.api.nvim_buf_get_text, buffer, row, 0, details.end_row, details.end_col, {})
+  return ok and column .. ':' .. table.concat(found, '\n') or nil
+end
+
+local function note(buffer, at, statement, text)
+  local place = placing(buffer, at, statement)
+  if not place then
+    return
+  end
+  local row, column = place(at)
+  local last_row, last_column = place(at + #statement)
+  local id = vim.api.nvim_buf_set_extmark(buffer, outcomes, row, column, {
+    end_row = last_row, end_col = last_column, end_right_gravity = true,
+  })
+  local shown = vim.api.nvim_buf_set_extmark(buffer, outcomes, last_row, last_column, {
+    virt_text = { { ' ' .. text, 'Comment' } }, virt_text_pos = 'eol', hl_mode = 'combine',
+  })
+  noted[buffer] = noted[buffer] or {}
+  table.insert(noted[buffer], { id = id, shown = shown, about = around(buffer, id) })
+end
+
+-- first and last are offsets in the statement. Without anything in between,
+-- nothing is underlined.
+local function mark(buffer, at, statement, first, last, message)
+  forget()
+  local place = placing(buffer, at, statement)
+  if not place then
+    return
   end
   local row, column = place(at + first)
   local last_row, last_column = place(at + last)
@@ -74,6 +124,14 @@ vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'TextChangedP' }, {
     if wrong and wrong.buffer == event.buf and not lines(contents(event.buf)):find(lines(wrong.lines), 1, true) then
       forget()
     end
+    noted[event.buf] = noted[event.buf] and vim.tbl_filter(function(n)
+      local same = around(event.buf, n.id) == n.about
+      if not same then
+        vim.api.nvim_buf_del_extmark(event.buf, outcomes, n.id)
+        vim.api.nvim_buf_del_extmark(event.buf, outcomes, n.shown)
+      end
+      return same
+    end, noted[event.buf])
   end,
 })
 
@@ -84,7 +142,12 @@ for _, map in ipairs({
 }) do
   -- at is where the lines start in the buffer, or nil if they aren't in one piece.
   local function send(lines, cursor, selected, at)
-    vim.schedule(forget) -- what was wrong the last time
+    vim.schedule(function() -- what is about the last time
+      forget()
+      if map.purpose == 'run' then
+        forget_outcomes()
+      end
+    end)
     local buffer = at and vim.api.nvim_get_current_buf() or 0
     vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, map.purpose, buffer, at or 0)
   end
@@ -295,4 +358,4 @@ vim.api.nvim_create_autocmd('BufEnter', {
   callback = function() created = nil end,
 })
 
-package.loaded['nvsql'] = { open = open, mark = mark }
+package.loaded['nvsql'] = { open = open, mark = mark, note = note }

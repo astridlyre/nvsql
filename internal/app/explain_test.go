@@ -51,7 +51,7 @@ func TestExplaining(t *testing.T) {
 	}{
 		{name: "the statement under the cursor", events: waiting, want: []Effect{plan(1)}, wantStatus: Running},
 		{name: "a selection", events: []Event{QueryRequested{Text: " select 3 ;\n", Selected: true, For: ToExplain}},
-			want: []Effect{Explain{ID: 1, Connection: 1, Statement: "select 3 ;"}}, wantStatus: Running},
+			want: []Effect{Explain{ID: 1, Connection: 1, Statement: "select 3"}}, wantStatus: Running},
 		{name: "what changes something isn't asked about", events: []Event{QueryRequested{Text: "delete from t", For: ToExplain}},
 			want: []Effect{Explain{ID: 1, Connection: 1, Statement: "delete from t"}}, wantStatus: Running},
 		{name: "nothing there", events: []Event{QueryRequested{Text: "\n\nselect 1", For: ToExplain}}, wantNotice: "No statement here to explain"},

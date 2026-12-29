@@ -40,6 +40,9 @@ func shown(state *State) *Run {
 	if state.Detail.Open {
 		return &state.Detail.Run
 	}
+	if state.Batch.Shown {
+		return &state.Batch.View
+	}
 	return &state.Run
 }
 
@@ -122,6 +125,8 @@ func closeDetail(state State) (State, []Effect) {
 	switch {
 	case !state.Detail.Open && state.Run.Title != "":
 		return endLook(state)
+	case !state.Detail.Open && inBatch(state) && !state.Batch.Shown:
+		return closeStatement(state), nil
 	case !state.Detail.Open:
 		return state, nil
 	}
