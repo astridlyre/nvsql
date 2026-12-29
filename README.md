@@ -158,7 +158,7 @@ These get you started:
 | Sidebar, results  | `/`                          | search; `n` and `N` go to the next and previous match |
 | Results           | `enter`                      | show the whole row; `h` and `l` go to the next ones  |
 |                   | `g d`                        | go to the row that a foreign key refers to           |
-|                   | `esc` or `q`                 | go back one step                                     |
+|                   | `esc`, `q` or `ctrl+o`       | go back one step                                     |
 |                   | `y c`                        | copy the value                                       |
 |                   | `y j`                        | copy the row as JSON                                 |
 |                   | `y v`                        | copy the row as CSV; `y V` adds the column names     |

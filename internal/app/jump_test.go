@@ -228,3 +228,24 @@ func TestJumpsAboveAnOverview(t *testing.T) {
 		t.Errorf("two steps back: %d, overview %v", state.Run.ID, state.Batch.Shown)
 	}
 }
+
+// ctrl+o is Vim's key for the way back. The editor keeps its own.
+func TestCtrlOGoesBack(t *testing.T) {
+	jumped, _ := play(inRows(), append(keys("l g d"), QueryFinished{ID: 2, Result: aRow()}))
+	about, _ := play(browsing(), append(keys("j j I"), Inspected{ID: 1, About: related()}))
+	list := inRows()
+	list.Profiles = slices.Clone(list.Profiles)
+	list.Profiles[0].History, list.HistoryDir = true, "/h"
+	list, _ = play(list, keys("g l"))
+	whole, _ := play(jumped, keys("enter"))
+	for name, state := range map[string]State{"a jump": jumped, "a look": inRows(), "about": about, "a list": list, "a whole row": whole} {
+		back, _ := play(state, keys("ctrl+o"))
+		if want, _ := play(state, keys("esc")); !reflect.DeepEqual(back, want) || reflect.DeepEqual(back, state) {
+			t.Errorf("%s: at %d, focus %s", name, back.Run.ID, back.Focus)
+		}
+	}
+	editing, _ := play(jumped, keys("ctrl+w k"))
+	if after, effects := play(editing, keys("ctrl+o")); len(only[SendKeys](effects)) != 1 || after.Run.ID != 2 {
+		t.Errorf("in the editor: %v", effects)
+	}
+}

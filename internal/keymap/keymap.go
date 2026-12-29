@@ -304,7 +304,7 @@ var Default = []Binding{
 	{In: []Context{Routine}, Keys: []string{"s", "enter"}, Action: ShowDefinition, Help: "definition", Hint: true},
 	// In a grid there is nothing to go back to, but this is where people look.
 	{In: []Context{Grid, List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back"},
-	{In: []Context{Looking, Referring, History, Saved, Detail, Linked}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back", Hint: true},
+	{In: []Context{Looking, Referring, History, Saved, Detail, Linked}, Keys: []string{"esc", "q", "ctrl+o"}, Action: CloseDetail, Help: "back", Hint: true},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
 	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: editor},
@@ -353,7 +353,7 @@ var Default = []Binding{
 	{In: []Context{History, Saved}, Keys: []string{"s"}, Action: SaveEntry, Help: "save as", Hint: true},
 	{In: []Context{Saved}, Keys: []string{"D"}, Action: DeleteQuery, Help: "delete", Hint: true},
 	{In: []Context{Overview}, Keys: []string{"enter"}, Action: OpenStatement, Help: "its result", Hint: true},
-	{In: []Context{Record}, Keys: []string{"esc", "q"}, Action: CloseRecord, Help: "back to table", Hint: true},
+	{In: []Context{Record}, Keys: []string{"esc", "q", "ctrl+o"}, Action: CloseRecord, Help: "back to table", Hint: true},
 	{In: []Context{Record}, Keys: []string{"h", "left"}, Action: PreviousRow, Help: "other rows", Hint: true},
 	{In: []Context{Record}, Keys: []string{"l", "right"}, Action: NextRow, Help: "other rows", Hint: true},
 	{In: tables, Keys: []string{"h", "left"}, Action: PreviousColumn, Help: "left, right"},
