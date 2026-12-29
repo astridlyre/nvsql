@@ -23,7 +23,7 @@ var copies = map[keymap.Action]func(Run) Copy{
 
 // NeedsRows says whether an action does something with the rows of a result.
 func NeedsRows(action keymap.Action) bool {
-	return copies[action] != nil || exports[action] != "" || action == keymap.OpenRecord
+	return copies[action] != nil || exports[action] != "" || action == keymap.OpenRecord || action == keymap.PutStatement || action == keymap.PutBlock
 }
 
 // copyValue takes the selected value whole, though the pane may show only the

@@ -1,24 +1,24 @@
 
-  Everywhere                 Results                 Connections
-  ctrl+c          cancel     enter  whole row        enter   connect
-  ctrl+w h/j/k/l  move       h/l    left, right      ctrl+c  stop
-  ctrl+w p        back       0/$    first, last      esc     back to results
-  ctrl+w ?        all keys   y c    copy value       ctrl+l  refresh names
-                             y j    copy as JSON
-  Outside the query          y v    copy as CSV      Tables
-  ctrl+w o  zoom             y V    CSV with names   enter/l/h  open, close
-  ctrl+w q  hide             e j    export JSON      p          first rows
-  :         command line     e v    export CSV       i          indexes
-  ctrl+q    quit                                     s          create table
-                             Several statements      ctrl+l     refresh names
-  Lists and results          enter  its result
-  j/k            down, up                            Procedures, events
-  g g            first       Whole row               s  definition
-  G              last        esc  back
-  /              search      h/l  other rows         Query
-  n/N            matches                             enter    run
-  ctrl+d/ctrl+u  half page   While a query runs      gK       explain
-                             ctrl+c  cancel          g enter  run and explain
-  Definition
-  q  close
+  Everywhere                 Results                  Connections
+  g l             history    enter  whole row         enter   connect
+  ctrl+c          cancel     h/l    left, right       ctrl+c  stop
+  ctrl+w h/j/k/l  move       0/$    first, last
+  ctrl+w p        back       y c    copy value        Tables
+  ctrl+w ?        all keys   y j    copy as JSON      enter/l/h  open, close
+                             y v    copy as CSV       p          first rows
+  Outside the query          y V    CSV with names    i          indexes
+  ctrl+w o  zoom             e j    export JSON       s          create table
+  ctrl+w q  hide             e v    export CSV        ctrl+l     refresh names
+  :         command line
+  ctrl+q    quit             Several statements       Procedures, events
+                             enter  its result        s  definition
+  Lists and results
+  j/k            down, up    History                  Query
+  g g            first       esc    back to results   enter    run
+  G              last        enter  put in query      gK       explain
+  /              search      P      put its block     g enter  run and explain
+  n/N            matches
+  ctrl+d/ctrl+u  half page   Whole row                Definition
+                             esc  back                q  close
+                             h/l  other rows
  no connection   any key closes this

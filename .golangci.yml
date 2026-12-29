@@ -40,6 +40,8 @@ linters:
               desc: pure packages must not import the shell
             - pkg: flat9.dev/nvsql/internal/logfile
               desc: pure packages must not import the shell
+            - pkg: flat9.dev/nvsql/internal/history
+              desc: pure packages must not import the shell
             - pkg: flat9.dev/nvsql/internal/files
               desc: pure packages must not import the shell
             - pkg: flat9.dev/nvsql/internal/setup

@@ -35,8 +35,10 @@ const openCommandLine = `<C-\><C-n>:`
 
 // Update returns the next state and the effects to run. It is pure: state is
 // passed by value, so the caller's copy never changes.
-func Update(state State, event Event) (State, []Effect) {
-	state, effects := handle(state, event)
+func Update(before State, event Event) (State, []Effect) {
+	state, effects := handle(before, event)
+	exiting := slices.ContainsFunc(effects, func(e Effect) bool { return e == Effect(Exit{}) })
+	effects = append(remember(before, state, exiting), effects...)
 	if state.Search.Open && state.Focus != state.Search.Pane {
 		state.Search.Open = false // it has nothing to move any more
 	}
@@ -70,6 +72,12 @@ func handle(state State, event Event) (State, []Effect) {
 		}
 	case EditorSplitsChanged:
 		state.Editor.Splits = event.Directions
+	case HistoryRequested:
+		return openHistory(state)
+	case HistoryLoaded:
+		return historyLoaded(state, event), nil
+	case NotRemembered:
+		state.Notice = "Not in the history. " + event.Problem
 	case SchemaLoaded:
 		return schemaLoaded(state, event), nil
 	case SchemaFailed:
@@ -255,6 +263,8 @@ func KeyContext(state State) keymap.Context {
 		return keymap.List
 	case state.Focus == Results && InRecord(state):
 		return keymap.Record
+	case state.Focus == Results && state.Detail.Open && state.Detail.History:
+		return keymap.History
 	case state.Focus == Results && state.Detail.Open:
 		return keymap.Detail
 	case state.Focus == Results && state.Batch.Shown:
@@ -367,6 +377,12 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		return searchAgain(state, 1), nil
 	case keymap.FindPrevious:
 		return searchAgain(state, -1), nil
+	case keymap.ShowHistory:
+		return openHistory(state)
+	case keymap.PutStatement:
+		return putEntry(state, false)
+	case keymap.PutBlock:
+		return putEntry(state, true)
 	case keymap.OpenStatement:
 		return openStatement(state)
 	case keymap.OpenRecord:

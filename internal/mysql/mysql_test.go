@@ -532,3 +532,25 @@ INSERT INTO NAME VALUES (6,1);
 		}
 	}
 }
+
+// The history must not keep these.
+func TestStatementsWithPasswords(t *testing.T) {
+	for statement, want := range map[string]bool{
+		"CREATE USER 'a'@'%' IDENTIFIED BY 'x'":                             true,
+		"create user a identified with caching_sha2_password by \"x\"":      true,
+		"ALTER USER USER() IDENTIFIED BY 'x' REPLACE 'y'":                   true,
+		"SET PASSWORD FOR a = 'x'":                                          true,
+		"CHANGE REPLICATION SOURCE TO SOURCE_USER='a', SOURCE_PASSWORD='x'": true,
+		"START REPLICA USER='a' PASSWORD='x'":                               true,
+		"CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (PASSWORD 'x')": true,
+		"/*!50003 CREATE USER a IDENTIFIED BY 'x' */":                       true,
+		"insert into users (name, password_hash) values ('a', 'x')":         true,
+		"select aes_decrypt(card, 'key') from cards":                        true,
+		"select id, password from users where id = 7":                       false,
+		"select * from orders where state = 'open' /* the big ones */":      false,
+	} {
+		if got := sqltext.Secret(statement, syntax); got != want {
+			t.Errorf("%s: %v", statement, got)
+		}
+	}
+}

@@ -59,6 +59,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
 | `internal/clipboard` | shell | Puts text on the desktop's clipboard |
 | `internal/files` | shell | Lists folders, writes files that are complete or not there |
+| `internal/history` | shell | Keeps what ran in files |
 | `internal/logfile` | shell | Opens the log file |
 | `internal/app` | pure | State, events, effects, `Update`, pane layout |
 | `internal/cli` | pure | Options table, argument parsing, usage text |
@@ -129,6 +130,13 @@ Create a package only when a test needs it.
 - MySQL sends this with every answer, but the driver keeps it in a private field, which `mysql/transaction.go` reads. The contract suite notices if an update of the driver moves it.
 - Whatever ends the session on the user's wish goes through `leave`, which asks first, whatever `prompt_for_mutations` is. After `:q` Neovim is gone before we can ask, so a no starts it again.
 - The status line shows `◆ in transaction`, in the role `Notice`.
+
+### History
+- `remember` in `app/history.go` compares the states before and after every event. So whatever ends a run is noticed, also switching or quitting, and new ways need no code. What nvsql runs by itself, such as a look into a table, has a `Title` and isn't kept.
+- It is the only place where SQL goes to disk without the user writing it there. `sqltext.Secret` decides what is left out, by the words in `Syntax.Secret`; when in doubt it is left out, and so is the message of its failure.
+- A batch keeps its statements together (`Entry.Batch`), also those that never ran. Two nvsqls may write at once, so its entries need not be next to each other in the file.
+- `enter` only puts text into the editor (`PutText`). It never runs anything.
+- The shell writes in order and in the background, and finishes before nvsql quits.
 
 ### Explain
 - Keys with `K` only look, keys with `Enter` run something. Keep it that way.
@@ -212,7 +220,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 
 ## Product rules
 - Keys follow Neovim idioms. Don't invent bindings where Vim already has one.
-- Passwords live only in the OS keyring, never in config, logs or error messages. Don't log key presses or SQL text.
+- Passwords live only in the OS keyring, never in config, logs or error messages. Don't log key presses or SQL text. Only the history holds SQL, and `history = false` turns it off.
 - Never re-run a query automatically after a reconnect; it may have changed data.
 - v1 has no cell editing. What may change something asks first, unless `prompt_for_mutations = false`.
 - Neovim runs the built-in `config.lua` unless `editor.config` is set, which replaces it entirely.

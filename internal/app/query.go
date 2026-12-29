@@ -1,8 +1,6 @@
 package app
 
 import (
-	"net/url"
-	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
@@ -250,7 +248,7 @@ func openQueries(state State) []Effect {
 	if state.QueryDir == "" || state.Connection.ID == 0 || state.Editor.Status != EditorRunning {
 		return nil
 	}
-	profile := currentProfile(state)
-	name := url.PathEscape(profile.Name) + ".sql" // a name may contain slashes
-	return []Effect{OpenQueries{Path: filepath.Join(state.QueryDir, name), Adapter: profile.Adapter}}
+	return []Effect{OpenQueries{Path: queriesPath(state), Adapter: currentProfile(state).Adapter}}
 }
+
+func queriesPath(state State) string { return fileFor(state, state.QueryDir, ".sql") }

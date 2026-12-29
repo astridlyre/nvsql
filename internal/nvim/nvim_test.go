@@ -69,6 +69,7 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 			defer s.mu.Unlock()
 			s.reading = reading
 		},
+		History: func() { s.runs <- "history" },
 		Closed: func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()

@@ -43,8 +43,8 @@ func TestParse(t *testing.T) {
 		PromptForMutations: true,
 		Editor:             Editor{Config: "~/init.lua"},
 		Profiles: []Profile{
-			{Name: "work db", Adapter: "server", Password: true, Fields: map[string]string{"host": "127.0.0.1", "port": "3307", "user": "me", "tls": "off"}, CountRows: true},
-			{Name: "local", Adapter: "file", Fields: map[string]string{"path": "/tmp/x.db"}, CountRows: true},
+			{Name: "work db", Adapter: "server", Password: true, Fields: map[string]string{"host": "127.0.0.1", "port": "3307", "user": "me", "tls": "off"}, CountRows: true, History: true},
+			{Name: "local", Adapter: "file", Fields: map[string]string{"path": "/tmp/x.db"}, CountRows: true, History: true},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -66,25 +66,26 @@ func TestPromptForMutations(t *testing.T) {
 }
 
 // A connection follows the top of the file unless it says otherwise.
-func TestCountRows(t *testing.T) {
+func TestSwitchesOfAConnection(t *testing.T) {
 	const connection = "[[connections]]\nname = \"work\"\nadapter = \"file\"\npath = \"x\"\n"
-	for text, want := range map[string]bool{
-		connection:                                                true,
-		connection + "count_rows = false":                         false,
-		"count_rows = false\n" + connection:                       false,
-		"count_rows = false\n" + connection + "count_rows = true": true,
-		"count_rows = true\n" + connection + "count_rows = false": false,
+	for key, read := range map[string]func(Profile) bool{
+		"count_rows": func(p Profile) bool { return p.CountRows },
+		"history":    func(p Profile) bool { return p.History },
 	} {
-		if got, err := Parse([]byte(text), adapters); err != nil || got.Profiles[0].CountRows != want {
-			t.Errorf("%q: %+v, %v", text, got.Profiles, err)
+		on, off := key+" = true\n", key+" = false\n"
+		for text, want := range map[string]bool{
+			connection: true, connection + off: false, off + connection: false, off + connection + on: true, on + connection + off: false,
+		} {
+			if got, err := Parse([]byte(text), adapters); err != nil || read(got.Profiles[0]) != want {
+				t.Errorf("%q: %+v, %v", text, got.Profiles, err)
+			}
 		}
-	}
-	for text, want := range map[string]string{
-		`count_rows = "no"`:           "count_rows must be true or false",
-		connection + "count_rows = 0": `"work": count_rows must be true or false`,
-	} {
-		if _, err := Parse([]byte(text), adapters); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%q: %v", text, err)
+		for text, want := range map[string]string{
+			key + ` = "no"`: key + " must be true or false", connection + key + " = 0": `"work": ` + key + " must be true or false",
+		} {
+			if _, err := Parse([]byte(text), adapters); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%q: %v", text, err)
+			}
 		}
 	}
 }
@@ -220,6 +221,17 @@ func TestQueryDir(t *testing.T) {
 		{"/data", "/home/me", "/data/nvsql/queries"}, {"", "/home/me", "/home/me/.local/share/nvsql/queries"}, {"relative", "/home/me", "/home/me/.local/share/nvsql/queries"}, {"", "", ""},
 	} {
 		got, err := QueryDir(func(key string) string { return map[string]string{"XDG_DATA_HOME": tt.data, "HOME": tt.home}[key] })
+		if got != tt.want || (err == nil) != (tt.want != "") {
+			t.Errorf("%+v: %q, %v", tt, got, err)
+		}
+	}
+}
+
+func TestHistoryDir(t *testing.T) {
+	for _, tt := range []struct{ state, home, want string }{
+		{"/state", "/home/me", "/state/nvsql/history"}, {"relative", "/home/me", "/home/me/.local/state/nvsql/history"}, {"", "", ""},
+	} {
+		got, err := HistoryDir(func(key string) string { return map[string]string{"XDG_STATE_HOME": tt.state, "HOME": tt.home}[key] })
 		if got != tt.want || (err == nil) != (tt.want != "") {
 			t.Errorf("%+v: %q, %v", tt, got, err)
 		}

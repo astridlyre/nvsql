@@ -1,0 +1,20 @@
+                       │
+ Connections           │
+ ● work                │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       ├─ history ──────────────────────────────────────────────
+                       │      when               statement                      
+                       │      2026-05-03 12:00   select * from customers where i
+                       │  ┌   11:00:00           begin
+                       │  │   11:00:00           left out, may contain a passwor
+                       │  └   11:00:00           commit
+                       │      11:59:00           delete from customers
+ work   row 5 of 5   esc back to results   enter put in query     ctrl+w ? keys

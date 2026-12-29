@@ -358,4 +358,47 @@ vim.api.nvim_create_autocmd('BufEnter', {
   callback = function() created = nil end,
 })
 
-package.loaded['nvsql'] = { open = open, mark = mark, note = note }
+vim.keymap.set('n', 'gl', function()
+  if vim.fn.getcmdwintype() ~= '' then
+    return 'gl'
+  end
+  vim.rpcnotify(channel, 'nvsql_history')
+  return '<Ignore>'
+end, { expr = true, desc = 'Show the history' })
+
+local function writable()
+  return vim.bo.buftype == '' and vim.bo.modifiable and not vim.bo.readonly
+end
+
+-- Adds text below everything else, as one change, and puts the cursor on it.
+local function put(path, adapter, text)
+  if vim.fn.getcmdwintype() ~= '' then
+    vim.cmd('quit') -- nothing else can be opened from there
+  end
+  if not writable() then
+    for _, window in ipairs(vim.api.nvim_list_wins()) do
+      if stamps[vim.api.nvim_win_get_buf(window)] then
+        vim.api.nvim_set_current_win(window)
+      end
+    end
+    if not writable() then
+      vim.cmd('new') -- what is there stays in sight
+      open(path, adapter)
+    end
+  end
+  local buffer = vim.api.nvim_get_current_buf()
+  local last = vim.api.nvim_buf_line_count(buffer)
+  while last > 0 and vim.api.nvim_buf_get_lines(buffer, last - 1, last, true)[1]:find('^%s*$') do
+    last = last - 1
+  end
+  local lines = vim.split((text:gsub('\n$', '')), '\n')
+  if last > 0 then
+    table.insert(lines, 1, '') -- apart from what is above
+  end
+  vim.api.nvim_buf_set_lines(buffer, last, -1, true, lines)
+  vim.cmd("normal! m'") -- ctrl+o leads back
+  vim.api.nvim_win_set_cursor(0, { last > 0 and last + 2 or 1, 0 })
+  save(buffer)
+end
+
+package.loaded['nvsql'] = { open = open, mark = mark, note = note, put = put }

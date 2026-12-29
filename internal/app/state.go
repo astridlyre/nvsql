@@ -46,16 +46,17 @@ type State struct {
 	Schema  db.Schema // of the current connection; empty until it is loaded
 	Listing bool      // it is being loaded
 
-	QueryDir string // where each connection's queries are kept
-	Run      Run
-	Behind   Run   // the result that a look into a table covers
-	Batch    Batch // of which Run is one, if there is any
-	Runs     int   // so far; the number is the ID of the last
-	Detail   Detail
-	Record   Record // of either
-	Search   Search
-	Asked    Question
-	Notice   string // shown until the next key press
+	QueryDir   string // where each connection's queries are kept
+	HistoryDir string // and what ran on it
+	Run        Run
+	Behind     Run   // the result that a look into a table covers
+	Batch      Batch // of which Run is one, if there is any
+	Runs       int   // so far; the number is the ID of the last
+	Detail     Detail
+	Record     Record // of either
+	Search     Search
+	Asked      Question
+	Notice     string // shown until the next key press
 
 	PromptForMutations bool // ask before running what may change something
 	Confirmation       Confirmation

@@ -88,6 +88,27 @@ type Inspect struct {
 	Aspect     Aspect
 }
 
+// Remember adds to the history of a connection. The shell fills in the time, and
+// a name for a group, which is a number of this session or 0.
+type Remember struct {
+	Path    string
+	Group   int
+	Entries []Entry
+}
+
+// LoadHistory answers with HistoryLoaded.
+type LoadHistory struct {
+	ID   int
+	Path string
+}
+
+// PutText adds text at the end of what the user is editing, or of the queries if
+// that can't be changed.
+type PutText struct {
+	Path, Adapter string // of the queries
+	Text          string
+}
+
 // NoteOutcome shows in Neovim, behind a statement, what came of it, if the
 // statement is still at its place.
 type NoteOutcome struct {
@@ -196,6 +217,9 @@ func (LoadSchema) isEffect()       {}
 func (ShowDefinition) isEffect()   {}
 func (MarkMistake) isEffect()      {}
 func (NoteOutcome) isEffect()      {}
+func (Remember) isEffect()         {}
+func (LoadHistory) isEffect()      {}
+func (PutText) isEffect()          {}
 func (Inspect) isEffect()          {}
 func (Explain) isEffect()          {}
 func (CancelExplain) isEffect()    {}

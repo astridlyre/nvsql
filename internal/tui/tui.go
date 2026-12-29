@@ -41,7 +41,7 @@ type PasswordFinder interface {
 // Run shows the app until the user quits or ctx is cancelled.
 func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
 	config.Groups = state.Theme.Groups()
-	sh := &shell{config: config, cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, jobs: map[slot]*job{}, stopLoading: func() {}, stopInspecting: map[app.Aspect]context.CancelFunc{}}
+	sh := &shell{config: config, started: time.Now(), cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, jobs: map[slot]*job{}, stopLoading: func() {}, stopInspecting: map[app.Aspect]context.CancelFunc{}}
 	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
 	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
 	sh.send = func(event app.Event) { program.Send(event) }
@@ -128,6 +128,8 @@ type shell struct {
 	jobs     map[slot]*job // the last of each
 	setups   setups        // the commands behind the connections
 
+	started        time.Time                         // tells our groups in the history from others
+	remembering    chan struct{}                     // closed once the history is written
 	copying        chan struct{}                     // closed once the last copy is done
 	stopLoading    func()                            // ends the last loading of a schema
 	stopInspecting map[app.Aspect]context.CancelFunc // gives up on the last question about a table
@@ -182,6 +184,15 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.OpenQueries:
 		s.log(effect)
 		s.editor.OpenQueries(effect.Path, effect.Adapter)
+	case app.Remember:
+		s.log(effect)
+		s.remember(effect)
+	case app.LoadHistory:
+		s.log(effect)
+		return s.loadHistory(effect)
+	case app.PutText:
+		s.log(effect)
+		s.editor.Put(effect.Path, effect.Adapter, effect.Text)
 	case app.NoteOutcome:
 		s.log(effect)
 		s.editor.NoteOutcome(effect.Place.Buffer, effect.Place.At, effect.Statement, effect.Text)
@@ -236,6 +247,7 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		},
 		Splits:  func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
 		Reading: func(reading bool) { s.send(app.EditorReading{Reading: reading}) },
+		History: func() { s.send(app.HistoryRequested{}) },
 		Closed:  func() { s.send(app.DefinitionClosed{}) },
 		Colors:  func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
 		Complete: func(id int, text string, cursor int) {
@@ -270,4 +282,5 @@ func (s *shell) close() {
 		s.editor.Close()
 	}
 	s.closeConnections()
+	s.finishHistory()
 }

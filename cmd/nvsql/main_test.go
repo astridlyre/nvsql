@@ -113,6 +113,9 @@ func TestStartsWithTheConfig(t *testing.T) {
 	if want := "/home/me/.local/share/nvsql/queries"; f.started.QueryDir != want {
 		t.Errorf("queries in %q, want %q", f.started.QueryDir, want)
 	}
+	if want := "/home/me/.local/state/nvsql/history"; f.started.HistoryDir != want {
+		t.Errorf("history in %q, want %q", f.started.HistoryDir, want)
+	}
 	if want := []string{"nvim", "--embed", "-u", "/home/me/init.lua"}; !reflect.DeepEqual(f.editor, want) {
 		t.Errorf("editor = %q, want %q", f.editor, want)
 	}

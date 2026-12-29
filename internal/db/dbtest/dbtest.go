@@ -66,7 +66,7 @@ func Describes(t *testing.T, adapter db.Adapter) {
 		t.Errorf("name %q should be lower case and not empty", description.Name)
 	}
 	// These have a meaning of their own in the config file.
-	seen := []string{"name", "adapter", "password", "setup", "setup_timeout", "auto_reconnect", "count_rows"}
+	seen := []string{"name", "adapter", "password", "setup", "setup_timeout", "auto_reconnect", "count_rows", "history"}
 	for _, name := range []string{description.Host, description.Port} {
 		if name != "" && !slices.ContainsFunc(description.Fields, func(f db.Field) bool { return f.Name == name }) {
 			t.Errorf("the address needs a field %q, which doesn't exist", name)

@@ -140,6 +140,7 @@ These get you started:
 | Where             | Key                          | Does                                                 |
 | ----------------- | ---------------------------- | ---------------------------------------------------- |
 | Everywhere        | `ctrl+w` and `h` `j` `k` `l` | go to another pane                                   |
+|                   | `g` `l`                      | list what you ran; `enter` puts it in the query pane |
 |                   | `ctrl+w p`                   | go back to the pane before                           |
 | Query             | `enter`                      | run the statement under the cursor, or the selection |
 |                   | `gK`                         | show the plan of that statement, without running it  |
@@ -249,6 +250,13 @@ refused, and SQLite can't do this.
 - On a server with more than 200,000 columns not all tables are listed, and the
   sidebar says so. Your current database comes first: `use` another one and press
   `ctrl+l` in the sidebar to see its tables.
+- `g` `l` lists what you ran on this connection, also in earlier sessions. `enter`
+  puts a statement below your queries and doesn't run it; `P` does so with everything
+  that ran together. `/` searches. The history is in `~/.local/state/nvsql/history`,
+  where only you can read it. A statement that may contain a password is left out,
+  but other values in your SQL are kept: `history = false` turns it off, at the top
+  of the config or for a single connection. What is already there stays until you
+  delete the file.
 - An export has all rows. To get them it runs the statement again, but never one
   that may change something: then you get the rows you see.
 - Copying uses `wl-copy`, `xclip`, `xsel` or `pbcopy`. Without one, for example

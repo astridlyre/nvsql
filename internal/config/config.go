@@ -48,6 +48,8 @@ type Profile struct {
 	Syntax   sqltext.Syntax    // how the adapter writes SQL
 	// CountRows finds out how many rows there are if a result was cut off.
 	CountRows bool
+	// History keeps what ran in a file.
+	History bool
 	// AutoReconnect connects again as soon as the connection is lost, instead of
 	// at the next query.
 	AutoReconnect bool
@@ -84,6 +86,18 @@ func QueryDir(getenv func(string) string) (string, error) {
 		return filepath.Join(home, ".local", "share", "nvsql", "queries"), nil
 	}
 	return "", errors.New("find queries: neither XDG_DATA_HOME nor HOME is set")
+}
+
+// HistoryDir returns where the history of each connection is kept, following the
+// XDG rules.
+func HistoryDir(getenv func(string) string) (string, error) {
+	if dir := getenv("XDG_STATE_HOME"); filepath.IsAbs(dir) {
+		return filepath.Join(dir, "nvsql", "history"), nil
+	}
+	if home := getenv("HOME"); home != "" {
+		return filepath.Join(home, ".local", "state", "nvsql", "history"), nil
+	}
+	return "", errors.New("find history: neither XDG_STATE_HOME nor HOME is set")
 }
 
 // ThemePath returns where the theme file is. A relative path starts from the
@@ -124,7 +138,7 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 	var top map[string]any
 	_ = toml.Unmarshal(text, &top) // it was fine a moment ago
 
-	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "count_rows", "auto_reconnect", "editor", "connections")
+	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "count_rows", "history", "auto_reconnect", "editor", "connections")
 	errs = append(errs, unknownKeys("editor: ", file.Editor, "config")...)
 	editor, err := toText(file.Editor["config"])
 	if err != nil {
@@ -145,6 +159,9 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 		errs = append(errs, err)
 	}
 
+	if defaults.History, err = toBool(top, "history", true); err != nil {
+		errs = append(errs, err)
+	}
 	if defaults.AutoReconnect, err = toBool(top, "auto_reconnect", false); err != nil {
 		errs = append(errs, err)
 	}
@@ -197,6 +214,9 @@ func parseProfile(settings map[string]any, defaults Profile, adapters []db.Descr
 	if profile.CountRows, err = toBool(settings, "count_rows", defaults.CountRows); err != nil {
 		errs = append(errs, err)
 	}
+	if profile.History, err = toBool(settings, "history", defaults.History); err != nil {
+		errs = append(errs, err)
+	}
 	if profile.AutoReconnect, err = toBool(settings, "auto_reconnect", defaults.AutoReconnect); err != nil {
 		errs = append(errs, err)
 	}
@@ -222,7 +242,7 @@ func parseProfile(settings map[string]any, defaults Profile, adapters []db.Descr
 	adapter := adapters[i]
 	profile.Password, profile.Syntax = adapter.Password, adapter.Syntax
 
-	known := []string{"name", "adapter", "password", "count_rows", "auto_reconnect", "setup", "setup_timeout"}
+	known := []string{"name", "adapter", "password", "count_rows", "history", "auto_reconnect", "setup", "setup_timeout"}
 	profile.Fields = make(map[string]string, len(adapter.Fields))
 	for _, field := range adapter.Fields {
 		known = append(known, field.Name)

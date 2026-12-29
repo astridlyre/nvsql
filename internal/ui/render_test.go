@@ -37,6 +37,7 @@ func TestRenderGolden(t *testing.T) {
 		{golden: "results", state: app.State{Width: 80, Height: 20, Focus: app.Results,
 			Profiles: []config.Profile{{Name: "work"}}, Connection: app.Connection{Status: app.Connected},
 			Run: app.Run{Status: app.Succeeded, Profile: "work", Took: 1234567890, Result: people, Widths: []int{2, 4, 4}, Row: 1}}},
+		{golden: "history", state: pastState()},
 		{golden: "record", state: wholeRow(80, 16)},
 		{golden: "working", state: working(app.Results)},
 		{golden: "tree", state: treeState()},
@@ -317,4 +318,19 @@ func BenchmarkRenderManyTables(b *testing.B) {
 		state, _ = app.Update(state, app.EditorRedrew{})
 		_ = Render(state)
 	}
+}
+
+// pastState shows the history of a connection.
+func pastState() app.State {
+	noon := time.Date(2026, 5, 4, 12, 0, 0, 0, time.UTC)
+	state := app.State{Width: 80, Height: 20, Focus: app.Query, HistoryDir: "/h", Connection: app.Connection{ID: 1, Status: app.Connected}, Profiles: []config.Profile{{Name: "work", History: true}}}
+	state, _ = app.Update(state, app.HistoryRequested{})
+	state, _ = app.Update(state, app.HistoryLoaded{ID: 1, Now: noon, Entries: []app.Entry{
+		{When: noon.AddDate(0, 0, -1), Statement: "select *\nfrom customers\nwhere id = 7", Outcome: "1 row", Took: 3 * time.Millisecond, Database: "shop"},
+		{When: noon.Add(-time.Hour), Statement: "begin", Outcome: "done", Batch: "a"},
+		{When: noon.Add(-time.Hour), LeftOut: "may contain a password", Outcome: "failed", Batch: "a"},
+		{When: noon.Add(-time.Hour), Statement: "commit", Outcome: "not run", Batch: "a"},
+		{When: noon.Add(-time.Minute), Statement: "delete from customers", Outcome: "failed: Table 'x' doesn't exist"},
+	}})
+	return state
 }

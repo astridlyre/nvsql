@@ -30,7 +30,11 @@ type Detail struct {
 	Open  bool
 	Title string
 	From  Pane // where the user asked for it
+	Hid   bool // the results were out of sight before
 	Run   Run
+
+	History bool    // it is the history
+	Entries []Entry // of it, one for each row
 }
 
 // Shown returns what is in the results pane.
@@ -129,6 +133,8 @@ func closeDetail(state State) (State, []Effect) {
 		return closeStatement(state), nil
 	case !state.Detail.Open:
 		return state, nil
+	case state.Detail.History:
+		return closeHistory(state), nil
 	}
 	state, effects := stopPlanning(state)
 	state.Detail.Open = false

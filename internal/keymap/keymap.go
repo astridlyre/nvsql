@@ -18,6 +18,8 @@ const (
 	Waiting Context = "waiting"
 	// Overview is the table of statements that ran together.
 	Overview Context = "overview"
+	// History is the list of what ran before.
+	History Context = "history"
 	// Detail is the same pane while it shows something about a table.
 	Detail Context = "detail"
 	// List is the sidebar, at a connection to choose.
@@ -86,6 +88,9 @@ const (
 	ShowIndexes      Action = "show indexes"
 	ShowDefinition   Action = "show definition"
 	CloseDetail      Action = "close detail"
+	ShowHistory      Action = "show history"
+	PutStatement     Action = "put statement"
+	PutBlock         Action = "put block"
 	OpenStatement    Action = "open statement"
 	OpenRecord       Action = "open record"
 	CloseRecord      Action = "close record"
@@ -142,8 +147,8 @@ type Binding struct {
 	Keys   []string
 	Action Action
 	Help   string
-	Hint   bool // worth showing all the time
-	Inside bool // Neovim gets the keys and acts on them; we only describe them
+	Hint   bool      // worth showing all the time
+	Inside []Context // where Neovim gets the keys and acts on them; we only describe them
 }
 
 // Entry describes one or more bindings that belong together.
@@ -175,10 +180,15 @@ func Next(bindings []Binding, in Context, pending string) []Entry {
 // it shows them itself.
 func Guide(bindings []Binding) []Section {
 	groups := make([][]group, len(sections))
+	told := map[Entry]bool{} // once is enough
 	for _, binding := range bindings {
+		entry := Entry{Keys: binding.Keys[0], Help: binding.Help}
+		if told[entry] {
+			continue
+		}
 		for i, section := range sections {
 			if !slices.ContainsFunc(section.in, func(in Context) bool { return !binding.appliesIn(in) }) {
-				groups[i] = addBinding(groups[i], binding)
+				groups[i], told[entry] = addBinding(groups[i], binding), true
 				break
 			}
 		}
@@ -201,15 +211,15 @@ var sections = []struct {
 	{"Everywhere", []Context{Grid, Query}},
 	{"Outside the query", []Context{Grid, Waiting, List}},
 	{"Lists and results", []Context{Grid, List}},
-	{"Definition", []Context{Reading}},
 	{"Results", []Context{Grid}},
 	{"Several statements", []Context{Overview}},
+	{"History", []Context{History}},
 	{"Whole row", []Context{Record}},
-	{"While a query runs", []Context{Waiting}},
 	{"Connections", []Context{List}},
 	{"Tables", []Context{Table}},
 	{"Procedures, events", []Context{Routine}},
 	{"Query", []Context{Query}},
+	{"Definition", []Context{Reading}},
 }
 
 // group collects the keys that share a prefix and a description.
@@ -244,21 +254,23 @@ func entries(groups []group, separator string) []Entry {
 
 var (
 	// panels are the panes outside the editor.
-	panels = []Context{Grid, Looking, Overview, Detail, Record, Waiting, List, Branch, Table, Routine}
+	panels = []Context{Grid, Looking, Overview, History, Detail, Record, Waiting, List, Branch, Table, Routine}
 	// lists are the panes with something to move through.
-	lists = []Context{List, Branch, Table, Routine, Grid, Looking, Overview, Detail, Record}
+	lists = []Context{List, Branch, Table, Routine, Grid, Looking, Overview, History, Detail, Record}
 	// tables are the panes with columns.
-	tables = []Context{Grid, Looking, Overview, Detail}
+	tables = []Context{Grid, Looking, Overview, History, Detail}
 	// rows are the panes with rows of a table.
-	rows = []Context{Grid, Looking, Overview, Detail, Record}
+	rows = []Context{Grid, Looking, Overview, History, Detail, Record}
 	// tree is the sidebar, below a connection.
 	tree = []Context{Branch, Table, Routine}
 	// nodes is the part of it that opens and closes.
 	nodes = []Context{Branch, Table}
+	// editor is where the keys go to Neovim.
+	editor = []Context{Query, Reading}
 	// typing are the prompts with a cursor.
 	typing = []Context{Naming, Searching}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Looking, Overview, Detail, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
+	moving = []Context{Grid, Looking, Overview, History, Detail, Record, Waiting, List, Branch, Table, Routine, Query, Reading, Stopped}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
@@ -273,16 +285,17 @@ var Default = []Binding{
 	{In: []Context{Table}, Keys: []string{"i"}, Action: ShowIndexes, Help: "indexes", Hint: true},
 	{In: []Context{Table}, Keys: []string{"s"}, Action: ShowDefinition, Help: "create table", Hint: true},
 	{In: []Context{Routine}, Keys: []string{"s", "enter"}, Action: ShowDefinition, Help: "definition", Hint: true},
-	{In: []Context{Looking, Detail}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back to results", Hint: true},
+	{In: []Context{Looking, History, Detail}, Keys: []string{"esc", "q"}, Action: CloseDetail, Help: "back to results", Hint: true},
 	{In: []Context{List, Branch, Table, Routine}, Keys: []string{"esc"}, Action: CloseDetail, Help: "back to results"},
 	{In: []Context{Table, Routine}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names"},
 	{In: []Context{List, Branch}, Keys: []string{"ctrl+l"}, Action: Refresh, Help: "refresh names", Hint: true},
-	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: true},
-	{In: []Context{Query}, Keys: []string{"gK"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: true},
-	{In: []Context{Query}, Keys: []string{"g enter"}, Action: MeasureStatement, Help: "run and explain", Inside: true},
-	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: true},
+	{In: []Context{Query}, Keys: []string{"enter"}, Action: RunStatement, Help: "run", Hint: true, Inside: editor},
+	{In: []Context{Query}, Keys: []string{"gK"}, Action: ExplainStatement, Help: "explain", Hint: true, Inside: editor},
+	{In: moving, Keys: []string{"g l"}, Action: ShowHistory, Help: "history", Inside: editor},
+	{In: []Context{Query}, Keys: []string{"g enter"}, Action: MeasureStatement, Help: "run and explain", Inside: editor},
+	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: editor},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
-	{In: []Context{Query, Reading, Grid, Looking, Overview, Detail, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query, Reading, Grid, Looking, Overview, History, Detail, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"backspace", "ctrl+h"}, Action: EraseLetter, Help: "erase"},
@@ -310,6 +323,8 @@ var Default = []Binding{
 	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
 
 	{In: []Context{Grid, Looking, Detail}, Keys: []string{"enter"}, Action: OpenRecord, Help: "whole row", Hint: true},
+	{In: []Context{History}, Keys: []string{"enter"}, Action: PutStatement, Help: "put in query", Hint: true},
+	{In: []Context{History}, Keys: []string{"P"}, Action: PutBlock, Help: "put its block", Hint: true},
 	{In: []Context{Overview}, Keys: []string{"enter"}, Action: OpenStatement, Help: "its result", Hint: true},
 	{In: []Context{Record}, Keys: []string{"esc", "q"}, Action: CloseRecord, Help: "back", Hint: true},
 	{In: []Context{Record}, Keys: []string{"h", "left"}, Action: PreviousRow, Help: "other rows", Hint: true},
@@ -358,7 +373,7 @@ func Resolve(bindings []Binding, in Context, pending, key string) Match {
 	typed := strings.TrimPrefix(pending+" "+key, " ")
 	unfinished := false
 	for _, binding := range bindings {
-		if !binding.appliesIn(in) || binding.Inside {
+		if !binding.appliesIn(in) || slices.Contains(binding.Inside, in) {
 			continue
 		}
 		if slices.Contains(binding.Keys, typed) {

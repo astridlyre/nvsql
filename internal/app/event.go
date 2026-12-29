@@ -136,6 +136,20 @@ type QueryFailed struct {
 	Transaction    Transaction
 }
 
+// HistoryRequested reports that the user wants to see the history.
+type HistoryRequested struct{}
+
+// HistoryLoaded answers LoadHistory. Now is when, for the times.
+type HistoryLoaded struct {
+	ID      int
+	Now     time.Time
+	Entries []Entry
+	Problem string
+}
+
+// NotRemembered reports that the history can't be written.
+type NotRemembered struct{ Problem string }
+
 // SchemaLoaded reports what the database of a connection contains.
 type SchemaLoaded struct {
 	Connection int
@@ -239,6 +253,9 @@ func (RetryDue) isEvent()             {}
 func (Ticked) isEvent()               {}
 func (Copied) isEvent()               {}
 func (CopyFailed) isEvent()           {}
+func (HistoryRequested) isEvent()     {}
+func (HistoryLoaded) isEvent()        {}
+func (NotRemembered) isEvent()        {}
 func (SchemaLoaded) isEvent()         {}
 func (EditorReading) isEvent()        {}
 func (DefinitionClosed) isEvent()     {}

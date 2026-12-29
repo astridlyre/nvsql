@@ -42,6 +42,8 @@ type Handlers struct {
 	Splits func(directions []string) // which of h, j, k, l lead to another split
 	// Reading reports whether the tab made by ShowDefinition is the current one.
 	Reading func(reading bool)
+	// History reports that the user wants to see what ran.
+	History func()
 	// Closed reports that the user closed that tab.
 	Closed func()
 	Colors func(palette bool) // use the palette styles, or the exact ones
@@ -126,6 +128,7 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 		endpoint.Register("nvsql_run", e.run),
 		endpoint.Register("nvsql_colors", e.colors),
 		endpoint.Register("nvsql_reading", e.reading),
+		endpoint.Register("nvsql_history", e.history),
 		endpoint.Register("nvsql_closed", e.closed),
 		endpoint.Register("nvsql_complete", e.asked),
 		endpoint.Register("nvsql_hover", e.hovered),
@@ -199,6 +202,13 @@ func (e *Editor) Paste(text string) {
 // adapter says which database they are for.
 func (e *Editor) OpenQueries(path, adapter string) {
 	e.finish("nvim_exec_lua", "require('nvsql').open(...)", []any{path, adapter})
+}
+
+// Put adds text below what the user is editing, and goes there. If that can't be
+// changed, it goes to the queries at the path.
+func (e *Editor) Put(path, adapter, text string) {
+	e.Input(`<C-\><C-n>`) // from any mode to normal mode
+	e.finish("nvim_exec_lua", "require('nvsql').put(...)", []any{path, adapter, text})
 }
 
 // MarkMistake shows a message about a piece of a statement, up to the next one. It
@@ -316,6 +326,14 @@ func (e *Editor) reading(reading bool) {
 	defer e.mu.Unlock()
 	if !e.exited {
 		e.handlers.Reading(reading)
+	}
+}
+
+func (e *Editor) history() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.History()
 	}
 }
 
