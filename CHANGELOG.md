@@ -6,7 +6,7 @@ What changes for people who use nvsql, newest first, in the form of
 (0.2.0) may change the config file, the keys, the command line or what a Neovim
 config can rely on, and says so here. A patch (0.1.1) never does.
 
-## [Unreleased]
+## [0.4.1] - 2026-12-30
 
 ### Fixed
 
@@ -65,7 +65,8 @@ config can rely on, and says so here. A patch (0.1.1) never does.
   if the server asks for it. That includes the way MySQL's clients hide it with a key of
   the server, because anybody in between can send their own key. If you use MySQL with
   `tls = "false"`, connecting can fail now, and `tls = "preferred"` helps. The
-  [documentation](docs/connections.md#encryption) says more.
+  [documentation](https://github.com/astridlyre/nvsql/blob/v0.4.1/docs/connections.md#encryption)
+  says more.
 - The built-in Neovim config no longer lets the first or last lines of a file set options
   (`modeline`).
 - What Neovim wrote before it stopped is shown without its control characters.
@@ -165,6 +166,7 @@ The first release. MySQL 8 and later works well, SQLite has the basics.
 - Light and dark themes, the terminal's own colours, or a theme file.
 - Completion for bash, zsh and fish, and a manual page.
 
+[0.4.1]: https://github.com/astridlyre/nvsql/releases/tag/v0.4.1
 [0.4.0]: https://github.com/astridlyre/nvsql/releases/tag/v0.4.0
 [0.3.0]: https://github.com/astridlyre/nvsql/releases/tag/v0.3.0
 [0.2.1]: https://github.com/astridlyre/nvsql/releases/tag/v0.2.1
