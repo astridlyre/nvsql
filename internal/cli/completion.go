@@ -2,6 +2,7 @@ package cli
 
 import (
 	_ "embed" // for the scripts
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -86,7 +87,7 @@ func Lines(suggestions []Suggestion) string {
 	var lines strings.Builder
 	for _, s := range suggestions {
 		if s.Word != "" && !strings.ContainsFunc(s.Word, unicode.IsControl) {
-			lines.WriteString(s.Word + "\t" + strings.Map(printable, s.Help) + "\n")
+			fmt.Fprintf(&lines, "%s\t%s\n", s.Word, strings.Map(printable, s.Help))
 		}
 	}
 	return lines.String()

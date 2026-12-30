@@ -1,6 +1,7 @@
 package match
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"reflect"
 	"slices"
@@ -88,7 +89,7 @@ func TestSpans(t *testing.T) {
 		var got strings.Builder
 		at := 0
 		for _, span := range Parse(tt.pattern).Spans(tt.text) {
-			got.WriteString(tt.text[at:span[0]] + "[" + tt.text[span[0]:span[1]] + "]")
+			fmt.Fprintf(&got, "%s[%s]", tt.text[at:span[0]], tt.text[span[0]:span[1]])
 			at = span[1]
 		}
 		if got.WriteString(tt.text[at:]); got.String() != tt.want {

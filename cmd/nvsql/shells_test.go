@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -109,7 +110,7 @@ func openShell(t *testing.T, shell string) (io.Writer, *output, string) {
 	write("real", "#!/bin/sh\nGORACE=atexit_sleep_ms=0 NVSQL_TEST_AS_NVSQL=1 exec '"+self+"' \"$@\"\n", 0o700)
 	var config strings.Builder
 	for _, name := range names {
-		config.WriteString("[[connections]]\nadapter = \"sqlite\"\nfile = \"x\"\nname = " + strconv.Quote(name) + "\n")
+		fmt.Fprintf(&config, "[[connections]]\nadapter = \"sqlite\"\nfile = \"x\"\nname = %q\n", name)
 	}
 	write("nvsql/config.toml", config.String(), 0o600)
 	write("bin/nvsql", "#!/bin/sh\ncase $1 in __complete) echo Error: noise >&2; exec \"$HOME/real\" \"$@\";; esac\nprintf '<%s>' \"$@\" > \"$HOME/got.new\"; mv \"$HOME/got.new\" \"$HOME/got\"\n", 0o700)

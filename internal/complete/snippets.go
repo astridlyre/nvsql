@@ -109,7 +109,7 @@ func (s *suggester) fill(snippet sqltext.Snippet, table db.Table) {
 	fields := 0
 	ask := func(name string) {
 		fields++
-		shown.WriteString("<" + name + ">")
+		fmt.Fprintf(&shown, "<%s>", name)
 		fmt.Fprintf(&inserted, "${%d:%s}", fields, escape("<"+name+">"))
 	}
 	list := func(each func(name string)) {

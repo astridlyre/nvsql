@@ -1,6 +1,7 @@
 package keymap
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -87,7 +88,7 @@ func TestGuideIsComplete(t *testing.T) {
 	var text strings.Builder
 	for _, section := range Guide(Default) {
 		for _, entry := range section.Entries {
-			text.WriteString(section.Title + ": " + entry.Keys + " " + entry.Help + "\n")
+			fmt.Fprintf(&text, "%s: %s %s\n", section.Title, entry.Keys, entry.Help)
 		}
 	}
 	for _, binding := range Default {

@@ -1,6 +1,7 @@
 package export
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"unicode"
@@ -71,9 +72,9 @@ func markdownLine(cells []cell, widths []int, numbers []bool) string {
 	for i, c := range cells {
 		padding := strings.Repeat(" ", max(widths[i]-c.width, 0))
 		if numbers[i] {
-			line.WriteString(" " + padding + c.text + " |")
+			fmt.Fprintf(&line, " %s%s |", padding, c.text)
 		} else {
-			line.WriteString(" " + c.text + padding + " |")
+			fmt.Fprintf(&line, " %s%s |", c.text, padding)
 		}
 	}
 	return line.String()

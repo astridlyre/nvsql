@@ -2,6 +2,7 @@
 package manual
 
 import (
+	"fmt"
 	"strings"
 
 	"flat9.dev/nvsql/internal/cli"
@@ -106,7 +107,7 @@ func (p *page) request(name string, arguments ...string) {
 		if argument == "" || strings.Contains(argument, " ") {
 			argument = `"` + argument + `"`
 		}
-		p.WriteString(" " + argument)
+		fmt.Fprintf(&p.Builder, " %s", argument)
 	}
 	p.WriteString("\n")
 }
@@ -123,7 +124,7 @@ func (p *page) text(text string) {
 
 func (p *page) lines(text string) {
 	for line := range strings.SplitSeq(text, "\n") {
-		p.WriteString(`\&` + escape(line) + "\n") // \& is nothing, but no request starts with it
+		fmt.Fprintf(&p.Builder, "\\&%s\n", escape(line)) // \& is nothing, but no request starts with it
 	}
 }
 

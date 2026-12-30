@@ -94,7 +94,7 @@ func settingsFor(target db.Target) (*pgconn.Config, error) {
 	var text strings.Builder
 	escape := strings.NewReplacer(`\`, `\\`, `'`, `\'`)
 	for i := 0; i < len(pairs); i += 2 {
-		text.WriteString(pairs[i] + "='" + escape.Replace(pairs[i+1]) + "' ")
+		fmt.Fprintf(&text, "%s='%s' ", pairs[i], escape.Replace(pairs[i+1]))
 	}
 	settings, err := pgconn.ParseConfig(text.String())
 	if err != nil {

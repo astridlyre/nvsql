@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -207,10 +208,10 @@ func putBlock(state State) (State, []Effect) {
 	var text strings.Builder
 	for _, entry := range entries {
 		if entry.LeftOut != "" {
-			text.WriteString("-- left out, " + entry.LeftOut + "\n")
+			fmt.Fprintf(&text, "-- left out, %s\n", entry.LeftOut)
 			continue
 		}
-		text.WriteString(entry.Statement + ";\n")
+		fmt.Fprintf(&text, "%s;\n", entry.Statement)
 	}
 	return putText(state, text.String())
 }

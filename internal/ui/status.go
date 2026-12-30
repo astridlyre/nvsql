@@ -146,7 +146,9 @@ func joinFitting(state app.State, items []keymap.Entry, width int) string {
 		if used > width {
 			break
 		}
-		joined.WriteString(help.Render(gap) + key.Render(item.Keys) + help.Render(text))
+		for _, part := range []string{help.Render(gap), key.Render(item.Keys), help.Render(text)} {
+			joined.WriteString(part)
+		}
 	}
 	return joined.String()
 }
