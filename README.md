@@ -5,8 +5,34 @@ Neovim, next to a tree of your tables and a pane with the results.
 
 ![A tree of tables on the left, a query in Neovim on the right, and its result below](docs/images/main-dark.png)
 
-nvsql is young. It works with MySQL 8 and later, and with PostgreSQL 15 and later,
-which is new. SQLite has the basics. [What works with which](docs/connections.md#databases)
+## Supported databases
+
+| Database   | Version     | `adapter`    |                                                               |
+| ---------- | ----------- | ------------ | ------------------------------------------------------------- |
+| MySQL      | 8 or later  | `"mysql"`    | everything works                                              |
+| PostgreSQL | 15 or later | `"postgres"` | everything works, but it is new                               |
+| SQLite     | 3           | `"sqlite"`   | the basics: it can't measure a query's steps yet, for example |
+
+The `adapter` goes into the [config](#first-steps). The few differences are
+[listed here](docs/connections.md#databases). nvsql is still young, so if something doesn't work
+as it should, please [add an issue](https://github.com/astridlyre/nvsql/issues).
+
+## What it does
+
+- **Write queries in Neovim**, with its own small config or [with yours](docs/neovim.md).
+  Each connection's queries are saved for you.
+- **Complete** tables, columns, and whole joins from the foreign keys.
+- **See mistakes** [in the statement](docs/guide.md#mistakes), where the database found them.
+- **Look around:** tables, views, functions, procedures and events, with their columns,
+  indexes, relations and definitions.
+- **Follow a foreign key** from a value to the row it refers to.
+- **Understand slow queries:** [plans](docs/guide.md#query-plans) say where to look first.
+- **Copy** a value, a row or all rows, as JSON, CSV or Markdown, and **export** whole
+  results.
+- **Find it again**, in the [history](docs/guide.md#history) or among your
+  [saved queries](docs/guide.md#saved-queries).
+- **Make it yours**, with [other keys](docs/keys.md#your-own-keys) and
+  [your own theme](docs/theme.md). By default it is light or dark, like your terminal.
 
 ## Requirements
 
@@ -15,15 +41,15 @@ You need:
 - **[Neovim](https://neovim.io) 0.12 or later**, as `nvim` in your `PATH`
 - **Linux or macOS.** Our tests run on Linux only, so on macOS expect surprises, and please
   tell us about them.
-- **A database:** MySQL 8 or later, PostgreSQL 15 or later, or an SQLite file
+- **A database**, one of [those above](#supported-databases)
 
 These are optional, and nvsql uses them if they are there:
 
-| Program | For | Without it |
-| --- | --- | --- |
-| [sql-formatter](https://github.com/sql-formatter-org/sql-formatter), with `npm install -g sql-formatter` | formatting SQL with `gq` | `gq` doesn't format SQL |
-| `wl-copy` (Wayland), `xclip` or `xsel` (X11), `pbcopy` (macOS) | copying | your terminal is asked to copy, and not every terminal does |
-| A keyring, such as GNOME Keyring, KWallet or the macOS Keychain | storing passwords | nvsql asks each time you start it |
+| Program                                                                                                  | For                      | Without it                                                  |
+| -------------------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------- |
+| [sql-formatter](https://github.com/sql-formatter-org/sql-formatter), with `npm install -g sql-formatter` | formatting SQL with `gq` | `gq` doesn't format SQL                                     |
+| `wl-copy` (Wayland), `xclip` or `xsel` (X11), `pbcopy` (macOS)                                           | copying                  | your terminal is asked to copy, and not every terminal does |
+| A keyring, such as GNOME Keyring, KWallet or the macOS Keychain                                          | storing passwords        | nvsql asks each time you start it                           |
 
 ## Install
 
@@ -86,38 +112,23 @@ The database is only reachable through SSH or something else?
 
 The line at the bottom shows what is useful now, and `ctrl+w ?` shows every key.
 
-| Where | Key | Does |
-| --- | --- | --- |
-| Everywhere | `ctrl+w` and `h` `j` `k` `l` | go to another pane |
-| | `g l` | list what you ran |
-| Query | `enter` | run the statement under the cursor, or the selection |
-| | `g K` | show its plan, without running it |
-| Sidebar | `p` `i` `s` | show a table's first rows, its indexes and relations, or how it was created |
-| Results | `enter` | show the whole row |
-| | `y c` | copy the value; `y` shows what else can be copied |
-| | `e j` `e v` | export all rows as JSON or CSV |
-| | `q` | go back one step |
-| Outside the query | `/` | search |
-| | `ctrl+q` | quit |
+| Where             | Key                          | Does                                                                        |
+| ----------------- | ---------------------------- | --------------------------------------------------------------------------- |
+| Everywhere        | `ctrl+w` and `h` `j` `k` `l` | go to another pane                                                          |
+|                   | `g l`                        | list what you ran                                                           |
+| Query             | `enter`                      | run the statement under the cursor, or the selection                        |
+|                   | `g K`                        | show its plan, without running it                                           |
+| Sidebar           | `p` `i` `s`                  | show a table's first rows, its indexes and relations, or how it was created |
+| Results           | `enter`                      | show the whole row                                                          |
+|                   | `y c`                        | copy the value; `y` shows what else can be copied                           |
+|                   | `e j` `e v`                  | export all rows as JSON or CSV                                              |
+|                   | `q`                          | go back one step                                                            |
+| Outside the query | `/`                          | search                                                                      |
+|                   | `ctrl+q`                     | quit                                                                        |
 
 [All of them, and how to change them](docs/keys.md)
 
-## What it does
-
-- **Write queries in Neovim**, with its own small config or [with yours](docs/neovim.md).
-  Each connection's queries are saved for you.
-- **Complete** tables, columns, and whole joins from the foreign keys.
-- **See mistakes** [in the statement](docs/guide.md#mistakes), where the database found them.
-- **Look around:** tables, views, functions, procedures and events, with their columns,
-  indexes, relations and definitions.
-- **Follow a foreign key** from a value to the row it refers to.
-- **Understand slow queries:** [plans](docs/guide.md#query-plans) say where to look first.
-- **Copy** a value, a row or all rows, as JSON, CSV or Markdown, and **export** whole
-  results.
-- **Find it again**, in the [history](docs/guide.md#history) or among your
-  [saved queries](docs/guide.md#saved-queries).
-- **Make it yours**, with [other keys](docs/keys.md#your-own-keys) and
-  [your own theme](docs/theme.md). By default it is light or dark, like your terminal.
+## What it looks like
 
 A mistake is marked where it is:
 
@@ -140,15 +151,15 @@ The [guide](docs/guide.md) has more pictures, next to what they show.
 
 ## Read more
 
-| | |
-| --- | --- |
-| [Guide](docs/guide.md) | how everything behaves, from running statements to reading plans |
-| [Connections](docs/connections.md) | tunnels, passwords, and what happens when one is lost |
-| [Keys](docs/keys.md) | the keys, and how to change them |
-| [Neovim](docs/neovim.md) | using your own Neovim config |
-| [Themes](docs/theme.md) | light, dark, your terminal's colours, or your own |
-| [Shell](docs/shell.md) | completion and the manual page |
-| [Changelog](CHANGELOG.md) | what changed in each version |
+|                                    |                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| [Guide](docs/guide.md)             | how everything behaves, from running statements to reading plans |
+| [Connections](docs/connections.md) | tunnels, passwords, and what happens when one is lost            |
+| [Keys](docs/keys.md)               | the keys, and how to change them                                 |
+| [Neovim](docs/neovim.md)           | using your own Neovim config                                     |
+| [Themes](docs/theme.md)            | light, dark, your terminal's colours, or your own                |
+| [Shell](docs/shell.md)             | completion and the manual page                                   |
+| [Changelog](CHANGELOG.md)          | what changed in each version                                     |
 
 ## Work on it
 
