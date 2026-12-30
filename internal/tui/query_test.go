@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -53,6 +54,40 @@ func TestCancelAStatement(t *testing.T) {
 	term.waitFor("Cancelled")
 	term.typeKeys("ccrows" + esc + "\r")
 	term.waitFor("hello")
+}
+
+// Neovim is busy while the user asks for a DELETE and then chooses another connection.
+// It must not run there.
+func TestLateRequestsEndToEnd(t *testing.T) {
+	fake := &fakeDB{}
+	term := openConfigured(t, fake, fakePasswords{"work": "letmein", "other": "letmein"}, Config{}, func(s *app.State) {
+		s.QueryDir, s.SavedDir = t.TempDir(), t.TempDir()
+		s.PromptForMutations = false
+	})
+	term.typeKeys("\r")
+	term.waitForConnection("work")
+	term.typeKeys(ctrlW + "l")
+	term.waitFor("enter run")
+	term.typeKeys("idelete everything" + esc)
+	term.waitFor("delete everything")
+	busy := filepath.Join(t.TempDir(), "busy")
+	term.typeKeys(":lua vim.defer_fn(function() vim.fn.writefile({}, '" + busy + "') vim.wait(1500, function() return false end, 1500, true) end, 0)\r")
+	term.wait("a busy Neovim", func(string) bool { _, err := os.Stat(busy); return err == nil })
+	term.typeKeys("\r:NvsqlSave late\r" + ctrlW + "h-j\r")
+	term.wait("the other connection", fake.saw("open other"))
+	term.waitFor("Nothing saved: that was for the connection before")
+	if fake.saw("run delete")("") {
+		t.Errorf("it ran: %q", fake.events)
+	}
+	// Here nothing is late.
+	term.typeKeys(ctrlW + "l")
+	term.waitFor("enter run")
+	term.typeKeys("idelete one" + esc)
+	term.waitFor("delete one")
+	term.typeKeys("\r")
+	term.wait("the statement", fake.saw("run delete one"))
+	term.typeKeys(":NvsqlSave now\r")
+	term.waitFor("Saved now.")
 }
 
 // The session may only be closed once its query has ended.

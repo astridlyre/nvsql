@@ -6,6 +6,25 @@ What changes for people who use nvsql, newest first, in the form of
 (0.2.0) may change the config file, the keys, the command line or what a Neovim
 config can rely on, and says so here. A patch (0.1.1) never does.
 
+## [Unreleased]
+
+### Fixed
+
+- `enter` before the first statement of a line with several ran the last one of them. It
+  runs the first now.
+- A request that reached nvsql late, because Neovim was busy while you chose another
+  connection, ran on the new connection. Now nothing runs or is saved, and nvsql says so.
+- nvsql ran a statement again by itself, to count its rows or to export all of them, also
+  if it called a function that may change something. Now it does so only if it knows all
+  functions in it. Otherwise nothing is counted, and an export has the rows you see.
+- `g enter` ran statements that call such a function (MySQL). It refuses now.
+- Some changes ran without the question first: `explain analyse delete …` and
+  `explain ("analyze") …` in PostgreSQL, and texts with backslashes on a MySQL server with
+  `NO_BACKSLASH_ESCAPES`.
+- Columns and parameters called `begin` or `end` confused nvsql about where a trigger or
+  procedure ends.
+- `delimiter` takes one word, maybe in quotes, as in the `mysql` client.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

@@ -45,8 +45,8 @@ type Handlers struct {
 	// Show reports that the user wants to see a list, such as "history".
 	Show func(list string)
 	// Save reports a text to save, or the statement at the cursor in it. The name
-	// may be empty.
-	Save func(text string, cursor int, selected bool, name string)
+	// may be empty. The request has no purpose and no place.
+	Save func(name string, text Request)
 	// Closed reports that the user closed that tab.
 	Closed func()
 	Colors func(palette bool) // use the palette styles, or the exact ones
@@ -65,6 +65,7 @@ type Request struct {
 	Selected   bool
 	Purpose    string // "run", "explain" or "measure"
 	Buffer, At int    // where the text is from; Buffer is 0 if it isn't in one piece
+	Queries    string // the path last given to OpenQueries, or ""
 }
 
 //go:embed config.lua
@@ -342,11 +343,11 @@ func (e *Editor) reading(reading bool) {
 	}
 }
 
-func (e *Editor) save(text string, cursor int, selected bool, name string) {
+func (e *Editor) save(text string, cursor int, selected bool, name, queries string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !e.exited {
-		e.handlers.Save(text, cursor, selected, name)
+		e.handlers.Save(name, Request{Text: text, Cursor: cursor, Selected: selected, Queries: queries})
 	}
 }
 
@@ -382,11 +383,11 @@ func (e *Editor) hovered(id int, text string, cursor int) {
 	}
 }
 
-func (e *Editor) run(text string, cursor int, selected bool, purpose string, buffer, at int) {
+func (e *Editor) run(text string, cursor int, selected bool, purpose string, buffer, at int, queries string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !e.exited {
-		e.handlers.Run(Request{Text: text, Cursor: cursor, Selected: selected, Purpose: purpose, Buffer: buffer, At: at})
+		e.handlers.Run(Request{Text: text, Cursor: cursor, Selected: selected, Purpose: purpose, Buffer: buffer, At: at, Queries: queries})
 	}
 }
 

@@ -6,11 +6,12 @@ func TestChanges(t *testing.T) {
 	writing := []string{"insert", "update", "delete", "replace"}
 	syntax := Syntax{
 		LiveComment:  "/*!",
-		Quotes:       []Quote{{Open: '\'', Close: '\''}, {Open: '`', Close: '`', Names: true}},
+		Quotes:       []Quote{{Open: '\'', Close: '\'', Backslash: true}, {Open: '`', Close: '`', Names: true}},
 		LineComments: []LineComment{{Start: "--"}},
 		Reading: map[string][]string{
-			"select": {"outfile"}, "with": writing, "explain": nil, "explain analyze": writing, "set": {"global"}, "show": nil,
+			"select": {"outfile"}, "with": writing, "explain": {"analyse"}, "explain analyze": writing, "set": {"global"}, "show": nil,
 		},
+		BackslashVaries: true,
 	}
 	for statement, want := range map[string]bool{
 		"select 1": false, "SELECT * from t": false, "(select 1) union (select 2)": false,
@@ -34,10 +35,19 @@ func TestChanges(t *testing.T) {
 		"set @@global.a = 1":                                       true,
 		"select 1 /*!50000 into outfile 'x' */":                    true, // MySQL runs what is in there
 		"/*! delete from t */":                                     true,
+		"explain (`analyse`) delete from t":                        true, // PostgreSQL takes a name in quotes there
+		"explain (a, `analyse`) delete from t":                     true,
+		"explain select `analyse`, (`analyse`)":                    false,
+		// Whether these end before the DELETE depends on a setting of the server.
+		`with a as (select '\') delete from t where b <> '\'`: true,
+		`with a as (select 'it\'s') select b from a`:          false,
 	} {
 		if got := Changes(statement, syntax); got != want {
 			t.Errorf("%q: %v", statement, got)
 		}
+	}
+	if !syntax.Quotes[0].Backslash {
+		t.Error("changed the syntax of the adapter")
 	}
 	if !Changes("select 1", Syntax{}) {
 		t.Error("a database that says nothing about it")
@@ -58,8 +68,9 @@ func TestOneLine(t *testing.T) {
 
 func TestRepeatable(t *testing.T) {
 	syntax := Syntax{
-		Quotes:  []Quote{{Open: '\'', Close: '\''}},
-		Reading: map[string][]string{"select": {"into"}},
+		Quotes:    []Quote{{Open: '\'', Close: '\'', Backslash: true}},
+		Reading:   map[string][]string{"select": {"into"}},
+		Functions: []string{"max"}, BackslashVaries: true,
 	}
 	for statement, want := range map[string]bool{
 		"select * from users":            true,
@@ -69,6 +80,9 @@ func TestRepeatable(t *testing.T) {
 		"select 1 into outfile 'x'":      false,
 		"select @n := @n + 1 from users": false, // it would go on counting
 		"select @n:=0":                   false,
+		"select max(id) from users":      true,
+		"select next_id()":               false, // someone wrote it, to do anything
+		`select '\', next_id(), '\'`:     false, // the server may see a call here
 		"":                               false,
 	} {
 		if got := Repeatable(statement, syntax); got != want {

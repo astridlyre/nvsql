@@ -187,6 +187,44 @@ func TestQueriesFileFollowsTheConnection(t *testing.T) {
 	}
 }
 
+// A key can reach Neovim before it hears of another connection. What it points at then
+// belongs to the one before.
+func TestLateRequestsRunNowhere(t *testing.T) {
+	start := connected()
+	start.QueryDir, start.SavedDir = "/data", "/saved"
+	start.Profiles[1].Syntax = careful().Profiles[0].Syntax
+	switched, _ := play(start, append(keys("ctrl+w h - j enter"), ConnectionOpened{ID: 2}))
+	const before, now = "/data/local.sql", "/data/a%2Fb.sql"
+	if switched.Connection.Status != Connected || queriesPath(start) != before || queriesPath(switched) != now {
+		t.Fatalf("%+v, %s, %s", switched.Connection, queriesPath(start), queriesPath(switched))
+	}
+	for name, ask := range map[string]func(queries string) Event{
+		"run": func(q string) Event { return QueryRequested{Text: "delete from t", For: ToRun, Queries: q} },
+		"run all": func(q string) Event {
+			return QueryRequested{Text: "select 1; select 2", Selected: true, For: ToRun, Queries: q}
+		},
+		"save":       func(q string) Event { return SaveRequested{Text: "select 1", Queries: q} },
+		"save as it": func(q string) Event { return SaveRequested{Text: "select 1", Name: "x", Queries: q} },
+	} {
+		state, effects := play(switched, []Event{ask(before)})
+		if len(effects) > 0 || state.Run.Status != NotRun || state.Saving.Open || Asking(state) || !strings.Contains(state.Notice, "connection before") {
+			t.Errorf("%s: %#v, %q", name, effects, state.Notice)
+		}
+		// A Neovim without a file has never been on another connection.
+		for _, queries := range []string{now, ""} {
+			if state, effects := play(switched, []Event{ask(queries)}); state.Notice != "" || len(effects) == 0 && !state.Saving.Open {
+				t.Errorf("%s from %q: nothing happens, %q", name, queries, state.Notice)
+			}
+		}
+	}
+	// The file stays the same when the connection comes back.
+	dropped, _ := play(switched, []Event{ConnectionChecked{ID: 2, Problem: "gone"}})
+	again, _ := play(dropped, []Event{QueryRequested{Text: "select 1", For: ToRun, Queries: now}})
+	if again.Connection.Next.Statement != "select 1" {
+		t.Errorf("after a drop: %+v, %q", again.Connection.Next, again.Notice)
+	}
+}
+
 // The selected cell is in sight as a whole, with the space around it.
 func TestTheSelectedCellIsInSight(t *testing.T) {
 	for width := 60; width <= 160; width++ {

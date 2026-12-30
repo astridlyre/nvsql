@@ -273,8 +273,8 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		Splits:  func(directions []string) { s.send(app.EditorSplitsChanged{Directions: directions}) },
 		Reading: func(reading bool) { s.send(app.EditorReading{Reading: reading}) },
 		Show:    func(list string) { s.send(app.ListRequested{List: app.List(list)}) },
-		Save: func(text string, cursor int, selected bool, name string) {
-			s.send(app.SaveRequested{Text: text, Cursor: cursor, Selected: selected, Name: name})
+		Save: func(name string, r nvim.Request) {
+			s.send(app.SaveRequested{Text: r.Text, Cursor: r.Cursor, Selected: r.Selected, Name: name, Queries: r.Queries})
 		},
 		Closed: func() { s.send(app.DefinitionClosed{}) },
 		Colors: func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
@@ -287,6 +287,7 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 		Run: func(r nvim.Request) {
 			s.send(app.QueryRequested{
 				Text: r.Text, Cursor: r.Cursor, Selected: r.Selected, For: app.Purpose(r.Purpose), Place: app.Place{Buffer: r.Buffer, At: r.At},
+				Queries: r.Queries,
 			})
 		},
 		Exit: func(err error) { s.send(exited(err)) },

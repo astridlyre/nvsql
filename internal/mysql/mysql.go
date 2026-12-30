@@ -19,8 +19,8 @@ import (
 // accessDenied is the server's error number for a wrong user or password.
 const accessDenied = 1045
 
-// syntax holds for the default SQL mode, without ANSI_QUOTES and
-// NO_BACKSLASH_ESCAPES.
+// syntax holds for the default SQL mode, without ANSI_QUOTES. The mode decides
+// about backslashes too.
 var syntax = sqltext.Syntax{
 	Quotes:           []sqltext.Quote{{Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Backslash: true}, {Open: '`', Close: '`', Names: true}},
 	LineComments:     []sqltext.LineComment{{Start: "--", NeedsSpace: true}, {Start: "#"}},
@@ -40,6 +40,7 @@ var syntax = sqltext.Syntax{
 	Explained:        explained,
 	Measured:         measured,
 	Traced:           traced,
+	BackslashVaries:  true,
 }
 
 // Adapter implements db.Adapter for MySQL 8 and later.

@@ -12,18 +12,18 @@ var (
 	compound = []string{"procedure", "function", "trigger", "event"}
 	mysql    = Syntax{
 		Quotes:       []Quote{{Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Backslash: true}, {Open: '`', Close: '`', Names: true}},
-		LineComments: []LineComment{{"--", true}, {"#", false}},
+		LineComments: []LineComment{{Start: "--", NeedsSpace: true}, {Start: "#"}},
 		LiveComment:  "/*!",
 		Compound:     compound, DelimiterCommand: true,
 	}
 	sqlite = Syntax{
 		Quotes:       []Quote{{Open: '\'', Close: '\''}, {Open: '"', Close: '"', Names: true}, {Open: '`', Close: '`', Names: true}, {Open: '[', Close: ']', Names: true}},
-		LineComments: []LineComment{{"--", false}},
+		LineComments: []LineComment{{Start: "--"}},
 		Compound:     compound,
 	}
 	postgres = Syntax{
 		Quotes:       []Quote{{Open: '\'', Close: '\''}, {Open: '\'', Close: '\'', Prefix: "e", Backslash: true}, {Open: '"', Close: '"', Names: true}},
-		LineComments: []LineComment{{"--", false}},
+		LineComments: []LineComment{{Start: "--", Return: true}},
 		DollarQuotes: true, NestedComments: true,
 		Compound: []string{"procedure", "function"},
 	}
@@ -44,6 +44,8 @@ func TestAt(t *testing.T) {
 		{name: "spaces after it", text: "select 1;  | \nselect 2", want: "select 1"},
 		{name: "several lines", text: "select 1;\nselect\n  2|\nfrom x;\nselect 3", want: "select\n  2\nfrom x"},
 		{name: "indentation", text: "select 1;\n |  select 2;", want: "select 2"},
+		{name: "right between two", text: "select 1;|select 2", want: "select 2"},
+		{name: "indentation before several", text: " |  select 1; delete from t;", want: "select 1"},
 		{name: "blank line inside", text: "select 1\n|\nfrom x;", want: "select 1\n\nfrom x"},
 
 		{name: "blank line between", text: "select 1;\n|\ndelete from x;", want: ""},
@@ -98,6 +100,23 @@ func TestAt(t *testing.T) {
 		{name: "an e that is only a name", syntax: postgres, text: `select e; select e 'a\'; select 2|`, want: "select 2"},
 		{name: "begin atomic", syntax: postgres, text: "create or replace function f() returns int begin atomic select case when true then 1 end; select| 2; end; select 3", want: "create or replace function f() returns int begin atomic select case when true then 1 end; select 2; end"},
 		{name: "begin and end alone", syntax: postgres, text: "begin; delete| from x; end;", want: "delete from x"},
+		{name: "a carriage return ends a comment", syntax: postgres, text: "select 1 -- a\r; select 2|", want: "select 2"},
+		{name: "a carriage return in a comment", syntax: mysql, text: "select 1 -- a\r; select 2|", want: "select 1"},
+		{name: "a text that goes on below", syntax: postgres, text: "select e'a' -- b\n /* c */ '\\'; d'|; select 2", want: "select e'a' -- b\n /* c */ '\\'; d'"},
+		{name: "a text next to another", syntax: postgres, text: "select e'a' '\\'; select 2|", want: "select 2"},
+		{name: "a plain text below another", syntax: postgres, text: "select 'a'\n'\\'; select 2|", want: "select 2"},
+
+		// BEGIN and END can be names, and MySQL's and SQLite's users have such columns.
+		{name: "a parameter called begin", syntax: mysql, text: "create procedure p(begin int, in begin int) select 1; delete| from t", want: "delete from t"},
+		{name: "a column called end", syntax: mysql, text: "create procedure p() begin update t set end = 1 where end > 2 and end < 3; delete| from t; end; select 1", want: "create procedure p() begin update t set end = 1 where end > 2 and end < 3; delete from t; end"},
+		{name: "a column called begin", syntax: sqlite, text: "create trigger x after insert on t begin select begin, a + begin from t order by begin; end; select 2|", want: "select 2"},
+		{name: "a trigger called end", syntax: sqlite, text: "create trigger end after insert on t begin select 1; end; select| 2", want: "select 2"},
+		{name: "a table called begin", syntax: sqlite, text: "create trigger x after insert on begin begin select 1; end; select| 2", want: "select 2"},
+		{name: "end after a case", syntax: mysql, text: "create procedure p() begin select case when end then end else end end; select| 1; end; select 2", want: "create procedure p() begin select case when end then end else end end; select 1; end"},
+		{name: "blocks where statements go", syntax: mysql, text: "create procedure p() a: begin if x then begin end; else begin select 1; end; end if; loop begin end; end loop; repeat begin end; until end end repeat; select| 1; end; select 2",
+			want: "create procedure p() a: begin if x then begin end; else begin select 1; end; end if; loop begin end; end loop; repeat begin end; until end end repeat; select 1; end"},
+		{name: "a delimiter and more", syntax: mysql, text: "delimiter // -- why\nselect 1; select 2// select| 3//", want: "select 3"},
+		{name: "a delimiter in quotes", syntax: mysql, text: "delimiter ';;'\nselect 1; select 2;; select| 3;;", want: "select 3"},
 		{name: "transactions are not compound", syntax: sqlite, text: "begin; delete| from x; end;", want: "delete from x"},
 	}
 	for _, tt := range tests {

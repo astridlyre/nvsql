@@ -167,6 +167,9 @@ func TestPlans(t *testing.T) {
 // Measuring runs what the user wrote. We refuse what says that it changes something, but a
 // function doesn't say so.
 func TestMeasuringChangesNothing(t *testing.T) {
+	if !syntax.MeasuresSafely {
+		t.Error("nobody else knows")
+	}
 	s, _ := inSchema(t)
 	s.all(t, `create table t (n int); insert into t values (1), (2), (3); create sequence numbers; create temporary table mine (n int);
 		create function sneaky() returns int language sql volatile as 'insert into t values (9) returning n';

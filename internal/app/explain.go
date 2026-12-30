@@ -36,6 +36,9 @@ func unexplainable(statement string, measure bool, syntax sqltext.Syntax, keys [
 		return "nvsql can't measure in this database. " + keymap.First(keys, keymap.ExplainStatement) + " shows the plan."
 	case !slices.Contains(syntax.Measured, first) || sqltext.Changes(statement, syntax):
 		return "Not run: it may change something. " + keymap.First(keys, keymap.ExplainStatement) + " shows its plan."
+	case !syntax.MeasuresSafely && sqltext.Unfamiliar(statement, syntax) != "":
+		return "Not run: it calls " + grid.Clean(sqltext.Unfamiliar(statement, syntax)) + "(), which may change something. " +
+			keymap.First(keys, keymap.ExplainStatement) + " shows its plan."
 	}
 	return ""
 }

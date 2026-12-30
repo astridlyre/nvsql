@@ -37,7 +37,8 @@ func Mistakes(t *testing.T, session db.Session, syntax sqltext.Syntax, statement
 			_, err := explainer.Explain(timeout(t), statement)
 			check("explaining", err)
 		}
-		if measurer, ok := session.(db.Measurer); ok && slices.Contains(syntax.Measured, sqltext.FirstWord(statement, syntax)) && !sqltext.Changes(statement, syntax) {
+		if measurer, ok := session.(db.Measurer); ok && slices.Contains(syntax.Measured, sqltext.FirstWord(statement, syntax)) && !sqltext.Changes(statement, syntax) &&
+			(syntax.MeasuresSafely || sqltext.Unfamiliar(statement, syntax) == "") {
 			_, err := measurer.Measure(timeout(t), statement)
 			check("measuring", err)
 		}

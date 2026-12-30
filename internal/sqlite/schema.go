@@ -30,6 +30,19 @@ var (
 		row_number rank dense_rank lag lead first_value last_value ntile
 		changes last_insert_rowid sqlite_version`)
 
+	// familiar are all the others but those that read files or load code.
+	familiar = strings.Fields(`
+		acos acosh asin asinh atan atan2 atanh bm25 ceiling concat concat_ws cos cosh cume_dist current_date
+		current_time current_timestamp degrees exp fts5 fts5_get_locale fts5_insttoken fts5_locale fts5_source_id
+		geopoly_area geopoly_bbox geopoly_blob geopoly_ccw geopoly_contains_point geopoly_debug geopoly_group_bbox
+		geopoly_json geopoly_overlap geopoly_regular geopoly_svg geopoly_within geopoly_xform highlight
+		json_array_length jsonb jsonb_array jsonb_extract jsonb_group_array jsonb_group_object jsonb_insert
+		jsonb_object jsonb_patch jsonb_remove jsonb_replace jsonb_set json_error_position json_insert json_patch
+		json_pretty json_quote json_remove json_replace json_set likelihood likely ln log log10 log2 match nth_value
+		octet_length percent_rank pi pow radians randomblob rtreecheck rtreedepth rtreenode sin sinh snippet soundex
+		sqlite_compileoption_get sqlite_compileoption_used sqlite_log sqlite_offset sqlite_source_id substring
+		subtype tan tanh total_changes trunc unlikely zeroblob`)
+
 	// Others see a change only once its transaction ends.
 	reshaping = []string{"create", "alter", "drop", "commit", "end"}
 	// PRAGMA is missing, as some of them change the file.

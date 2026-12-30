@@ -8,6 +8,15 @@ import (
 // Unfamiliar returns the name of a function that the statement calls and the
 // syntax doesn't know, or "". Someone may have written it, to do anything.
 func Unfamiliar(statement string, syntax Syntax) string {
+	for _, s := range readings(statement, syntax) {
+		if name := unfamiliar(statement, s); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+func unfamiliar(statement string, syntax Syntax) string {
 	code := slices.DeleteFunc(Tokens(statement, syntax), func(t Token) bool { return t.Kind == Blank || t.Kind == Comment })
 	text := func(i int) string {
 		if i < 0 || i >= len(code) {

@@ -88,6 +88,7 @@ type QueryRequested struct {
 	Selected bool    // Text is a selection, to be run as it is
 	For      Purpose // only ToRun runs it as it is
 	Place    Place   // of Text
+	Queries  string  // the file of queries the editor had then, or "" for none
 }
 
 // Place is where a text starts in the editor.
@@ -164,6 +165,7 @@ type SaveRequested struct {
 	Cursor   int // byte offset
 	Selected bool
 	Name     string
+	Queries  string // as in QueryRequested
 }
 
 // QueriesLoaded answers LoadQueries.

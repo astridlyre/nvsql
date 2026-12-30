@@ -39,15 +39,15 @@ func untraceable(state State) string {
 		return "nvsql can't tell yet which tables these columns are from in this kind of database."
 	case !slices.Contains(syntax.Traced, first):
 		return "The rows of " + grid.Clean(strings.ToUpper(first)) + " don't lead to others."
-	case !syntax.TracesUnrun && !sqltext.Repeatable(run.Statement, syntax):
-		return "This statement may change something, so nvsql can't look into it again."
 	case moved(state):
 		return "Names may mean something else since this ran. Run it again first."
+	case syntax.TracesUnrun || sqltext.Repeatable(run.Statement, syntax):
+		return ""
 	}
-	if name := sqltext.Unfamiliar(run.Statement, syntax); name != "" && !syntax.TracesUnrun {
+	if name := sqltext.Unfamiliar(run.Statement, syntax); name != "" && !sqltext.Changes(run.Statement, syntax) {
 		return "This calls " + grid.Clean(name) + "(), which may change something, so nvsql can't look into it again."
 	}
-	return ""
+	return "This statement may change something, so nvsql can't look into it again."
 }
 
 // moved says whether the names in the current statement may stand for other

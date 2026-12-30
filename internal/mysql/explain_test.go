@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/sqltext"
 )
 
 func step(depth int, rows, cost, text string) db.Step {
@@ -136,10 +138,24 @@ func TestChangesAreNotMeasured(t *testing.T) {
 	for _, statement := range []string{
 		"delete a from measured_a a join measured_b b using (id)",
 		"update measured_a a join measured_b b using (id) set a.id = 7",
+		"select nobody_knows_what_this_does(id) from measured_a",
 		"with x as (select 1 as id) delete a from measured_a a join x using (id)",
 	} {
-		if steps, err := session.(db.Measurer).Measure(t.Context(), statement); err == nil {
-			t.Errorf("%s: %+v", statement, steps)
+		if steps, err := session.(db.Measurer).Measure(t.Context(), statement); err == nil || !strings.Contains(err.Error(), "may change something") {
+			t.Errorf("%s: %+v, %v", statement, steps, err)
+		}
+	}
+}
+
+// With NO_BACKSLASH_ESCAPES the first text ends before the DELETE.
+func TestBackslashesThatEscapeNothing(t *testing.T) {
+	for statement, want := range map[string]bool{
+		`with a as (select '\') delete from t where b <> '\'`: true,
+		`with a as (select 'it\'s') select * from a`:          false,
+		`with a as (select 'C:\\') select * from a`:           false,
+	} {
+		if got := sqltext.Changes(statement, syntax); got != want {
+			t.Errorf("%s: %v", statement, got)
 		}
 	}
 }

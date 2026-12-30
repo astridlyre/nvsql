@@ -90,10 +90,11 @@ var (
 		create alter drop import
 		commit end rollback abort
 		set reset discard`)
-	writing = []string{"insert", "update", "delete", "merge", "into"}
-	reading = map[string][]string{
+	writing   = []string{"insert", "update", "delete", "merge", "into"}
+	measuring = append([]string{"create", "execute", "declare", "refresh"}, writing...)
+	reading   = map[string][]string{
 		"select": {"into"}, "with": writing, "table": nil, "values": nil, "show": nil,
-		"explain": {"analyze"}, "explain analyze": append([]string{"create", "execute", "declare", "refresh"}, writing...),
+		"explain": {"analyze", "analyse"}, "explain analyze": measuring, "explain analyse": measuring,
 		"set": nil, "reset": nil, // these end with the session
 		"begin": nil, "start transaction": nil, "commit": {"prepared"}, "end": nil, "rollback": {"prepared"}, "abort": nil,
 		"savepoint": nil, "release": nil, "declare": nil, "fetch": nil, "move": nil, "close": nil, "deallocate": nil,

@@ -19,7 +19,7 @@ var syntax = sqltext.Syntax{
 	Quotes: []sqltext.Quote{
 		{Open: '\'', Close: '\''}, {Prefix: "e", Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Names: true},
 	},
-	LineComments:   []sqltext.LineComment{{Start: "--"}},
+	LineComments:   []sqltext.LineComment{{Start: "--", Return: true}},
 	NestedComments: true,
 	DollarQuotes:   true,
 	Compound:       []string{"procedure", "function"}, // BEGIN ATOMIC
@@ -40,6 +40,7 @@ var syntax = sqltext.Syntax{
 	Measured:       measured,
 	Traced:         traced,
 	TracesUnrun:    true,
+	MeasuresSafely: true,
 	Secret:         []string{"password", "passwd", "pwd", "secret", "crypt", "conninfo", "dblink", "subscription"},
 	Browse:         "select * from <table>",
 	Bytes:          `'\x<hex>'::bytea`,

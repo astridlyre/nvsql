@@ -58,6 +58,10 @@ func requestQuery(state State, event QueryRequested) (State, []Effect) {
 	if Asking(state) || state.Saving.Open { // the answer must not be to something else than was read
 		return state, nil
 	}
+	if outdated(state, event.Queries) {
+		state.Notice = "Nothing done: that was for the connection before."
+		return state, nil
+	}
 	statement, start := strings.TrimSpace(event.Text), len(event.Text)-len(strings.TrimLeftFunc(event.Text, unicode.IsSpace))
 	var pieces []sqltext.Piece // of a selection
 	switch familiar := state.Connection.familiar(); {
@@ -283,6 +287,13 @@ func openQueries(state State) []Effect {
 		return nil
 	}
 	return []Effect{OpenQueries{Path: queriesPath(state), Adapter: currentProfile(state).Adapter}}
+}
+
+// outdated says whether a request comes from an editor that hasn't heard yet of the
+// current connection. By its queries we know which one it was for. They stay the same
+// when a lost connection comes back.
+func outdated(state State, queries string) bool {
+	return queries != "" && queries != queriesPath(state)
 }
 
 func queriesPath(state State) string { return fileFor(state, state.QueryDir, ".sql") }

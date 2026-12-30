@@ -74,7 +74,7 @@ func copies(statement string) bool {
 // batchFor says how to run a statement, given the state of the transaction. Only what has
 // nothing to lose may be cancelled.
 func batchFor(statement string, status byte) uint32 {
-	if status == idling && !sqltext.Changes(statement, syntax) && sqltext.Unfamiliar(statement, syntax) == "" {
+	if status == idling && sqltext.Repeatable(statement, syntax) {
 		return allRows
 	}
 	return someRows

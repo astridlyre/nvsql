@@ -41,11 +41,12 @@ func TestExportWritesEveryRow(t *testing.T) {
 		typed string
 		want  Export
 	}{
-		"complete":          {having("select 1", false), "e j", Export{Format: export.JSONFile, Path: "x.json", Result: full}},
-		"csv":               {having("select 1", false), "e v", Export{Format: export.CSVFile, Path: "x.csv", Result: full}},
-		"only the first":    {having("select 1", true), "e v", Export{Format: export.CSVFile, Path: "x.csv", Connection: 1, Statement: "select 1"}},
-		"it changes things": {having("delete 1", true), "e v", Export{Format: export.CSVFile, Path: "x.csv", Result: part}},
-		"it counts":         {having("select @n := @n + 1", true), "e v", Export{Format: export.CSVFile, Path: "x.csv", Result: part}},
+		"complete":           {having("select 1", false), "e j", Export{Format: export.JSONFile, Path: "x.json", Result: full}},
+		"csv":                {having("select 1", false), "e v", Export{Format: export.CSVFile, Path: "x.csv", Result: full}},
+		"only the first":     {having("select 1", true), "e v", Export{Format: export.CSVFile, Path: "x.csv", Connection: 1, Statement: "select 1"}},
+		"it changes things":  {having("delete 1", true), "e v", Export{Format: export.CSVFile, Path: "x.csv", Result: part}},
+		"it counts":          {having("select @n := @n + 1", true), "e v", Export{Format: export.CSVFile, Path: "x.csv", Result: part}},
+		"it calls something": {having("select next_id() from t", true), "e v", Export{Format: export.CSVFile, Path: "x.csv", Result: part}},
 	} {
 		state, effects := play(tt.state, append(keys(tt.typed), typing("x")...))
 		if effects != nil || !state.Saving.Open {

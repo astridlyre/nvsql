@@ -164,7 +164,7 @@ for _, kind in ipairs({
       end
     end)
     local buffer = at and vim.api.nvim_get_current_buf() or 0
-    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, kind.purpose, buffer, at or 0)
+    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, kind.purpose, buffer, at or 0, queries or '')
   end
 
   map('n', kind.action, kind.does .. ' the statement under the cursor', editing, function()
@@ -382,7 +382,7 @@ vim.api.nvim_create_user_command('NvsqlSave', function(command)
   local first, last = selected and command.line1 - 1 or 0, selected and command.line2 or -1
   local lines = vim.api.nvim_buf_get_lines(0, first, last, true)
   local cursor = selected and 0 or vim.api.nvim_buf_get_offset(0, row - 1) + column
-  vim.rpcnotify(channel, 'nvsql_save', table.concat(lines, '\n'), cursor, selected, command.args)
+  vim.rpcnotify(channel, 'nvsql_save', table.concat(lines, '\n'), cursor, selected, command.args, queries or '')
 end, { nargs = '*', range = true, desc = 'Save the statement under the cursor, or the selected lines' })
 
 local function writable()

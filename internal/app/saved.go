@@ -61,8 +61,12 @@ func requestSave(state State, event SaveRequested) (State, []Effect) {
 	if Asking(state) || state.Saving.Open {
 		return state, nil
 	}
-	if !state.Connection.familiar() {
+	switch {
+	case !state.Connection.familiar():
 		state.Notice = "Not connected. Choose a connection in the sidebar."
+		return state, nil
+	case outdated(state, event.Queries):
+		state.Notice = "Nothing saved: that was for the connection before."
 		return state, nil
 	}
 	syntax := currentProfile(state).Syntax

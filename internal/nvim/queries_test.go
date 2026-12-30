@@ -404,3 +404,49 @@ func TestWarningsNeverAskForEnter(t *testing.T) {
 		})
 	}
 }
+
+// Without this the app can't tell that a request comes from the connection before.
+func TestRequestsSayWhichQueriesTheyAreFrom(t *testing.T) {
+	s := start(t, command)
+	dir := t.TempDir()
+	first, second := filepath.Join(dir, "a.sql"), filepath.Join(dir, "b.sql")
+	from := func(keys string) string {
+		t.Helper()
+		s.Input(keys)
+		select {
+		case <-s.runs:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("%q asked for nothing", keys)
+		}
+		for len(s.places) > 0 { // the harness has only room for some
+			<-s.places
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.queries
+	}
+	ways := []string{"<CR>", "V<CR><Esc>", "gK", ":NvsqlSave x<CR>"}
+	for _, keys := range ways {
+		if got := from(keys); got != "" {
+			t.Errorf("%s before there are any: %q", keys, got)
+		}
+	}
+	for _, path := range []string{first, second, first} {
+		s.OpenQueries(path, "mysql")
+		for _, keys := range ways {
+			if got := from(keys); got != path {
+				t.Errorf("%s in %s: %q", keys, path, got)
+			}
+		}
+		// Files of the user's own run on the current connection too.
+		if got := from(":new<CR><CR>"); got != path {
+			t.Errorf("a new window in %s: %q", path, got)
+		}
+		s.Input(":bdelete!<CR>")
+		s.waitForUnlocked("one window", func() bool {
+			var windows int
+			s.lua("return #vim.api.nvim_list_wins()", &windows)
+			return windows == 1
+		}, &[]string{})
+	}
+}

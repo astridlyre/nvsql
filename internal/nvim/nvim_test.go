@@ -33,6 +33,7 @@ type session struct {
 	palette bool
 	reading bool
 	closed  int
+	queries string // that came with the last request
 }
 
 func start(t *testing.T, command []string) *session {
@@ -63,6 +64,9 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 		},
 		Run: func(r Request) {
 			s.places <- [2]int{r.Buffer, r.At}
+			s.mu.Lock()
+			s.queries = r.Queries
+			s.mu.Unlock()
 			s.runs <- strings.TrimPrefix(r.Purpose+" ", "run ") + fmt.Sprint(r.Cursor, r.Selected, " ", r.Text)
 		},
 		Hover:    func(id int, text string, cursor int) { s.hovers <- [2]any{id, text[:cursor] + "|" + text[cursor:]} },
@@ -74,8 +78,11 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 			s.reading = reading
 		},
 		Show: func(list string) { s.runs <- list },
-		Save: func(text string, cursor int, selected bool, name string) {
-			s.runs <- fmt.Sprintf("save %q %d %v %s", name, cursor, selected, text)
+		Save: func(name string, r Request) {
+			s.mu.Lock()
+			s.queries = r.Queries
+			s.mu.Unlock()
+			s.runs <- fmt.Sprintf("save %q %d %v %s", name, r.Cursor, r.Selected, r.Text)
 		},
 		Closed: func() {
 			s.mu.Lock()

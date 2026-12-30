@@ -3,6 +3,7 @@
 package sqltext
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 )
@@ -53,6 +54,9 @@ type Syntax struct {
 	// Reading are the statements that change nothing, by their first word or
 	// two, each with the words that make an exception of it.
 	Reading map[string][]string
+	// BackslashVaries says that a setting of the server, which we don't know, can keep
+	// a backslash from escaping anything.
+	BackslashVaries bool
 	// Secret are parts of words that come with a password.
 	Secret []string
 	// Browse reads all rows of <table>, in whatever order is quickest. It ends
@@ -64,6 +68,8 @@ type Syntax struct {
 	Explained []string
 	// Measured are those that can also run to see how the plan works out.
 	Measured []string
+	// MeasuresSafely says that nothing can change meanwhile, whatever a function does.
+	MeasuresSafely bool
 	// Traced are those whose columns can be followed back to a table.
 	Traced []string
 	// TracesUnrun says that the database does so without working out any part of them.
@@ -90,15 +96,18 @@ var Slots = []string{"<table>", "<view>", "<matview>", "<function>", "<procedure
 // Quote is a pair of characters around a text or a name.
 type Quote struct {
 	Open, Close byte
-	Prefix      string // letters that belong to it, in either case, such as the "e" of E'\n'
-	Backslash   bool   // a backslash escapes the next character
-	Names       bool   // it can go around a name
+	// Prefix are letters that belong to it, in either case, such as the "e" of E'\n'.
+	// They also count for a text on a line below, which continues this one.
+	Prefix    string
+	Backslash bool // a backslash escapes the next character
+	Names     bool // it can go around a name
 }
 
 // LineComment starts a comment that ends with the line.
 type LineComment struct {
 	Start      string
 	NeedsSpace bool // only counts when followed by a space or the end
+	Return     bool // a carriage return ends it as well
 }
 
 // span is a statement's place in a text: its body, and the end of whatever
@@ -117,19 +126,24 @@ func At(text string, cursor int, syntax Syntax) string {
 func Find(text string, cursor int, syntax Syntax) (statement string, start int) {
 	cursor = min(max(cursor, 0), len(text))
 	spans := split(text, syntax)
-	for _, near := range []func(span) bool{
-		func(s span) bool { return s.start <= cursor && cursor < s.end },
-		func(s span) bool { return s.end <= cursor && sameLine(text[s.end:cursor]) },
-		func(s span) bool { return cursor < s.start && sameLine(text[cursor:s.start]) },
-	} {
-		// The last one, for when several end on the cursor's line.
-		for _, s := range slices.Backward(spans) {
-			if near(s) {
-				return text[s.start:s.bodyEnd], s.start
-			}
-		}
+	behind := slices.IndexFunc(spans, func(s span) bool { return cursor < s.end }) // the first that isn't above the cursor
+	if behind < 0 {
+		behind = len(spans)
 	}
-	return "", 0
+	var near []span // the best one first
+	if behind < len(spans) && spans[behind].start <= cursor {
+		near = append(near, spans[behind])
+	}
+	if behind > 0 && sameLine(text[spans[behind-1].end:cursor]) {
+		near = append(near, spans[behind-1])
+	}
+	if behind < len(spans) && cursor < spans[behind].start && sameLine(text[cursor:spans[behind].start]) {
+		near = append(near, spans[behind])
+	}
+	if len(near) == 0 {
+		return "", 0
+	}
+	return text[near[0].start:near[0].bodyEnd], near[0].start
 }
 
 func sameLine(text string) bool { return !strings.Contains(text, "\n") }
@@ -168,9 +182,7 @@ func Around(text string, cursor int, syntax Syntax) (before, after string) {
 			line, _, _ := strings.Cut(left[at:], "\n")
 			at += len(line)
 			start, last = at, Token{}
-			if chosen := strings.TrimSpace(line); chosen != "" {
-				delimiter = chosen
-			}
+			delimiter = cmp.Or(delimiterIn(line), delimiter)
 			continue
 		}
 		fresh = fresh && (last.Kind == Blank || last.Kind == Comment)
@@ -256,9 +268,7 @@ func split(text string, syntax Syntax) []span {
 		case t.Kind == Word && !s.code && syntax.DelimiterCommand && strings.EqualFold(piece, "delimiter"):
 			line, _, _ := strings.Cut(text[at:], "\n")
 			at += len(line)
-			if chosen := strings.TrimSpace(line); chosen != "" {
-				delimiter = chosen
-			}
+			delimiter = cmp.Or(delimiterIn(line), delimiter)
 			s = statement{}
 		default:
 			s = s.add(t, strings.ToLower(piece), syntax)
@@ -270,16 +280,46 @@ func split(text string, syntax Syntax) []span {
 	return spans
 }
 
+// delimiterIn reads what follows DELIMITER as the mysql client does: one word,
+// maybe in quotes. The rest of the line means nothing.
+func delimiterIn(line string) string {
+	word, _, _ := strings.Cut(strings.TrimSpace(line), " ")
+	if n := len(word); n > 2 && word[0] == word[n-1] && strings.ContainsRune("'\"`", rune(word[0])) {
+		return word[1 : n-1]
+	}
+	return word
+}
+
+// beforeNames are the words that neither BEGIN nor END can follow. After them, and
+// after a comma, a bracket or an operator, it is the name of a column, for example.
+var beforeNames = strings.Fields(`
+	select distinct set where and or not xor by as from update table into join on having between like in is div mod interval
+	when case if elseif while until return declare out inout trigger procedure function event exists`)
+
+// names says whether a word like BEGIN is a name, by what is before it.
+func names(word, before string) bool {
+	switch {
+	case before == "":
+		return false
+	case strings.Contains(",(=<>+-/%|&!~^", before[len(before)-1:]):
+		return true
+	case word == "end" && (before == "then" || before == "else"):
+		return true
+	}
+	return slices.Contains(beforeNames, before)
+}
+
 // statement is what we know of a statement halfway through reading it.
 type statement struct {
 	begun      bool // there is something, if only a comment
 	code       bool // there is more than comments
 	start, end int
 
-	creating bool // it starts with CREATE
-	compound bool // it creates something with a body
-	depth    int  // how many BEGINs and CASEs are open
-	ended    bool // the last word was END
+	creating bool   // it starts with CREATE
+	compound bool   // it creates something with a body
+	depth    int    // how many BEGINs and CASEs are open
+	ended    bool   // the last word was END
+	last     string // the piece before, in lower case, unless it was a comment
 }
 
 func (s statement) add(t Token, text string, syntax Syntax) statement {
@@ -289,15 +329,15 @@ func (s statement) add(t Token, text string, syntax Syntax) statement {
 	if t.Kind == Comment {
 		return s
 	}
-	first := !s.code
-	s.code, s.end = true, t.End
+	first, before := !s.code, s.last
+	s.code, s.end, s.last = true, t.End, text
 	if t.Kind != Word {
 		s.ended = false
 		return s
 	}
 	s.creating = s.creating || first && text == "create"
 	s.compound = s.compound || s.creating && slices.Contains(syntax.Compound, text)
-	if !s.compound {
+	if !s.compound || (text == "begin" || text == "end") && names(text, before) {
 		return s
 	}
 	ended := s.ended
@@ -359,14 +399,29 @@ func next(text string, at int, delimiter string, syntax Syntax) Token {
 	for _, c := range syntax.LineComments {
 		after, ok := strings.CutPrefix(rest, c.Start)
 		if ok && (!c.NeedsSpace || after == "" || after[0] <= ' ') {
-			line, _, _ := strings.Cut(rest, "\n")
-			return found(Comment, len(line))
+			ends := "\n"
+			if c.Return {
+				ends = "\r\n"
+			}
+			if n := strings.IndexAny(rest, ends); n >= 0 {
+				return found(Comment, n)
+			}
+			return found(Comment, len(rest))
 		}
 	}
 	for _, q := range syntax.Quotes {
 		n := len(q.Prefix)
 		if len(rest) > n && rest[n] == q.Open && strings.EqualFold(rest[:n], q.Prefix) {
 			length, finished := quotedLength(rest[n:], q)
+			for finished && q.Prefix != "" {
+				gap := gapBefore(rest[n+length:], q.Open, syntax)
+				if gap == 0 {
+					break
+				}
+				var more int
+				more, finished = quotedLength(rest[n+length+gap:], q)
+				length += gap + more
+			}
 			t := found(Quoted, n+length)
 			t.Open = !finished
 			return t
@@ -438,6 +493,24 @@ func quotedLength(text string, q Quote) (length int, finished bool) {
 		}
 	}
 	return len(text), false
+}
+
+// gapBefore returns how many blanks and comments there are before a quote that is on
+// a line below, or 0 if none follows.
+func gapBefore(text string, open byte, syntax Syntax) int {
+	at, below := 0, false
+	for at < len(text) {
+		t := next(text, at, "", Syntax{LineComments: syntax.LineComments, NestedComments: syntax.NestedComments})
+		if t.Kind != Blank && t.Kind != Comment {
+			break
+		}
+		below = below || t.Kind == Blank && strings.ContainsAny(text[t.Start:t.End], "\r\n")
+		at = t.End
+	}
+	if !below || at == len(text) || text[at] != open {
+		return 0
+	}
+	return at
 }
 
 // isWord counts the dot as well, so that a column like new.end is not an END.

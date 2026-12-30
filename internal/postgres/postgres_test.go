@@ -531,6 +531,8 @@ func TestWhatAsksFirst(t *testing.T) {
 
 		"with x as (delete from t returning *) select * from x": true, "with x as (select 1) merge into t using x on true when matched then delete": true,
 		"select * into u from t": true, "with x as (select 1) select * into u from x": true, "select 1 as a into temp u": true,
+		"explain analyse delete from t": true, "explain (analyse) delete from t": true, `explain ("analyze") delete from t`: true, `explain (verbose, "analyse" true) delete from t`: true,
+		"explain analyse select 1": false, "select 1 -- x\r into u": true, "select e'a'\n'\\'' into u from t where a <> ''": true,
 		"explain analyze delete from t": true, "explain (analyze) update t set a = 1": true, "explain (verbose, analyze) delete from t": true,
 		"explain analyze create table u as select 1": true, "explain analyze merge into t using u on true when matched then delete": true,
 		"explain analyze execute p": true, "explain analyze select 1 into u": true,
