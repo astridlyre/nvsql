@@ -8,6 +8,8 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Added
 
 - `g d` also works in the results of your own queries (MySQL): on a value of a foreign
@@ -78,5 +80,6 @@ The first release. MySQL 8 and later works well, SQLite has the basics.
 - Light and dark themes, the terminal's own colours, or a theme file.
 - Completion for bash, zsh and fish, and a manual page.
 
+[0.3.0]: https://github.com/astridlyre/nvsql/releases/tag/v0.3.0
 [0.2.1]: https://github.com/astridlyre/nvsql/releases/tag/v0.2.1
 [0.1.0]: https://github.com/astridlyre/nvsql/releases/tag/v0.1.0
