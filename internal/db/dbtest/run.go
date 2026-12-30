@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -600,6 +601,38 @@ func (s Subject) knowsWhatChangesSchema(t *testing.T) {
 	if changes != 4 || len(before) != 0 {
 		t.Errorf("saw %d changes and %v at the end", changes, before)
 	}
+}
+
+// queues checks that a session copes with several calls at once: the app avoids that,
+// but a late one must not cost the connection.
+func (s Subject) queues(t *testing.T) {
+	session := s.session(t)
+	var all sync.WaitGroup
+	for i := range 8 {
+		all.Go(func() {
+			for range 20 {
+				if result, err := session.db.Run(timeout(t), fmt.Sprintf("select %d union all select %d", i, i), plenty); err != nil || len(result.Rows) != 2 || result.Rows[1][0].Text != fmt.Sprint(i) {
+					t.Errorf("%d: %+v, %v", i, result.Rows, err)
+					return
+				}
+				if err := session.db.Ping(timeout(t)); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		})
+		if transactor, ok := session.db.(db.Transactor); ok {
+			all.Go(func() {
+				for range 20 {
+					if got, err := transactor.Transaction(timeout(t)); err != nil || got != db.NoTransaction {
+						t.Errorf("transaction %q, %v", got, err)
+						return
+					}
+				}
+			})
+		}
+	}
+	all.Wait()
 }
 
 // knowsWhatChanges checks that the adapter calls no statement harmless that

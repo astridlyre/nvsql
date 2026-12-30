@@ -244,6 +244,31 @@ func TestCancellingSaysWhatItCost(t *testing.T) {
 	}
 }
 
+// Some databases roll back everything because of one statement.
+func TestATransactionThatIsUndone(t *testing.T) {
+	running, _ := play(changing(), []Event{request})
+	for name, failure := range map[string]QueryFailed{"stopped": {Cancelled: true}, "failed": {Problem: "deadlock"}} {
+		failure.ID, failure.Transaction = running.Run.ID, db.NoTransaction
+		if state, _ := play(running, []Event{failure}); state.Notice != "" {
+			t.Errorf("%s, but nothing is undone: %q", name, state.Notice)
+		}
+		failure.Undone = true
+		if state, _ := play(running, []Event{failure}); !strings.Contains(state.Notice, "whole transaction") || !strings.Contains(state.Notice, "undid") {
+			t.Errorf("%s: %q", name, state.Notice)
+		}
+		alone, _ := play(browsing(), []Event{request})
+		failure.ID = alone.Run.ID
+		if state, _ := play(alone, []Event{failure}); state.Notice != "" {
+			t.Errorf("%s, without a transaction: %q", name, state.Notice)
+		}
+		several, _ := play(changing(), []Event{QueryRequested{Text: "select 1; select 2", Selected: true, For: ToRun}})
+		failure.ID = several.Run.ID
+		if state, _ := play(several, []Event{failure}); !strings.Contains(state.Notice, "whole transaction") {
+			t.Errorf("%s, of several: %q", name, state.Notice)
+		}
+	}
+}
+
 // Only what nvsql writes by itself is guarded. A guard around the user's own would hide
 // what the database does.
 func TestWhatIsGuarded(t *testing.T) {

@@ -133,9 +133,14 @@ func (s *session) stoppable(ctx context.Context, work func() error) error {
 	s.conn.SetInterrupt(ctx.Done())
 	defer s.conn.SetInterrupt(nil)
 
+	inside := !s.conn.AutocommitEnabled()
 	err := work()
 	if driver.ErrCode(err).ToPrimary() == driver.ResultInterrupt && ctx.Err() != nil {
-		return ctx.Err()
+		err = ctx.Err()
+	}
+	// SQLite does this when a change is stopped, for example, or when the disk is full.
+	if err != nil && inside && s.conn.AutocommitEnabled() {
+		err = errors.Join(err, db.ErrTransactionUndone)
 	}
 	return err
 }
@@ -148,11 +153,20 @@ func (s *session) stream(statement string, sink db.Sink) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = stmt.Finalize() }()
 	if sqltext.FirstWord(statement[len(statement)-left:], syntax) != "" {
+		_ = stmt.Finalize() // it hasn't run
 		return errors.New("this is more than one statement")
 	}
+	err = read(stmt, sink)
+	// If we have stopped reading, this is what completes the statement, and it can fail.
+	// The driver only tells the kind of that failure, and repeats none from before.
+	if failed := stmt.Finalize(); failed != nil {
+		return fmt.Errorf("%w (%v)", failed, driver.ErrCode(failed))
+	}
+	return err
+}
 
+func read(stmt *driver.Stmt, sink db.Sink) error {
 	var names []string
 	for i := range stmt.ColumnCount() {
 		names = append(names, stmt.ColumnName(i))

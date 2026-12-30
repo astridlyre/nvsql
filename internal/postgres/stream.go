@@ -74,6 +74,7 @@ func (s *session) exchange(ctx context.Context, statement string, batch uint32, 
 	var tag pgconn.CommandTag
 	var fields []uint32 // the types of the columns
 	var problem error   // the first one, whether the server's or the sink's
+	synced := false     // we have said that this was all, so what comes now is about the end
 	for {
 		// The context would close the connection, so it isn't given.
 		message, err := s.conn.ReceiveMessage(context.Background())
@@ -94,7 +95,10 @@ func (s *session) exchange(ctx context.Context, statement string, batch uint32, 
 				problem = ctx.Err()
 			}
 			if problem == nil {
-				problem = sink.Row(readRow(message.Values, fields))
+				var row []db.Value
+				if row, problem = readRow(message.Values, fields); problem == nil {
+					problem = sink.Row(row)
+				}
 			}
 		case *pgproto3.PortalSuspended:
 			if over = problem != nil; !over {
@@ -114,7 +118,9 @@ func (s *session) exchange(ctx context.Context, statement string, batch uint32, 
 		case *pgproto3.EmptyQueryResponse:
 			problem, over = errors.New("no statement"), true
 		case *pgproto3.ErrorResponse:
-			if problem == nil {
+			// At the end, a commit has failed. Then nothing of the statement stays, and that
+			// matters more than why we stopped reading.
+			if problem == nil || synced {
 				problem = pgconn.ErrorResponseToPgError(message)
 			}
 			over = true
@@ -127,7 +133,8 @@ func (s *session) exchange(ctx context.Context, statement string, batch uint32, 
 		if batch == allRows && problem != nil && !enough && !over {
 			s.cancel() // and skip what is still on its way
 		}
-		if over { // the server waits for this before it is ready again
+		if over && !synced { // the server waits for this before it is ready again, and answers each one
+			synced = true
 			server.SendSync(&pgproto3.Sync{})
 			if err := server.Flush(); err != nil {
 				return tag, lost(err)
@@ -195,14 +202,17 @@ const (
 	bytea   uint32 = 17
 )
 
-func readRow(values [][]byte, types []uint32) []db.Value {
+func readRow(values [][]byte, types []uint32) ([]db.Value, error) {
+	if len(values) != len(types) {
+		return nil, fmt.Errorf("the server sent a row of %d values for %d columns", len(values), len(types))
+	}
 	row := make([]db.Value, len(values))
 	for i, value := range values {
 		if value != nil {
 			row[i] = readValue(string(value), types[i])
 		}
 	}
-	return row
+	return row, nil
 }
 
 func readValue(text string, kind uint32) db.Value {

@@ -153,6 +153,7 @@ type QueryFailed struct {
 	Cancelled      bool
 	ConnectionLost bool
 	Transaction    db.Transaction
+	Undone         bool // the transaction, with all that was done in it
 }
 
 // ListRequested reports that the user wants to see a list.

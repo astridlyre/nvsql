@@ -175,6 +175,10 @@ func startExport(state State, replace bool) (State, []Effect) {
 		state.Saving.Exists, state.Saving.Problem = false, "Not connected any more."
 		return state, nil
 	}
+	if use := using(state); from.Statement != "" && use != "" {
+		state.Saving.Exists, state.Saving.Problem = false, use
+		return state, nil
+	}
 	total := len(from.Result.Rows)
 	if from.Statement != "" {
 		from.Result, total = db.Result{}, 0 // it will be read again

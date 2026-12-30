@@ -310,6 +310,15 @@ func TestMistakeEndToEnd(t *testing.T) {
 	term.wait("the message to go", func(screen string) bool { return !strings.Contains(screen, "Unknown") })
 }
 
+func TestAnUndoneTransactionIsShown(t *testing.T) {
+	term := ready(t, &fakeDB{})
+	term.typeKeys("ibegin" + esc + "\r")
+	term.waitFor("in transaction")
+	term.typeKeys("ccundo" + esc + "\r")
+	term.waitFor("deadlock")
+	term.waitFor("undid the whole transaction")
+}
+
 func TestLookIntoATable(t *testing.T) {
 	fake := &fakeDB{}
 	term := ready(t, fake)

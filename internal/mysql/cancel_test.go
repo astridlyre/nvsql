@@ -3,9 +3,11 @@ package mysql
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"net"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -13,9 +15,9 @@ import (
 	"flat9.dev/nvsql/internal/db"
 )
 
-// late leads to the test server, but what the first connection sends takes a while to
-// arrive once the delay is set. Others, such as a request to cancel, overtake it.
-func late(t *testing.T, delay *atomic.Int64) (port string) {
+// through leads to the test server, but what a connection sends takes as long to arrive as
+// delay says for it. The first connection is 1.
+func through(t *testing.T, delay func(connection int64) time.Duration) db.Target {
 	t.Helper()
 	listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -23,7 +25,7 @@ func late(t *testing.T, delay *atomic.Int64) (port string) {
 	}
 	t.Cleanup(func() { _ = listener.Close() })
 	go func() {
-		for first := true; ; first = false {
+		for number := int64(1); ; number++ {
 			client, err := listener.Accept()
 			if err != nil {
 				return
@@ -42,9 +44,7 @@ func late(t *testing.T, delay *atomic.Int64) (port string) {
 				buffer := make([]byte, 1<<16)
 				for {
 					n, err := client.Read(buffer)
-					if first {
-						time.Sleep(time.Duration(delay.Load()))
-					}
+					time.Sleep(delay(number))
 					if _, problem := server.Write(buffer[:n]); err != nil || problem != nil {
 						return
 					}
@@ -52,18 +52,23 @@ func late(t *testing.T, delay *atomic.Int64) (port string) {
 			}()
 		}
 	}()
-	_, port, _ = net.SplitHostPort(listener.Addr().String())
-	return port
+	target := server(t)
+	target.Fields = maps.Clone(target.Fields)
+	_, target.Fields["port"], _ = net.SplitHostPort(listener.Addr().String())
+	target.Fields["tls"] = "false"
+	return target
 }
 
 // MySQL forgets a KILL QUERY that comes before the statement. So one that overtakes it
 // must not be the only one.
 func TestKillOvertakesTheStatement(t *testing.T) {
 	var delay atomic.Int64
-	target := server(t)
-	target.Fields = maps.Clone(target.Fields)
-	target.Fields["port"], target.Fields["tls"] = late(t, &delay), "false"
-	session, err := Adapter{}.Open(t.Context(), target)
+	session, err := Adapter{}.Open(t.Context(), through(t, func(connection int64) time.Duration {
+		if connection > 1 {
+			return 0 // a request to stop overtakes the first one
+		}
+		return time.Duration(delay.Load())
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,5 +82,68 @@ func TestKillOvertakesTheStatement(t *testing.T) {
 		if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, db.ErrSessionLost) {
 			t.Fatalf("%v late: %v", wait, err)
 		}
+	}
+}
+
+// A firewall may forget a connection that has been idle, and tells nobody. One from
+// looking up names must not be what we send the KILL over.
+func TestKillNeedsNoOldConnection(t *testing.T) {
+	var newest, forgotten atomic.Int64
+	session, err := Adapter{}.Open(t.Context(), through(t, func(connection int64) time.Duration {
+		newest.Store(max(newest.Load(), connection))
+		if 1 < connection && connection <= forgotten.Load() {
+			return time.Minute
+		}
+		return 0
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	if _, err := session.(db.Lister).Schema(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // the second time, also the one that killed the first is old
+		if forgotten.Store(newest.Load()); newest.Load() < 2 {
+			t.Fatal("no second connection to forget")
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		begin := time.Now()
+		_, err = session.Run(ctx, "select sleep(20)", db.Limit{Rows: 1, Bytes: 100})
+		cancel()
+		if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, db.ErrSessionLost) || time.Since(begin) > killTimeout {
+			t.Fatalf("after %v: %v", time.Since(begin), err)
+		}
+	}
+}
+
+// A procedure can fail after its first rows have arrived.
+func TestProceduresThatFailLater(t *testing.T) {
+	session, err := Adapter{}.Open(t.Context(), server(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	name := fmt.Sprintf("fails_later_%d", time.Now().UnixNano())
+	run := func(statement string, rows int) (db.Result, error) {
+		return session.Run(t.Context(), statement, db.Limit{Rows: rows, Bytes: 1 << 20})
+	}
+	if _, err := run("create procedure "+name+"(fails int) begin select repeat('x', 20000) union all select repeat('y', 20000); with recursive n (i) as (select 1 union all select i + 1 from n where i < 1000) select count(*) + @counted into @counted from n a, n b, n c where c.i <= 3; if fails then signal sqlstate '45000' set message_text = 'the second half failed'; end if; select 3; end", 9); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = run("drop procedure "+name, 9) }()
+	if _, err := run("set @counted = 0", 9); err != nil {
+		t.Fatal(err)
+	}
+	for _, rows := range []int{9, 1} { // the rows are so long that the server sends them before it goes on
+		if result, err := run("call "+name+"(1)", rows); err == nil || !strings.Contains(err.Error(), "the second half failed") {
+			t.Errorf("limit %d: %d rows, %v", rows, len(result.Rows), err)
+		}
+		if result, err := run("call "+name+"(0)", rows); err != nil || len(result.Rows) != min(rows, 2) {
+			t.Errorf("limit %d, without a failure: %d rows, %v", rows, len(result.Rows), err)
+		}
+	}
+	if got, err := run("select @counted = 4 * 3000000", 9); err != nil || got.Rows[0][0].Text != "1" {
+		t.Errorf("it was cut short: %+v, %v", got.Rows, err)
 	}
 }

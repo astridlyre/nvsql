@@ -66,6 +66,8 @@ func (s *session) run(ctx context.Context, statement string, limit db.Limit) (db
 // transaction and temporary tables. So work gets another context, and we ask
 // the server to stop the statement instead.
 func (s *session) stoppable(ctx context.Context, work func(hard context.Context) error) error {
+	s.busy.Lock()
+	defer s.busy.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -120,11 +122,12 @@ func (s *session) insist(finished <-chan struct{}) (stopped bool) {
 	}
 }
 
-// kill stops the running statement, over a second connection.
+// kill stops the running statement, over a second connection that is new: an old one may
+// be dead without our knowing.
 func (s *session) kill() error {
 	ctx, cancel := context.WithTimeout(context.Background(), killTimeout)
 	defer cancel()
-	_, err := s.pool.ExecContext(ctx, fmt.Sprintf("kill query %d", s.id))
+	_, err := s.killer.ExecContext(ctx, fmt.Sprintf("kill query %d", s.id))
 	return err
 }
 
@@ -148,7 +151,21 @@ func (s *session) stream(hard, wanted context.Context, statement string, sink db
 	if err != nil {
 		return err
 	}
-	defer func() { _ = rows.Close() }()
+	err = pass(rows, wanted, sink)
+	call := sqltext.FirstWord(statement, syntax) == "call"
+	if err != nil && !call {
+		// Closing reads whatever is left, which could take hours. Killing a
+		// procedure is no option, though: it may have more to do than this query.
+		_ = s.kill()
+	}
+	// What follows the first rows of a procedure can fail as well.
+	if failed := rows.Close(); err == nil || call && failed != nil {
+		return failed
+	}
+	return err
+}
+
+func pass(rows *sql.Rows, wanted context.Context, sink db.Sink) error {
 	types, err := rows.ColumnTypes()
 	if err != nil {
 		return err
@@ -167,15 +184,10 @@ func (s *session) stream(hard, wanted context.Context, statement string, sink db
 			err = sink.Row(row)
 		}
 	}
-	if err == nil {
-		return rows.Err()
+	if err != nil {
+		return err
 	}
-	// Closing reads whatever is left, which could take hours. Killing a
-	// procedure is no option, though: it may have more to do than this query.
-	if sqltext.FirstWord(statement, syntax) != "call" {
-		_ = s.kill()
-	}
-	return err
+	return rows.Err()
 }
 
 func readRow(rows *sql.Rows, types []*sql.ColumnType) ([]db.Value, error) {
@@ -223,7 +235,10 @@ func toValue(value any, columnType string) db.Value {
 	return db.Value{Kind: db.Number, Text: fmt.Sprint(value)} // the integers
 }
 
-const interrupted = 1317
+const (
+	interrupted = 1317
+	deadlock    = 1213
+)
 
 // fatal are the errors after which the server hangs up: shutting down, killed,
 // and idle for too long.
@@ -237,6 +252,8 @@ func (s *session) explainRun(ctx context.Context, err error) error {
 			return ctx.Err()
 		case slices.Contains(fatal, refusal.Number):
 			return errors.Join(err, db.ErrSessionLost)
+		case refusal.Number == deadlock:
+			return errors.Join(err, db.ErrTransactionUndone)
 		}
 		return err
 	}

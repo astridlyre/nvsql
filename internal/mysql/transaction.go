@@ -16,6 +16,8 @@ const inTransaction = 1
 // privileges, and the driver keeps the status to itself, so we read its field.
 // The contract tests notice if that ever moves.
 func (s *session) Transaction(ctx context.Context) (db.Transaction, error) {
+	s.busy.Lock()
+	defer s.busy.Unlock()
 	// Errors come without a status, though one may have ended a transaction. An
 	// answer to a ping has it, and leaves the warnings of the last statement.
 	if err := s.conn.PingContext(ctx); err != nil {

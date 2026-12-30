@@ -53,6 +53,7 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("values", subject.keepsValues)
 	t.Run("literals", subject.writesValues)
 	t.Run("session", subject.keepsSession)
+	t.Run("one at a time", subject.queues)
 	t.Run("transactions", subject.knowsTransactions)
 	t.Run("sparing transactions", subject.sparesTransactions)
 	t.Run("limits", subject.stopsAtLimits)

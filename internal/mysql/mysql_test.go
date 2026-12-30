@@ -472,6 +472,9 @@ func TestDeadlockEndsTheTransaction(t *testing.T) {
 		if open, err := session.(db.Transactor).Transaction(t.Context()); err != nil || (open == db.OpenTransaction) != (errs[i] == nil) {
 			t.Errorf("session %d, after %v: open %v, %v", i, errs[i], open, err)
 		}
+		if errors.Is(errs[i], db.ErrTransactionUndone) != (errs[i] != nil) {
+			t.Errorf("session %d doesn't say what became of the transaction: %v", i, errs[i])
+		}
 	}
 }
 

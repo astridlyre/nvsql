@@ -28,7 +28,8 @@ type Session interface {
 	//
 	// Cancelling ctx stops the statement but keeps the session, and gives an
 	// error that is ctx.Err(). A change that was complete by then is reported
-	// as a success. ErrSessionLost means that the session is of no more use.
+	// as a success. ErrSessionLost means that the session is of no more use, and
+	// ErrTransactionUndone that all work since the transaction began is gone.
 	Run(ctx context.Context, statement string, limit Limit) (Result, error)
 	// Close may be called more than once.
 	Close() error
@@ -299,6 +300,10 @@ func (e *MistakeError) Unwrap() error { return e.Err }
 
 // ErrPasswordRejected means that another password might work.
 var ErrPasswordRejected = errors.New("password rejected")
+
+// ErrTransactionUndone comes with another error, and means that the database has rolled
+// back the whole transaction because of it, not only the statement.
+var ErrTransactionUndone = errors.New("the whole transaction was rolled back")
 
 // ErrSessionLost means that only a new session can help.
 var ErrSessionLost = errors.New("connection lost")

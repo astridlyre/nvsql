@@ -121,12 +121,20 @@ func stoppable(state State) bool {
 	return slices.ContainsFunc(uses(state), func(u use) bool { return u.active })
 }
 
-// occupied says what keeps the session from running something, or "".
-func occupied(state State) string {
+// using says what uses the session right now, or "".
+func using(state State) string {
 	for _, use := range uses(state) {
 		if use.active && use.connection == state.Connection.ID {
-			return use.says + " ctrl+c cancels it."
+			return use.says
 		}
+	}
+	return ""
+}
+
+// occupied says what keeps the session from running something, or "".
+func occupied(state State) string {
+	if use := using(state); use != "" {
+		return use + " ctrl+c cancels it."
 	}
 	return ""
 }
@@ -207,7 +215,7 @@ func queryFailed(state State, event QueryFailed) (State, []Effect) {
 	if !state.Run.active() || state.Run.ID != event.ID {
 		return state, nil
 	}
-	fine := !TransactionFailed(state)
+	before, fine := InTransaction(state), !TransactionFailed(state)
 	state = learnTransaction(state, event.Transaction)
 	state.Run.Status, state.Run.Took, state.Run.Problem = Failed, event.Took, event.Problem
 	if event.Cancelled {
@@ -219,6 +227,9 @@ func queryFailed(state State, event QueryFailed) (State, []Effect) {
 	var effects []Effect
 	if inBatch(state) {
 		state, effects = answeredInBatch(state, true)
+	}
+	if event.Undone && before {
+		state.Notice = "That undid the whole transaction, not only this statement."
 	}
 	var more []Effect
 	switch {

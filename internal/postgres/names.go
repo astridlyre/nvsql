@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -19,19 +20,18 @@ type names struct {
 
 func newNames(settings *pgconn.Config) *names {
 	settings = settings.Copy()
-	for name, value := range map[string]string{
-		"application_name": "nvsql names",
-		// So that everything is written with its schema, except what PostgreSQL brings.
-		"search_path":                   "",
-		"default_transaction_read_only": "on",
-		// The user's own transaction may hold the lock, and it won't end while we wait.
-		"lock_timeout": "2s",
-	} {
-		settings.RuntimeParams[name] = value
-	}
+	settings.RuntimeParams["application_name"] = "nvsql names"
 	life, end := context.WithCancel(context.Background())
 	return &names{settings: settings, turn: make(chan struct{}, 1), life: life, end: end}
 }
+
+// setUp comes first in every batch, and lasts until its end. A pooler such as PgBouncer
+// would refuse these as settings of the connection, or give that to others with them.
+//
+//   - Without a search path everything is written with its schema, except what PostgreSQL
+//     brings.
+//   - The user's own transaction may hold a lock, and it won't end while we wait.
+const setUp = `select set_config('search_path', '', true), set_config('transaction_read_only', 'on', true), set_config('lock_timeout', '2s', true)`
 
 var errClosed = errors.New("the connection is closed")
 
@@ -75,6 +75,7 @@ func (n *names) ask(ctx context.Context, queries ...query) ([][][]string, error)
 
 func send(ctx context.Context, conn *pgconn.PgConn, queries []query) ([][][]string, error) {
 	batch := &pgconn.Batch{}
+	batch.ExecParams(setUp, nil, nil, nil, nil)
 	for _, q := range queries {
 		values := make([][]byte, len(q.with))
 		for i, value := range q.with {
@@ -89,8 +90,11 @@ func send(ctx context.Context, conn *pgconn.PgConn, queries []query) ([][][]stri
 		}
 		return nil, err
 	}
-	answers := make([][][]string, len(results))
-	for i, result := range results {
+	if len(results) != 1+len(queries) {
+		return nil, fmt.Errorf("%d answers to %d questions", len(results)-1, len(queries))
+	}
+	answers := make([][][]string, len(queries))
+	for i, result := range results[1:] {
 		if result.Err != nil {
 			return nil, result.Err
 		}

@@ -41,7 +41,8 @@ var (
 		json_pretty json_quote json_remove json_replace json_set likelihood likely ln log log10 log2 match nth_value
 		octet_length percent_rank pi pow radians randomblob rtreecheck rtreedepth rtreenode sin sinh snippet soundex
 		sqlite_compileoption_get sqlite_compileoption_used sqlite_log sqlite_offset sqlite_source_id substring
-		subtype tan tanh total_changes trunc unlikely zeroblob`)
+		subtype tan tanh total_changes trunc unlikely zeroblob
+		unistr unistr_quote json_array_insert jsonb_array_insert`)
 
 	// Others see a change only once its transaction ends.
 	reshaping = []string{"create", "alter", "drop", "commit", "end"}

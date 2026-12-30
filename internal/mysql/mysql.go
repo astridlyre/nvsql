@@ -9,6 +9,8 @@ import (
 	"io"
 	"log"
 	"net"
+	"sync"
+	"time"
 
 	driver "github.com/go-sql-driver/mysql"
 
@@ -86,23 +88,33 @@ func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
 		_ = pool.Close()
 		return nil, explain(err)
 	}
-	s := &session{pool: pool, conn: conn}
+	s := &session{pool: pool, conn: conn, killer: sql.OpenDB(connector)}
+	s.killer.SetMaxIdleConns(-1)
+	s.pool.SetConnMaxIdleTime(idleTime)
 	if err := conn.QueryRowContext(ctx, "select connection_id()").Scan(&s.id); err != nil {
 		return nil, errors.Join(explain(err), s.Close())
 	}
 	return s, nil
 }
 
+// idleTime is how long a connection for looking up names is kept. After a longer time a
+// firewall may have forgotten it, and nobody would answer.
+const idleTime = 30 * time.Second
+
 // session keeps to a single connection of the pool, because MySQL ties
 // variables, temporary tables and the current database to the connection.
 type session struct {
-	pool *sql.DB
-	conn *sql.Conn
-	id   uint64 // what the server calls the connection
+	pool   *sql.DB
+	killer *sql.DB    // keeps no connection
+	busy   sync.Mutex // held while conn is in use, as the driver drops it if two use it at once
+	conn   *sql.Conn
+	id     uint64 // what the server calls the connection
 }
 
 // Ping implements db.Session.
 func (s *session) Ping(ctx context.Context) error {
+	s.busy.Lock()
+	defer s.busy.Unlock()
 	return s.conn.PingContext(ctx)
 }
 
@@ -112,7 +124,7 @@ func (s *session) Close() error {
 	if errors.Is(err, sql.ErrConnDone) { // closed before
 		err = nil
 	}
-	return errors.Join(err, s.pool.Close())
+	return errors.Join(err, s.killer.Close(), s.pool.Close())
 }
 
 func explain(err error) error {

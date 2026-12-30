@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -102,9 +104,18 @@ func settingsFor(target db.Target) (*pgconn.Config, error) {
 	pairs := []string{
 		"host", target.Fields["host"], "port", target.Fields["port"], "user", target.Fields["user"], "database", database,
 		"sslmode", mode, "connect_timeout", "0", "target_session_attrs", "any",
+		"sslnegotiation", "postgres", "sslsni", "1", "min_protocol_version", "", "max_protocol_version", "",
 	}
 	if mode != "verify-full" { // the others check no certificate
 		pairs = append(pairs, "sslrootcert", "")
+	}
+	if name := os.Getenv("PGSERVICE"); name != "" {
+		file, err := noService(name)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = os.Remove(file) }()
+		pairs = append(pairs, "service", name, "servicefile", file)
 	}
 	var text strings.Builder
 	escape := strings.NewReplacer(`\`, `\\`, `'`, `\'`)
@@ -125,6 +136,20 @@ func settingsFor(target db.Target) (*pgconn.Config, error) {
 	return settings, nil
 }
 
+// noService writes a file in which a service exists and has no settings. The driver looks
+// up the one from the environment, whatever we say.
+func noService(name string) (path string, err error) {
+	file, err := os.CreateTemp("", "nvsql-service-")
+	if err != nil {
+		return "", err
+	}
+	_, err = file.WriteString("[" + name + "]\n")
+	if err = errors.Join(err, file.Close()); err != nil {
+		_ = os.Remove(file.Name())
+	}
+	return file.Name(), err
+}
+
 // Ping implements db.Session. It works in a transaction that failed too.
 func (s *session) Ping(ctx context.Context) error {
 	s.busy.Lock()
@@ -137,6 +162,12 @@ func (s *session) Close() error {
 	if s.names != nil {
 		s.names.close()
 	}
+	// Somebody may still be asking for the search path. A server that doesn't answer them
+	// won't keep us either.
+	impatient := time.AfterFunc(cancelTimeout, func() { _ = s.conn.Conn().SetDeadline(time.Now()) })
+	defer impatient.Stop()
+	s.busy.Lock()
+	defer s.busy.Unlock()
 	if s.conn.IsClosed() {
 		return nil
 	}

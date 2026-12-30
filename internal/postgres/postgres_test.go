@@ -329,6 +329,7 @@ func TestEnvironmentIsIgnored(t *testing.T) {
 	for name, value := range map[string]string{
 		"PGHOST": "no-such-host.invalid", "PGPORT": "1", "PGDATABASE": "no_such_database", "PGPASSWORD": "nvsql-test",
 		"PGOPTIONS": "-c statement_timeout=1", "PGSSLMODE": "verify-full", "PGTARGETSESSIONATTRS": "standby", "PGCONNECT_TIMEOUT": "nonsense",
+		"PGSERVICE": "no_such_service", "PGSERVICEFILE": "/no/such/file", "PGMINPROTOCOLVERSION": "3.2", "PGMAXPROTOCOLVERSION": "nonsense", "PGSSLNEGOTIATION": "direct", "PGSSLSNI": "0",
 	} {
 		t.Setenv(name, value)
 	}

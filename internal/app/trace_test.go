@@ -203,6 +203,35 @@ func TestTracingUsesTheSession(t *testing.T) {
 	}
 }
 
+// The prompt can be open before something else uses the session.
+func TestExportsWaitForTheSession(t *testing.T) {
+	naming := func(truncated bool) State {
+		start := traceable()
+		start.Run.Result.Truncated = truncated
+		start.Profiles[0].Syntax.Reading = map[string][]string{"select": nil}
+		state, _ := play(start, append(keys("g d e v"), append(typing("x"), keys("enter")...)...))
+		if !state.Tracing.Active || !state.Saving.Open {
+			t.Fatalf("%+v, %+v", state.Tracing, state.Saving)
+		}
+		return state
+	}
+	waiting := naming(true)
+	refused, effects := play(waiting, []Event{FileChecked{ID: waiting.Saving.Asked}})
+	if len(only[Export](effects)) > 0 || !refused.Saving.Open || refused.Exporting.Active || !strings.Contains(refused.Saving.Problem, "Still finding out") {
+		t.Errorf("%v, %+v", effects, refused.Saving)
+	}
+	later, _ := play(refused, []Event{TraceFailed{ID: refused.Tracing.ID, Problem: "denied"}})
+	later, _ = play(later, keys("enter"))
+	if _, effects := play(later, []Event{FileChecked{ID: later.Saving.Asked}}); len(only[Export](effects)) != 1 {
+		t.Errorf("not even later: %v", effects)
+	}
+	// The rows we have need no session.
+	have := naming(false)
+	if _, effects := play(have, []Event{FileChecked{ID: have.Saving.Asked}}); len(only[Export](effects)) != 1 {
+		t.Errorf("what we have: %v", effects)
+	}
+}
+
 // Who has gone on by the time the answer comes isn't taken anywhere.
 func TestTheUserHasMovedOn(t *testing.T) {
 	asked, _ := play(traceable(), keys("g d"))

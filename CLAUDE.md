@@ -125,6 +125,8 @@ Create a package only when a test needs it.
 - `sqltext.Changes` decides what asks first. An adapter lists what only reads (`Syntax.Reading`); all else asks, also what we never heard of. While the question is there every key is an answer, and only `y` is a yes.
 - One query runs at a time. Cancelling must keep the session, with its transaction and temporary tables; that's why the MySQL adapter sends `KILL QUERY` instead of cancelling the driver's context. A cancel can overtake its statement, and a server that is idle ignores it, so `insist` asks until the statement has stopped. No row reaches a `db.Sink` after a cancel, though the server may still send some.
 - An adapter returns a `db.MistakeError` with what the database says about the place of an error: an offset, or a name and its clause. `sqltext.Locate` finds it in the statement; if it isn't sure, only the line gets the message. A mark on the wrong word is worse than none.
+- Only the adapter knows whether a failure took the whole transaction with it, so it adds `db.ErrTransactionUndone`. The state of the transaction alone doesn't tell: a failed `create table` in MySQL has committed it.
+- A session copes with several calls at once (`queues` in the contract suite), though `app` avoids them (`using`). Overlapping calls cost MySQL's driver the connection, hence `busy`.
 - A request says where its text is from (`Place`), and that travels with the statement, also through a question or a reconnect. Neovim marks a mistake (`mark` in `queries.lua`) only if the statement is still there, and takes the mark away once its lines change.
 - A request also says which file of queries Neovim had then (`Queries`). It may be late, after the user has chosen another connection, and must not run there (`outdated`). The path stays the same when a lost connection comes back.
 - What nvsql runs again by itself must be `sqltext.Repeatable`, which also means that it calls no function we don't know. An adapter needs a complete list of the harmless ones (`Syntax.Familiar`), or its results aren't counted; `TestFunctionsAreFamiliar` compares it with the server.
@@ -243,6 +245,8 @@ Create a package only when a test needs it.
 - Vim's SQL files misread PostgreSQL (`#>>`, `$$`), so `internal/nvim/postgres.vim` is ours. `TestColouredWordsAreReal` compares its words with the server's; leave out words that people name columns after.
 - `explain.go` turns plans into what `notes` expects. A scan says only what its filter leaves, so `Step.Read` has the size of the table from the catalog. Loops can be processes (`db.Shares`), and `ms` is spread over them. `withCTEs` moves a CTE below the step that reads it, because its time is a part of that step's.
 - `Measure` runs in a read-only transaction, or in a savepoint that only reads, and rolls back: a function doesn't say that it changes something.
+- A commit can fail after the answer to its statement: at `Sync`, which `exchange` sends exactly once. The server answers each one, so a second one shifts all later answers.
+- A pooler such as PgBouncer refuses unknown settings of a connection, and gives a connection to others. So `names` sets what it needs at the start of each batch (`setUp`), until its end.
 - We speak the protocol ourselves, on the connection that `pgconn` opens (`stream.go`), because the driver can't ask for some rows.
 
 ### Database adapters

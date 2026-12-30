@@ -131,6 +131,7 @@ func (s *shell) runQuery(effect app.RunQuery) tea.Cmd {
 			return app.QueryFailed{
 				ID: effect.ID, Problem: err.Error(), Mistake: mistakeIn(err), Took: took,
 				Cancelled: errors.Is(err, context.Canceled), ConnectionLost: errors.Is(err, db.ErrSessionLost), Transaction: transaction,
+				Undone: errors.Is(err, db.ErrTransactionUndone),
 			}
 		}
 		return app.QueryFinished{ID: effect.ID, Result: result, Took: took, Transaction: transaction}

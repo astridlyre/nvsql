@@ -24,6 +24,24 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 - Columns and parameters called `begin` or `end` confused nvsql about where a trigger or
   procedure ends.
 - `delimiter` takes one word, maybe in quotes, as in the `mysql` client.
+- PostgreSQL: after a statement failed only when it was committed, for example because of a
+  deferred constraint, later statements showed the answers of others. If only a part of its
+  rows had been read, the failure even counted as a success.
+- MySQL: a procedure that fails after its first result showed that result, and no error.
+- SQLite: the same for an `insert … returning` whose rows were not all read.
+- When stopping or failing a statement makes the database roll back the whole transaction,
+  nvsql says so. SQLite does that when you stop a change, and MySQL after a deadlock.
+- MySQL: `ctrl+c` could cost the connection, if a firewall had forgotten an idle one that
+  nvsql used to stop the query.
+- An export could start while nvsql was still finding out where columns are from, or making a
+  plan. In MySQL that cost the connection.
+- PostgreSQL: `PGSERVICE` and other variables of the environment kept nvsql from connecting.
+  Names load behind PgBouncer too.
+
+### Security
+
+- SQLite is 3.54.1 instead of 3.49.2, which had a hole that a crafted statement could use
+  (CVE-2025-6965).
 
 ## [0.4.0] - 2026-12-30
 
