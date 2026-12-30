@@ -268,6 +268,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - `setup` is a command that lives as long as its connection. `setups` in `internal/tui` guarantees that none outlives nvsql, and `guard` in `internal/setup` that this holds even if nvsql is killed: a shell whose input ends with us. It stops after the session has closed, and the next one starts once it is gone, because both may want the same port. If the port was taken beforehand, only a command that has finished is trusted.
 - `Preparing` lasts until `SetupReady`. That event only changes what we say: the connection may be there before it arrives.
 - What a setup command writes may be secret: show it, but never log it, nor the command.
+- No password goes readable over a connection that isn't encrypted, on this machine either, since a port may be a tunnel; only a socket may have it. `mysql/login.go` replaces two of the driver's plugins, because theirs would hide it with a key from whoever answers. In PostgreSQL `keepPassword` decides for each attempt, as `preferred` tries twice. `db.ErrPasswordExposed` isn't a rejection: nobody knows whether the password was right, so `app` forgets it if it hasn't worked yet.
 - Passwords travel as `db.Secret`, which prints as `[hidden]`. Call `Reveal` only where the text is really needed.
 
 ### Command line

@@ -2,6 +2,7 @@ package app
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"flat9.dev/nvsql/internal/config"
@@ -205,6 +206,27 @@ func TestTypedPasswordsLastForTheSession(t *testing.T) {
 	failed, _ := play(typed, []Event{ConnectionRefused{ID: 1, Problem: "refused"}})
 	if _, effects := play(failed, keys("enter")); !reflect.DeepEqual(effects, []Effect{OpenConnection{ID: 2, Profile: work, Password: secret("pw")}}) {
 		t.Errorf("retry: %+v", effects)
+	}
+}
+
+// A server may ask for the whole password because the one we have is wrong. As we don't
+// send it, nobody tells us, so the user has to be able to type another.
+func TestExposedPasswordIsForgotten(t *testing.T) {
+	exposed := ConnectionRefused{ID: 1, Problem: "not encrypted", PasswordExposed: true}
+	state := inSidebar(append(keys("enter"), PasswordMissing{ID: 1}, KeyPressed{Key: "x", Text: "x"}, KeyPressed{Key: "enter"}, exposed)...)
+	if c := state.Connection; c.Status != ConnectionFailed || c.Problem != "not encrypted" {
+		t.Errorf("connection = %+v", c)
+	}
+	if _, effects := play(state, keys("enter")); !slices.Contains(effects, Effect(FindPassword{ID: 2, Profile: state.Profiles[state.Connection.Profile].Name})) {
+		t.Errorf("the next attempt does %v", effects)
+	}
+
+	// Once it has worked it is right, and a server that forgot it changes nothing.
+	state = inSidebar(append(keys("enter"), PasswordMissing{ID: 1}, KeyPressed{Key: "x", Text: "x"}, KeyPressed{Key: "enter"}, ConnectionOpened{ID: 1})...)
+	state.Connection.Reopening, state.Connection.Status = true, Connecting
+	state, _ = update(state, exposed)
+	if len(state.Passwords) != 1 {
+		t.Error("forgets a password that works")
 	}
 }
 

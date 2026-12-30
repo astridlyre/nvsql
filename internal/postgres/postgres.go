@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -130,11 +131,26 @@ func settingsFor(target db.Target) (*pgconn.Config, error) {
 		return nil, err
 	}
 	settings.Password = target.Password.Reveal()
+	settings.AfterNetConnect = keepPassword
 	settings.RuntimeParams = map[string]string{
 		"application_name": "nvsql", "client_encoding": "UTF8", "standard_conforming_strings": "on",
 	}
 	return settings, nil
 }
+
+// keepPassword runs before each attempt to log in, once it is clear whether that one is
+// encrypted. If others could read the password, the driver must refuse to send it as it is.
+// What proves that we know it is fine.
+func keepPassword(_ context.Context, attempt *pgconn.Config, conn net.Conn) (net.Conn, error) {
+	attempt.RequireAuth = "" // the attempt before may have been another
+	if _, encrypted := conn.(*tls.Conn); !encrypted && conn.RemoteAddr().Network() != "unix" {
+		attempt.RequireAuth = noPassword
+	}
+	return conn, nil
+}
+
+// noPassword is what the driver repeats when it has refused.
+const noPassword = "!password"
 
 // noService writes a file in which a service exists and has no settings. The driver looks
 // up the one from the environment, whatever we say.
@@ -190,6 +206,9 @@ func refused(err error) error {
 		return err
 	}
 	// It tries every address, with TLS and without, and lists what came of each.
+	if strings.Contains(err.Error(), strconv.Quote(noPassword)+" failed") {
+		return db.ErrPasswordExposed
+	}
 	var unknown *net.DNSError
 	if errors.As(err, &unknown) {
 		return unknown

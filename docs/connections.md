@@ -57,6 +57,19 @@ Nearly everything works with each of them. These are the differences:
 | `"true"` | always | yes, by its certificate |
 | `"false"` | never | no |
 
+Without encryption, nvsql proves that it knows your password but never sends the password
+itself. If the server insists, nvsql doesn't connect and says that the password wasn't sent:
+
+- MySQL insists when it hasn't seen you since it started, and when the password is wrong.
+  Use `"preferred"` or better: MySQL encrypts unless somebody turned that off.
+- PostgreSQL insists if `pg_hba.conf` says `password` or `ldap`, for example. Turn on `ssl`
+  there, or use `scram-sha-256`.
+- This is also so on your own machine, because a port there can be a tunnel to another.
+  Only a socket is an exception.
+
+Only `"true"` keeps out somebody who pretends to be the server. Use it for a server on
+the internet.
+
 ## PostgreSQL
 
 nvsql needs PostgreSQL 15 or later.

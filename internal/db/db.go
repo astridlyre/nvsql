@@ -301,6 +301,10 @@ func (e *MistakeError) Unwrap() error { return e.Err }
 // ErrPasswordRejected means that another password might work.
 var ErrPasswordRejected = errors.New("password rejected")
 
+// ErrPasswordExposed means that we didn't send the password, because others could have
+// read it on the way.
+var ErrPasswordExposed = errors.New(`the password wasn't sent: the server wants it readable, and this connection isn't encrypted (see "tls")`)
+
 // ErrTransactionUndone comes with another error, and means that the database has rolled
 // back the whole transaction because of it, not only the statement.
 var ErrTransactionUndone = errors.New("the whole transaction was rolled back")

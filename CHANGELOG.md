@@ -61,6 +61,11 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 
 ### Security
 
+- A password is never sent in readable form over a connection that isn't encrypted, not even
+  if the server asks for it. That includes the way MySQL's clients hide it with a key of
+  the server, because anybody in between can send their own key. If you use MySQL with
+  `tls = "false"`, connecting can fail now, and `tls = "preferred"` helps. The
+  [documentation](docs/connections.md#encryption) says more.
 - The built-in Neovim config no longer lets the first or last lines of a file set options
   (`modeline`).
 - What Neovim wrote before it stopped is shown without its control characters.

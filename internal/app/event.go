@@ -57,6 +57,7 @@ type ConnectionRefused struct {
 	ID               int
 	Problem          string
 	PasswordRejected bool // another password might work
+	PasswordExposed  bool // it wasn't even sent, so nobody knows whether it is right
 }
 
 // CheckDue reports that it is time to check an idle connection.

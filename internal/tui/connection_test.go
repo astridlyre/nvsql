@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -57,6 +58,8 @@ func (f *fakeDB) Open(ctx context.Context, target db.Target) (db.Session, error)
 		return nil, ctx.Err()
 	case "down":
 		return nil, errors.New("the server is down")
+	case "curious":
+		return nil, fmt.Errorf("login: %w", db.ErrPasswordExposed)
 	}
 	if target.Password.Reveal() != "letmein" {
 		return nil, errors.Join(errors.New("access denied"), db.ErrPasswordRejected)
@@ -326,6 +329,19 @@ func TestBrokenKeyringIsExplained(t *testing.T) {
 	term := openWith(t, &fakeDB{}, nil)
 	term.typeKeys("\r")
 	term.waitFor("no bus")
+	term.waitFor("Password")
+}
+
+// The password may be wrong, but nobody knows, so one can type it again.
+func TestExposedPasswordIsAskedForAgain(t *testing.T) {
+	term := openConfigured(t, &fakeDB{}, fakePasswords{}, Config{}, func(state *app.State) {
+		state.Profiles[0].Fields["mood"] = "curious"
+	})
+	term.typeKeys("\r")
+	term.waitFor("Password")
+	term.typeKeys("letmein\r")
+	term.waitFor("could not connect")
+	term.typeKeys("\r")
 	term.waitFor("Password")
 }
 

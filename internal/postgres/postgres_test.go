@@ -378,6 +378,7 @@ type pretender struct {
 	net.Listener
 	mu       sync.Mutex
 	arrivals []map[string]string // what a client asked for; "encrypted" says how
+	curious  bool                // wants to read the password, and notes it as "password"
 }
 
 func pretend(t *testing.T, network, address string, encrypted *tls.Config) *pretender {
@@ -420,6 +421,19 @@ func (p *pretender) serve(conn net.Conn, encrypted *tls.Config) {
 		case *pgproto3.StartupMessage:
 			asked := maps.Clone(message.Parameters)
 			asked["encrypted"] = how
+			p.mu.Lock()
+			curious := p.curious
+			p.mu.Unlock()
+			if curious {
+				client.Send(&pgproto3.AuthenticationCleartextPassword{})
+				_ = client.Flush()
+				_ = client.SetAuthType(pgproto3.AuthTypeCleartextPassword)
+				if answer, err := client.Receive(); err == nil {
+					if sent, ok := answer.(*pgproto3.PasswordMessage); ok {
+						asked["password"] = sent.Password
+					}
+				}
+			}
 			p.mu.Lock()
 			p.arrivals = append(p.arrivals, asked)
 			p.mu.Unlock()

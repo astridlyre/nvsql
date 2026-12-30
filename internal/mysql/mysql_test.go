@@ -166,7 +166,9 @@ func TestDatabaseIsOptional(t *testing.T) {
 // "true" must really check the certificate; the test server's is self-signed.
 func TestTLSModes(t *testing.T) {
 	good := server(t)
-	for mode, wantErr := range map[string]string{"preferred": "", "skip-verify": "", "false": "", "true": "certificate"} {
+	// Without encryption it only works once the server knows the password, so that is last.
+	for _, tt := range [][2]string{{"preferred", ""}, {"skip-verify", ""}, {"true", "certificate"}, {"false", ""}} {
+		mode, wantErr := tt[0], tt[1]
 		session, err := Adapter{}.Open(t.Context(), with(good, "tls", mode))
 		if err == nil {
 			_ = session.Close()

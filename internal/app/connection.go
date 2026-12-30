@@ -189,8 +189,7 @@ func connectionRefused(state State, event ConnectionRefused) (State, []Effect) {
 	// Never try a wrong password again by ourselves: it could lock the account.
 	if profile := currentProfile(state); event.PasswordRejected && profile.Password {
 		state.Connection.Status, state.Connection.Problem = AskingPassword, event.Problem
-		state.Passwords = maps.Clone(state.Passwords)
-		delete(state.Passwords, profile.Name)
+		state = forgetPassword(state)
 		if state.Focus != Sidebar {
 			state.Notice = "The password was rejected. Type it in the sidebar."
 		}
@@ -199,8 +198,17 @@ func connectionRefused(state State, event ConnectionRefused) (State, []Effect) {
 	if state.Connection.Reopening {
 		return reopenFailed(state, event.Problem)
 	}
+	if event.PasswordExposed { // MySQL wants to see it because it may be wrong
+		state = forgetPassword(state)
+	}
 	state.Connection.Status, state.Connection.Problem = ConnectionFailed, event.Problem
 	return state, nil
+}
+
+func forgetPassword(state State) State {
+	state.Passwords = maps.Clone(state.Passwords)
+	delete(state.Passwords, currentProfile(state).Name)
+	return state
 }
 
 // submitPassword connects with the typed password, and remembers it until

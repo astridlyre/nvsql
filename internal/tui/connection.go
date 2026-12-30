@@ -59,6 +59,7 @@ func (s *shell) openConnection(effect app.OpenConnection) tea.Cmd {
 			s.config.Logger.Warn("connection failed", "connection", effect.Profile.Name, "error", loggable(err))
 			return app.ConnectionRefused{
 				ID: effect.ID, Problem: err.Error(), PasswordRejected: errors.Is(err, db.ErrPasswordRejected),
+				PasswordExposed: errors.Is(err, db.ErrPasswordExposed),
 			}
 		}
 		return opened{id: effect.ID, session: session, process: process}
