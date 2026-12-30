@@ -180,6 +180,27 @@ func TestNamesAreCleaned(t *testing.T) {
 }
 
 // Every key press may ask, so this has to be quick even for a huge schema.
+// A file grows over the years, and each key asks for suggestions at some place in it.
+func TestLongFilesAreCheap(t *testing.T) {
+	const statement = "select a.id, b.name from orders a join customers b on a.id = b.id where a.total > 10 and b.name like 'x%' order by a.id;\n"
+	cost := func(text string) time.Duration {
+		took := time.Hour
+		for range 5 {
+			begin := time.Now()
+			At(text, len(text), syntax, shop)
+			took = min(took, time.Since(begin))
+		}
+		return took
+	}
+	// Without a semicolon it is all one statement, as in a long insert.
+	for name, text := range map[string]string{"statements": statement, "one statement": strings.ReplaceAll(statement, ";", ""), "values": "(1, 'a', null), "} {
+		short, long := cost(strings.Repeat(text, 20_000/len(text))+"select "), cost(strings.Repeat(text, 160_000/len(text))+"select ")
+		if long > 20*short { // 8 would be fair
+			t.Errorf("%s: 8 times the text takes %d times as long, %v", name, long/short, long)
+		}
+	}
+}
+
 func TestHugeSchemas(t *testing.T) {
 	huge := db.Schema{Current: "s"}
 	for i := range 5000 {

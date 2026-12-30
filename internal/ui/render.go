@@ -4,9 +4,10 @@ package ui
 
 import (
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
+	"strings"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/grid"
 	"flat9.dev/nvsql/internal/theme"
 )
 
@@ -51,7 +52,7 @@ func paneContent(state app.State, inside app.Region) string {
 	case app.Query:
 	}
 	if state.Editor.Status == app.EditorStopped {
-		return ansi.Wrap("Neovim stopped: "+state.Editor.Problem, inside.Width, "")
+		return strings.Join(grid.Lines("Neovim stopped: "+state.Editor.Problem, inside.Width), "\n")
 	}
 	return drawScreen(state.Editor.Screen, state.Editor.Palette)
 }

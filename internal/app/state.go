@@ -33,6 +33,7 @@ type State struct {
 	Zoomed        bool // the focused pane fills the screen
 	SidebarHidden bool
 	ResultsHidden bool
+	lines         lines  // so that they aren't made again for each key
 	Exited        bool   // we are quitting, and nothing changes that
 	Keys          bool   // the page with all keys is open
 	PendingKeys   string // an unfinished key sequence, such as "ctrl+w"

@@ -1,10 +1,12 @@
 package app
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keymap"
@@ -187,6 +189,58 @@ func TestSchemaProblemsAreShown(t *testing.T) {
 	}
 }
 
+// The lines are kept between events, so each thing they are made from has to count.
+func TestLinesAreNeverOld(t *testing.T) {
+	before, _ := play(browsing(), []Event{EditorRedrew{}})
+	if !before.lines.fit(before) {
+		t.Fatal("nothing is kept")
+	}
+	for name, change := range map[string]func(*State){
+		"tables":     func(s *State) { s.Schema.Tables = s.Schema.Tables[:1] },
+		"objects":    func(s *State) { s.Schema.Objects = nil },
+		"current":    func(s *State) { s.Schema.Current = "mysql" },
+		"heading":    func(s *State) { s.Schema.Others = "Schemas" },
+		"open":       func(s *State) { *s = setOpen(*s, s.Selected, !isOpen(*s, s.Selected)) },
+		"connection": func(s *State) { s.Connection.Profile = 1 },
+		"the list":   func(s *State) { s.Choice.Open = true },
+	} {
+		after := before
+		if change(&after); after.lines.fit(after) {
+			t.Errorf("%s: the old lines still show", name)
+		}
+	}
+}
+
+// Each key and each frame of Neovim comes by here, whatever is in the sidebar.
+func TestManyTablesAreCheap(t *testing.T) {
+	huge := db.Schema{Current: "shop"}
+	for i := range 50_000 {
+		huge.Tables = append(huge.Tables, db.Table{Namespace: "shop", Name: fmt.Sprint("table_", i), Columns: []db.Column{{Name: "id"}}})
+	}
+	state, _ := play(browsing(), []Event{SchemaLoaded{Connection: 1, Schema: huge}})
+	if rows := len(Tree(state)); rows < 50_000 {
+		t.Fatalf("only %d lines", rows)
+	}
+	best := func(work func()) time.Duration {
+		took := time.Hour
+		for range 9 {
+			begin := time.Now()
+			work()
+			took = min(took, time.Since(begin))
+		}
+		return took
+	}
+	building := best(func() { tree(state, func(n Node) bool { return isOpen(state, n) }) })
+	for name, event := range map[string]Event{"a frame": EditorRedrew{}, "a key": KeyPressed{Key: "j"}, "a size": Resized{Width: 99, Height: 30}} {
+		if took := best(func() { Update(state, event) }); took > building/3 {
+			t.Errorf("%s takes %v, and to make all lines %v", name, took, building)
+		}
+	}
+	if took := best(func() { Tree(state) }); took > building/20 {
+		t.Errorf("drawing takes %v", took)
+	}
+}
+
 // Whatever happens, the selection is on a line that is there and in sight, and
 // every line hangs under one a level up.
 func TestTreeHoldsTogether(t *testing.T) {
@@ -222,6 +276,9 @@ func TestTreeHoldsTogether(t *testing.T) {
 			}
 			state, _ = play(state, event)
 			rows, at := Tree(state), -1
+			if fresh := tree(state, func(n Node) bool { return isOpen(state, n) }); len(rows)+len(fresh) > 0 && !reflect.DeepEqual(rows, fresh) {
+				t.Fatalf("after %q: these lines are old:\n%s", typed, outline(state))
+			}
 			seen := map[Node]bool{}
 			for i, row := range rows {
 				if row.Node == state.Selected {

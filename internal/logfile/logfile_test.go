@@ -68,6 +68,31 @@ func TestOpenAppendsAndStaysPrivate(t *testing.T) {
 	}
 }
 
+func TestTheLogStaysSmall(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nvsql.log")
+	for round := range 3 {
+		if err := os.WriteFile(path, []byte(strings.Repeat("old line\n", largest/9+1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		logger, closer, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		logger.Info("new line")
+		_ = closer.Close()
+		text, _ := os.ReadFile(path)
+		if len(text) > 1000 || !strings.Contains(string(text), "new line") {
+			t.Errorf("round %d: %d bytes", round, len(text))
+		}
+		if old, _ := os.ReadFile(path + ".old"); !strings.HasPrefix(string(old), "old line") { // what just happened may explain a problem
+			t.Errorf("round %d: %d old bytes", round, len(old))
+		}
+	}
+	if files, _ := os.ReadDir(filepath.Dir(path)); len(files) != 2 {
+		t.Errorf("%v", files)
+	}
+}
+
 func TestOpenReportsFailure(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {

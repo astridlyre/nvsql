@@ -105,15 +105,34 @@ type use struct {
 	active     bool
 	connection int
 	says       string
+	stop       func(State) (State, []Effect)
 }
 
 func uses(state State) []use {
 	return []use{
-		{state.Run.active(), state.Connection.ID, "A query is still running."},
-		{state.Planning.Active, state.Planning.Connection, "A plan is still being made."},
-		{state.Exporting.Active, state.Exporting.Connection, "An export is still running."},
-		{state.Tracing.Active, state.Tracing.Connection, "Still finding out where these columns are from."},
+		{state.Run.active(), state.Connection.ID, "A query is still running.", cancelQuery},
+		{state.Planning.Active, state.Planning.Connection, "A plan is still being made.", stopPlanning},
+		{state.Exporting.Active, state.Exporting.Connection, "An export is still running.", stopExporting},
+		{state.Tracing.Active, state.Tracing.Connection, "Still finding out where these columns are from.", stopTracing},
 	}
+}
+
+// stop ends the first of them, if there is one.
+func stop(state State) (State, []Effect) {
+	for _, use := range uses(state) {
+		if use.active {
+			return use.stop(state)
+		}
+	}
+	return state, nil
+}
+
+func stopExporting(state State) (State, []Effect) {
+	return state, []Effect{CancelExport{ID: state.Exporting.ID}}
+}
+
+func stopTracing(state State) (State, []Effect) {
+	return state, []Effect{CancelTrace{ID: state.Tracing.ID}}
 }
 
 // stoppable says whether there is something for ctrl+c to stop.

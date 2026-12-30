@@ -78,7 +78,7 @@ func exportsAll(state State) string {
 
 func copyResults(state State, action keymap.Action) (State, []Effect) {
 	run := Shown(state)
-	if run.Status != Succeeded || len(run.Result.Rows) == 0 {
+	if run.Status != Succeeded || len(run.Result.Rows) == 0 || len(run.Result.Columns) == 0 {
 		state.Notice = "There is nothing here to copy."
 		return state, nil
 	}

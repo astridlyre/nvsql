@@ -166,11 +166,11 @@ func trying(c Connection) bool {
 	return c.Status == FindingPassword || c.Status == Connecting || c.Status == Dropped && c.Attempt > 0
 }
 
-// giveUp stops connecting, also in the pause between two attempts.
+// giveUp stops connecting, also in the pause between two attempts, or what else goes on.
 func giveUp(state State) (State, []Effect) {
 	c := state.Connection
 	if !trying(c) {
-		return cancelQuery(state) // the focus stays here while a table loads
+		return stop(state) // the focus stays here while a table loads
 	}
 	stopped := Connection{ID: c.ID, Profile: c.Profile}
 	if c.Reopening || c.Status == Dropped {

@@ -53,6 +53,9 @@ func after(items []item, phrases [][]string) []string {
 		if len(exact) == 0 {
 			phrases = named
 		}
+		if len(phrases) == 0 { // whatever is still to come, and that can be a lot
+			return nil
+		}
 	}
 	var next []string
 	for _, words := range phrases {

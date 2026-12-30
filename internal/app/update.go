@@ -409,15 +409,8 @@ func act(state State, action keymap.Action) (State, []Effect) {
 		keymap.CursorLeft, keymap.CursorRight, keymap.CursorStart, keymap.CursorEnd:
 		return editName(state, action), nil
 	case keymap.CancelQuery:
-		switch {
-		case state.Run.active():
-			return cancelQuery(state)
-		case state.Planning.Active:
-			return stopPlanning(state)
-		case state.Exporting.Active:
-			return state, []Effect{CancelExport{ID: state.Exporting.ID}}
-		case state.Tracing.Active:
-			return state, []Effect{CancelTrace{ID: state.Tracing.ID}}
+		if stoppable(state) {
+			return stop(state)
 		}
 		return giveUp(state)
 	case keymap.ConfirmRun:

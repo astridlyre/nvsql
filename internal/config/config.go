@@ -147,7 +147,9 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 		return Config{}, syntaxError(err)
 	}
 	var top map[string]any
-	_ = toml.Unmarshal(text, &top) // it was fine a moment ago
+	if err := toml.Unmarshal(text, &top); err != nil { // this one looks at all of it
+		return Config{}, syntaxError(err)
+	}
 
 	errs := unknownKeys("", top, "theme", "prompt_for_mutations", "count_rows", "history", "auto_reconnect", "editor", "keys", "connections")
 	bindings, problems := parseKeys(top["keys"])

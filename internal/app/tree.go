@@ -3,9 +3,11 @@ package app
 import (
 	"cmp"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"unsafe"
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/grid"
@@ -134,7 +136,30 @@ func isOpen(state State, node Node) bool {
 // Tree returns the lines of the sidebar: the connections, or whatever is open of
 // the database.
 func Tree(state State) []TreeRow {
+	if state.lines.fit(state) {
+		return state.lines.rows
+	}
 	return tree(state, func(node Node) bool { return isOpen(state, node) })
+}
+
+// lines are those of the sidebar, with what they were made from. As we never change a
+// state in place, the same slices and maps mean that nothing is different.
+type lines struct {
+	rows    []TreeRow
+	profile int
+	schema  db.Schema
+	opened  map[Node]bool
+}
+
+func (l lines) fit(state State) bool {
+	return l.rows != nil && !ListsConnections(state) && l.profile == state.Connection.Profile &&
+		l.schema.Current == state.Schema.Current && l.schema.Others == state.Schema.Others &&
+		identical(l.schema.Tables, state.Schema.Tables) && identical(l.schema.Objects, state.Schema.Objects) &&
+		reflect.ValueOf(l.opened).Pointer() == reflect.ValueOf(state.Opened).Pointer()
+}
+
+func identical[T any](a, b []T) bool {
+	return len(a) == len(b) && unsafe.SliceData(a) == unsafe.SliceData(b)
 }
 
 // tree is Tree with another idea of what is open.
@@ -232,6 +257,10 @@ func fitSidebar(state State) State {
 	}
 	state.Selected.Profile = clamp(state.Selected.Profile, len(state.Profiles)-1)
 	rows := Tree(state)
+	state.lines = lines{}
+	if !ListsConnections(state) {
+		state.lines = lines{rows, state.Connection.Profile, state.Schema, state.Opened}
+	}
 	at := SelectedRow(state, rows)
 	for at < 0 {
 		above := parent(state.Selected, state.Schema)

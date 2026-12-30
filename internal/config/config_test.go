@@ -143,6 +143,7 @@ func TestParseRejects(t *testing.T) {
 		{"broken TOML", "[[connections", []string{"line 1"}},
 		{"unknown setting", "colour = 1", []string{"colour"}},
 		{"unknown editor setting", "[editor]\nconfg = \"x\"", []string{"editor", "confg"}},
+		{"a number too big", "history = false\nx = 99999999999999999999", []string{"line 2"}},
 		{"no name", "[[connections]]\nadapter = \"file\"\npath = \"x\"", []string{"connection 1", "name"}},
 		{"name used twice", connection("adapter = \"file\"\npath = \"x\"\n") + connection("adapter = \"file\"\npath = \"y\""), []string{"work", "twice"}},
 		{"no adapter", connection(""), []string{"work", "adapter", "server", "file"}},

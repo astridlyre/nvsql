@@ -63,6 +63,9 @@ func jumpFrom(state State) (Jump, string) {
 	if columns[run.Column] == "" {
 		return Jump{}, name + " isn't known to be from a table."
 	}
+	if len(state.Schema.Tables) == 0 {
+		return Jump{}, "The names of this database aren't loaded, and with them what " + name + " refers to."
+	}
 	key, ok := keyOf(state.Schema, table, columns[run.Column])
 	if !ok {
 		return Jump{}, name + " doesn't refer to another table."

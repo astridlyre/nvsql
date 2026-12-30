@@ -170,6 +170,33 @@ func TestNothingToCopy(t *testing.T) {
 }
 
 // After y, any other key ends the copying and does nothing else.
+// PostgreSQL has rows without columns: "select from customers".
+func TestRowsWithoutColumns(t *testing.T) {
+	empty, _ := play(browsing(), []Event{request, QueryFinished{ID: 1, Result: db.Result{Rows: [][]db.Value{{}, {}}}}})
+	empty, _ = play(empty, keys("ctrl+w l ctrl+w j"))
+	if empty.Focus != Results || len(Shown(empty).Result.Rows) != 2 {
+		t.Fatalf("%+v", empty.Run)
+	}
+	inRecord, _ := play(empty, keys("enter"))
+	for _, binding := range keymap.Default {
+		for _, typed := range binding.Keys {
+			for name, state := range map[string]State{"rows": empty, "one row": inRecord} {
+				func() {
+					defer func() {
+						if problem := recover(); problem != nil {
+							t.Errorf("%s, %s: %v", name, typed, problem)
+						}
+					}()
+					play(state, append(keys(typed), keys("a enter")...))
+				}()
+			}
+		}
+	}
+	if state, effects := play(empty, keys("y c")); len(only[Copy](effects)) > 0 || state.Notice != "There is nothing here to copy." {
+		t.Errorf("%#v, %q", effects, state.Notice)
+	}
+}
+
 func TestCopyCanBeCalledOff(t *testing.T) {
 	before := showing(db.Value{Kind: db.Text, Text: "x"})
 	for _, key := range []string{"esc", "x", "k", "ctrl+w", "ctrl+q", "y"} {

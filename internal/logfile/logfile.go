@@ -14,6 +14,9 @@ import (
 	"charm.land/log/v2"
 )
 
+// largest is the most a log may have when nvsql starts, in bytes.
+const largest = 1 << 20
+
 // Path returns where the log lives, following the XDG state directory rules.
 // getenv is a parameter so that Path stays pure.
 func Path(getenv func(string) string) (string, error) {
@@ -27,10 +30,15 @@ func Path(getenv func(string) string) (string, error) {
 }
 
 // Open appends to the log at path, creating it if needed. Only the user can
-// read it.
+// read it. A long one makes way for a new one, and stays until the next time.
 func Open(path string) (*slog.Logger, io.Closer, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, nil, fmt.Errorf("create log directory: %w", err)
+	}
+	if info, err := os.Stat(path); err == nil && info.Size() > largest {
+		if err := os.Rename(path, path+".old"); err != nil {
+			return nil, nil, fmt.Errorf("replace log: %w", err)
+		}
 	}
 	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {

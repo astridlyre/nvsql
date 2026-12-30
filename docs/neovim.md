@@ -158,6 +158,9 @@ o.scrolloff = 2
 -- Undo reaches back to earlier sessions.
 o.undofile = true
 
+-- A file that comes from somebody else changes no options.
+o.modeline = false
+
 -- Search ignores case, unless you type a capital.
 o.ignorecase = true
 o.smartcase = true

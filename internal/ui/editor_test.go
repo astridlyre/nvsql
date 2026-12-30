@@ -118,4 +118,9 @@ func TestStoppedEditorExplainsItself(t *testing.T) {
 			t.Errorf("screen lacks %q:\n%s", want, got)
 		}
 	}
+	// It ends with what Neovim wrote, and that can be anything.
+	state.Editor.Problem = "exit status 1:\n  E5113: \x1b]0;pwned\x07\x1b[2J\rlua"
+	if got := Render(state); strings.Contains(got, "pwned\x07") || strings.Contains(got, "\x1b[2J") || strings.Contains(got, "\r") || !strings.Contains(ansi.Strip(got), "E5113") {
+		t.Errorf("%q", got)
+	}
 }

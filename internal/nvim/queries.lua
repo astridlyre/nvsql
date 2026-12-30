@@ -314,7 +314,7 @@ end
 local function edit(path)
   local old = vim.api.nvim_get_current_buf()
   if stamps[old] then
-    places[vim.api.nvim_buf_get_name(old)] = vim.api.nvim_win_get_cursor(0)
+    places[files[old]] = vim.api.nvim_win_get_cursor(0)
   end
   vim.cmd('silent keepalt hide noswapfile edit ' .. vim.fn.fnameescape(path))
   local buffer = vim.api.nvim_get_current_buf()
@@ -335,7 +335,7 @@ local function show(path)
   local unnamed = vim.api.nvim_buf_get_name(old) == '' and vim.bo[old].buftype == ''
   local current
   for _, buffer in ipairs(vim.api.nvim_list_bufs()) do -- bufnr() would take the path for a pattern
-    if vim.api.nvim_buf_get_name(buffer) == path then
+    if files[buffer] == path or vim.api.nvim_buf_get_name(buffer) == path then
       current = buffer
     end
   end

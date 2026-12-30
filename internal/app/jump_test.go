@@ -148,6 +148,11 @@ func TestNoJump(t *testing.T) {
 }
 
 func TestJumpSaysWhy(t *testing.T) {
+	unnamed := inRows()
+	unnamed.Schema = db.Schema{}
+	if got, _ := play(unnamed, keys("g d")); !strings.Contains(got.Notice, "names of this database") {
+		t.Errorf("before the names are loaded: %q", got.Notice)
+	}
 	for typed, want := range map[string]string{"g d": "id doesn't refer", "j l g d": "shop is null", "j l l g d": "shop is null"} {
 		if state, _ := play(inRows(), keys(typed)); !strings.Contains(state.Notice, want) {
 			t.Errorf("%q: %q", typed, state.Notice)

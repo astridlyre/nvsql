@@ -46,10 +46,24 @@ config can rely on, and says so here. A patch (0.1.1) never does.
   nvsql says so, and `ctrl+q` and `ctrl+w` work.
 - A setup command could keep running if nvsql was killed, or if you pressed `ctrl+c` while it
   was quitting.
+- Suggestions took seconds in long files: 11 seconds for each letter with 160 KB of SQL.
+- Each key took 40 ms with 50,000 tables in the sidebar.
+- `y c` crashed nvsql on rows without columns, such as those of `select from customers` in
+  PostgreSQL.
+- `ctrl+c` in the sidebar stops exports, plans and the search for a column's table too, as the
+  message says.
+- `g d` said that a column refers to nothing when the names weren't loaded yet.
+- If the folder with your queries is a link, the cursor comes back to its old place, and a
+  reconnect no longer closes the queries behind a file of your own.
+- A number too big for the config file made nvsql ignore other settings. Now it is an error.
+- The log starts anew when it has more than 1 MB. The one before stays as `nvsql.log.old`.
 - After you had stopped a reconnect, nvsql no longer said that the open transaction was lost.
 
 ### Security
 
+- The built-in Neovim config no longer lets the first or last lines of a file set options
+  (`modeline`).
+- What Neovim wrote before it stopped is shown without its control characters.
 - SQLite is 3.54.1 instead of 3.49.2, which had a hole that a crafted statement could use
   (CVE-2025-6965).
 
