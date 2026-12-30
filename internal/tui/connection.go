@@ -131,20 +131,17 @@ func (s *shell) checkConnection(id, runs int) tea.Cmd {
 	}
 }
 
-// transactionIn asks whether a transaction is open. It needs the session.
-func transactionIn(ctx context.Context, session db.Session) app.Transaction {
+// transactionIn asks about the transaction. It needs the session.
+func transactionIn(ctx context.Context, session db.Session) db.Transaction {
 	transactor, ok := session.(db.Transactor)
 	if !ok {
-		return app.UnknownTransaction
+		return db.UnknownTransaction
 	}
-	open, err := transactor.InTransaction(ctx)
-	switch {
-	case err != nil:
-		return app.UnknownTransaction
-	case open:
-		return app.OpenTransaction
+	state, err := transactor.Transaction(ctx)
+	if err != nil {
+		return db.UnknownTransaction
 	}
-	return app.NoTransaction
+	return state
 }
 
 // closeConnection also stops an attempt that is still going on. If that one

@@ -53,8 +53,14 @@ func (s *session) run(ctx context.Context, statement string, sink db.Sink) (pgco
 		return pgconn.CommandTag{}, errors.New("COPY from stdin and to stdout needs psql; nvsql can export a result as a file")
 	}
 	tag, err := s.stream(ctx, statement, batchFor(statement, s.conn.TxStatus()), sink)
+	if err == nil && tag.String() == "ROLLBACK" && !slices.Contains([]string{"rollback", "abort"}, sqltext.FirstWord(statement, syntax)) {
+		return tag, errRolledBack
+	}
 	return tag, mistaken(err, statement)
 }
+
+// PostgreSQL calls that a success.
+var errRolledBack = errors.New("nothing was committed: the transaction had failed, so it was rolled back")
 
 // copies says whether a statement would read from us or write to us. PostgreSQL would
 // only find out halfway, and that spoils a transaction.
@@ -65,28 +71,26 @@ func copies(statement string) bool {
 	})
 }
 
-const idle = 'I' // outside a transaction
-
 // batchFor says how to run a statement, given the state of the transaction. Only what has
 // nothing to lose may be cancelled.
 func batchFor(statement string, status byte) uint32 {
-	if status == idle && !sqltext.Changes(statement, syntax) && sqltext.Unfamiliar(statement, syntax) == "" {
+	if status == idling && !sqltext.Changes(statement, syntax) && sqltext.Unfamiliar(statement, syntax) == "" {
 		return allRows
 	}
 	return someRows
 }
 
-var errTransaction = errors.New("counting could spoil the transaction")
-
-// Count implements db.Counter. In a transaction it refuses, because a count that fails or
-// takes too long would end that.
+// Count implements db.Counter. It is our idea and not the user's, so it guards their
+// transaction.
 func (s *session) Count(ctx context.Context, statement string, _ int) (int, error) {
-	if s.conn.TxStatus() != idle {
-		return 0, errTransaction
-	}
 	statement = fmt.Sprintf("select count(*) from (%s\n) as counted", sqltext.Bare(statement, syntax))
-	result, err := db.Collect(db.Limit{Rows: 1, Bytes: 100}, func(sink db.Sink) error {
-		_, err := s.stream(ctx, statement, allRows, sink)
+	var result db.Result
+	err := s.Guard(ctx, func() error {
+		var err error
+		result, err = db.Collect(db.Limit{Rows: 1, Bytes: 100}, func(sink db.Sink) error {
+			_, err := s.stream(ctx, statement, allRows, sink)
+			return err
+		})
 		return err
 	})
 	if err != nil {

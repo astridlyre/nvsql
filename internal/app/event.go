@@ -67,7 +67,7 @@ type ConnectionChecked struct {
 	ID          int
 	Runs        int // from CheckConnection
 	Problem     string
-	Transaction Transaction
+	Transaction db.Transaction
 }
 
 // SetupReady reports that the command behind a connection has done what the
@@ -140,7 +140,7 @@ type QueryFinished struct {
 	ID          int
 	Result      db.Result
 	Took        time.Duration
-	Transaction Transaction
+	Transaction db.Transaction
 }
 
 // QueryFailed reports that a query gave no result.
@@ -151,7 +151,7 @@ type QueryFailed struct {
 	Took           time.Duration
 	Cancelled      bool
 	ConnectionLost bool
-	Transaction    Transaction
+	Transaction    db.Transaction
 }
 
 // ListRequested reports that the user wants to see a list.

@@ -48,7 +48,7 @@ func TestLookIntoATable(t *testing.T) {
 			}
 			continue
 		}
-		if got := queries(effects); len(got) != 1 || got[0] != (RunQuery{ID: 1, Connection: 1, Statement: "select * from " + want, Limit: queryLimit}) {
+		if got := queries(effects); len(got) != 1 || got[0] != (RunQuery{ID: 1, Connection: 1, Statement: "select * from " + want, Limit: queryLimit, Guarded: true}) {
 			t.Errorf("%q: %+v", typed, got)
 		}
 		if state.Focus != Sidebar || state.ResultsHidden || state.Run.Title == "" || !strings.Contains(want, state.Run.Title) {

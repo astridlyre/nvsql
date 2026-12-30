@@ -160,12 +160,37 @@ type Origin struct {
 	Source string
 }
 
-// Transactor is a Session that knows whether a transaction is open. It is
-// optional.
+// Transaction is one that ending the session would roll back, however it began.
+type Transaction string
+
+const (
+	UnknownTransaction Transaction = "" // nobody could tell
+	NoTransaction      Transaction = "none"
+	OpenTransaction    Transaction = "open"
+	FailedTransaction  Transaction = "failed" // the database refuses everything until a rollback
+)
+
+// Transactor is a Session that knows about its transaction. It is optional.
 type Transactor interface {
-	// InTransaction needs the session to itself, like Run. It is about a
-	// transaction that ending the session would roll back, however it began.
-	InTransaction(ctx context.Context) (bool, error)
+	// Transaction needs the session to itself, like Run.
+	Transaction(ctx context.Context) (Transaction, error)
+}
+
+// Guard is a Session where an error or a cancel fails the transaction. It is
+// optional.
+type Guard interface {
+	// Guard does some work in the session, such as a Run. Whatever becomes of it,
+	// a transaction is as open afterwards as it was before.
+	Guard(ctx context.Context, work func() error) error
+}
+
+// Guarded does what the user didn't write, so that it can't cost them their
+// transaction. Methods of a session such as Count see to that by themselves.
+func Guarded(ctx context.Context, session Session, work func() error) error {
+	if guard, ok := session.(Guard); ok {
+		return guard.Guard(ctx, work)
+	}
+	return work()
 }
 
 // Streamer is a Session that can hand over a result of any size. It is

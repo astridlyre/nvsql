@@ -37,7 +37,7 @@ type Connection struct {
 	Attempt   int  // counts how often we tried by ourselves; 0 if the user asked
 	Next      Next // what the user is waiting to do
 
-	Transaction Transaction
+	Transaction db.Transaction
 	Released    bool // the user has agreed to lose the transaction
 	Lost        bool // the connection before this one had a transaction
 }

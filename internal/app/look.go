@@ -24,8 +24,8 @@ func lookAt(state State, table db.Object, statement string, behind []Run) (State
 	}
 	state.Batch.Covered = state.Batch.Covered || state.Batch.Shown
 	state.Batch.Shown = false
-	state, effects := start(state, statement, Place{}, queryLimit)
-	state.Run.Title, state.Run.Table, state.Behind = table.Name, table, behind
+	state, effects := start(state, Run{Statement: statement, Title: table.Name, Table: table}, queryLimit)
+	state.Behind = behind
 	return showResults(state), effects
 }
 

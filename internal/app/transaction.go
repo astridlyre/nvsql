@@ -1,15 +1,8 @@
 package app
 
-import "flat9.dev/nvsql/internal/keymap"
-
-// Transaction says whether a session has a transaction open, as the database
-// tells it.
-type Transaction string
-
-const (
-	UnknownTransaction Transaction = "" // nobody could tell, so what we knew still holds
-	NoTransaction      Transaction = "none"
-	OpenTransaction    Transaction = "open"
+import (
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/keymap"
 )
 
 // Leaving is a way to end the session, and with it an open transaction.
@@ -21,13 +14,19 @@ const (
 	Disconnecting Leaving = "disconnect"
 )
 
-// InTransaction says whether leaving now would lose a transaction.
+// InTransaction says whether leaving now would lose a transaction. Going back to a
+// savepoint may still save one that has failed.
 func InTransaction(state State) bool {
-	return state.Connection.Status == Connected && state.Connection.Transaction == OpenTransaction
+	return state.Connection.Status == Connected && (state.Connection.Transaction == db.OpenTransaction || TransactionFailed(state))
 }
 
-func learnTransaction(state State, told Transaction) State {
-	if told != UnknownTransaction {
+// TransactionFailed says whether the database refuses everything until a rollback.
+func TransactionFailed(state State) bool {
+	return state.Connection.Status == Connected && state.Connection.Transaction == db.FailedTransaction
+}
+
+func learnTransaction(state State, told db.Transaction) State {
+	if told != db.UnknownTransaction { // or what we knew still holds
 		state.Connection.Transaction = told
 	}
 	state.Connection.Released = false // that was about an earlier state
@@ -63,6 +62,9 @@ func left(state State, leaving Leaving) (State, []Effect) {
 func stay(state State) State {
 	state.Confirmation = Confirmation{}
 	state.Notice = "Still open: commit keeps the changes, rollback drops them."
+	if TransactionFailed(state) {
+		state.Notice = "Still there until you run rollback."
+	}
 	if state.Editor.Status == EditorStopped && state.Editor.Problem == "" {
 		state.Editor = Editor{} // idle, so fitEditor starts it
 	}

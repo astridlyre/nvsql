@@ -70,6 +70,7 @@ type RunQuery struct {
 	Connection int
 	Statement  string
 	Limit      db.Limit
+	Guarded    bool // the user didn't write it, so it must not cost them their transaction
 }
 
 // CancelQuery stops a query. RunQuery still gives its answer.

@@ -1,13 +1,19 @@
 package sqlite
 
-import "context"
+import (
+	"context"
 
-// InTransaction implements db.Transactor.
-func (s *session) InTransaction(ctx context.Context) (bool, error) {
-	open := false
+	"flat9.dev/nvsql/internal/db"
+)
+
+// Transaction implements db.Transactor.
+func (s *session) Transaction(ctx context.Context) (db.Transaction, error) {
+	state := db.NoTransaction
 	err := s.stoppable(ctx, func() error {
-		open = !s.conn.AutocommitEnabled()
+		if !s.conn.AutocommitEnabled() {
+			state = db.OpenTransaction
+		}
 		return nil
 	})
-	return open, err
+	return state, err
 }

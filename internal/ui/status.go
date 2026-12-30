@@ -52,6 +52,9 @@ func question(state app.State, keys string, room int) string {
 	if !leaving {
 		asked = "Run " + grid.Clean(state.Confirmation.Summary)
 	}
+	if leaving && app.TransactionFailed(state) {
+		asked = strings.Replace(asked, "roll back the open", "end the failed", 1)
+	}
 	if state.Confirmation.Deleting != "" {
 		asked = "Delete " + grid.Clean(state.Confirmation.Summary)
 	}
@@ -73,11 +76,14 @@ func transactionLabel(state app.State) string {
 	if !app.InTransaction(state) || state.Confirmation.Leaving != "" {
 		return ""
 	}
-	text := " ◆ in transaction "
-	if state.Width < wordyWidth {
-		text = " ◆ "
+	text, short, role := " ◆ in transaction ", " ◆ ", theme.Notice
+	if app.TransactionFailed(state) {
+		text, short, role = " ◆ transaction failed, rollback needed ", " ◆ failed ", theme.Error
 	}
-	return over(state.Theme, theme.Notice, theme.Surface).Render(text)
+	if state.Width < wordyWidth {
+		text = short
+	}
+	return over(state.Theme, role, theme.Surface).Render(text)
 }
 
 // statusItems are what is most useful to know now.

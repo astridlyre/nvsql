@@ -157,17 +157,23 @@ func requestAll(state State, text string, place Place, pieces []sqltext.Piece, p
 // run runs a statement of the user, in place of whatever ran before.
 func run(state State, statement string, place Place) (State, []Effect) {
 	state.Behind, state.Batch = nil, Batch{}
-	return start(state, statement, place, queryLimit)
+	return start(state, Run{Statement: statement, Place: place}, queryLimit)
 }
 
-func start(state State, statement string, place Place, limit db.Limit) (State, []Effect) {
+// start runs what a Run says: the user's own statement, or a look with a title.
+func start(state State, what Run, limit db.Limit) (State, []Effect) {
 	state.ResultsHidden, state.Detail.Open = false, false
 	state.Runs++
-	if reshapes(statement, currentProfile(state).Syntax) {
+	if reshapes(what.Statement, currentProfile(state).Syntax) {
 		state.Moved = state.Runs
 	}
-	state.Run = Run{ID: state.Runs, Profile: currentProfile(state).Name, Connection: state.Connection.ID, Statement: statement, Place: place, Status: Running}
-	return state, []Effect{RunQuery{ID: state.Run.ID, Connection: state.Connection.ID, Statement: statement, Limit: limit}}
+	state.Run = Run{
+		ID: state.Runs, Profile: currentProfile(state).Name, Connection: state.Connection.ID, Status: Running,
+		Statement: what.Statement, Place: what.Place, Title: what.Title, Table: what.Table,
+	}
+	return state, []Effect{RunQuery{
+		ID: state.Run.ID, Connection: state.Connection.ID, Statement: what.Statement, Limit: limit, Guarded: what.Title != "",
+	}}
 }
 
 func cancelQuery(state State) (State, []Effect) {
@@ -197,10 +203,14 @@ func queryFailed(state State, event QueryFailed) (State, []Effect) {
 	if !state.Run.active() || state.Run.ID != event.ID {
 		return state, nil
 	}
+	fine := !TransactionFailed(state)
 	state = learnTransaction(state, event.Transaction)
 	state.Run.Status, state.Run.Took, state.Run.Problem = Failed, event.Took, event.Problem
 	if event.Cancelled {
 		state.Run.Status = Cancelled
+		if fine && TransactionFailed(state) {
+			state.Notice = "Stopping it made the transaction fail."
+		}
 	}
 	var effects []Effect
 	if inBatch(state) {

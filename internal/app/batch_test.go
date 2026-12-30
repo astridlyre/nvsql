@@ -138,7 +138,7 @@ func TestOverviewLeadsToEachResult(t *testing.T) {
 
 func TestStoppingAtAProblem(t *testing.T) {
 	running, _ := play(batching(), []Event{several, done(1)})
-	failed, effects := play(running, []Event{QueryFailed{ID: 2, Problem: "no table a", Transaction: OpenTransaction}})
+	failed, effects := play(running, []Event{QueryFailed{ID: 2, Problem: "no table a", Transaction: db.OpenTransaction}})
 	if len(only[RunQuery](effects)) > 0 || outcomes(failed) != "done, failed: no table a, not run, not run" || !failed.Batch.Shown || failed.Batch.View.Row != 1 {
 		t.Errorf("%q, %v", outcomes(failed), effects)
 	}

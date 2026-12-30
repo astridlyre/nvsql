@@ -54,7 +54,7 @@ func runNext(state State, next int) (State, []Effect) {
 	limit := queryLimit
 	limit.Bytes /= len(state.Batch.Runs) // all results stay in memory
 	statement := state.Batch.Runs[next]
-	state, effects := start(state, statement.Statement, statement.Place, limit)
+	state, effects := start(state, statement, limit)
 	follow := state.Batch.View.Row == state.Batch.At
 	state.Batch.At = next
 	state = keepRun(state)

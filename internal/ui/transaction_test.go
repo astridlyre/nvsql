@@ -7,12 +7,13 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/theme"
 )
 
 func inTransaction(width int) app.State {
 	state := working(app.Query)
-	state.Width, state.Connection.Transaction = width, app.OpenTransaction
+	state.Width, state.Connection.Transaction = width, db.OpenTransaction
 	return state
 }
 
@@ -28,7 +29,7 @@ func TestTransactionShows(t *testing.T) {
 	if got := bottomLine(state); !strings.HasPrefix(plain(got), " ● work  ◆ in transaction ") || !strings.Contains(transactionLabel(state), over(light, theme.Notice, theme.Surface).Render(" ◆ in transaction ")) {
 		t.Errorf("got %q", got)
 	}
-	state.Connection.Transaction = app.NoTransaction
+	state.Connection.Transaction = db.NoTransaction
 	if got := bottomLine(state); strings.Contains(got, "◆") {
 		t.Errorf("without one: %q", got)
 	}
@@ -54,6 +55,33 @@ func TestAskingBeforeLeaving(t *testing.T) {
 		state.Confirmation.Leaving = leaving
 		if got := plain(bottomLine(state)); !strings.Contains(got, want) {
 			t.Errorf("%s: %q, want %q", leaving, got, want)
+		}
+	}
+}
+
+func TestAFailedTransactionShows(t *testing.T) {
+	light, _ := theme.BuiltIn("light")
+	for width := 40; width < 120; width++ {
+		state := inTransaction(width)
+		state.Theme, state.Connection.Transaction = light, db.FailedTransaction
+		want := " ◆ transaction failed, rollback needed "
+		if width < wordyWidth {
+			want = " ◆ failed "
+		}
+		if got := bottomLine(state); !strings.Contains(plain(got), want) || lipgloss.Width(got) != width {
+			t.Fatalf("width %d: %q", width, plain(got))
+		}
+		if label := over(light, theme.Error, theme.Surface).Render(want); transactionLabel(state) != label {
+			t.Fatalf("width %d: %q", width, transactionLabel(state))
+		}
+	}
+	for leaving, want := range map[app.Leaving]string{
+		app.Quitting: " Quit and end the failed transaction? ", app.Switching: " Switch and end the failed transaction? ",
+	} {
+		state := inTransaction(80)
+		state.Connection.Transaction, state.Confirmation.Leaving = db.FailedTransaction, leaving
+		if got := plain(bottomLine(state)); !strings.Contains(got, want) {
+			t.Errorf("%s: %q", leaving, got)
 		}
 	}
 }

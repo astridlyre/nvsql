@@ -16,6 +16,11 @@ rows and `esc` leads back.
 While a transaction is open the status line says `◆ in transaction`. Quitting or
 choosing another connection would roll it back, so nvsql asks before it does.
 
+PostgreSQL refuses everything in a transaction after a mistake, or after you stop a
+statement with `ctrl+c`. The status line then says `◆ transaction failed, rollback needed`.
+`rollback` ends it, and `rollback to savepoint …` goes back to a savepoint if you made one.
+What nvsql does by itself, such as counting rows, never makes your transaction fail.
+
 ## In the editor
 
 ![The menu after "join orders o on" offers the whole condition first, then columns](images/menu.png)

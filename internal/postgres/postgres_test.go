@@ -204,18 +204,47 @@ func TestPingInAnyTransaction(t *testing.T) {
 	}
 }
 
-// Counting is our idea, so it must not cost the user their transaction.
-func TestCountingSparesTransactions(t *testing.T) {
+// A savepoint of the user is the way back from a mistake, and ours must not get in its way.
+func TestSavepoints(t *testing.T) {
 	s := open(t, good(t))
 	s.must(t, "begin")
-	ctx, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer stop()
-	for _, statement := range []string{endless, "select * from no_such_table"} {
-		if _, err := s.Count(ctx, statement, 2); err == nil {
-			t.Errorf("counted %s", statement)
+	s.must(t, "create temporary table kept as select 1 as n")
+	s.must(t, "savepoint here")
+	if n, err := s.Count(t.Context(), "select * from kept", 1); err != nil || n != 1 {
+		t.Errorf("counted %d, %v", n, err)
+	}
+	if _, err := s.Run(t.Context(), "rollback to savepoint "+ours, some); err == nil {
+		t.Error("ours is still there")
+	}
+	for _, tt := range []struct {
+		statement string
+		want      db.Transaction
+	}{{"rollback to savepoint here", db.OpenTransaction}, {"insert into kept values (2)", db.OpenTransaction}, {"commit", db.NoTransaction}} {
+		s.must(t, tt.statement)
+		if got, _ := s.Transaction(t.Context()); got != tt.want {
+			t.Errorf("after %s: %s", tt.statement, got)
 		}
 	}
-	s.must(t, "select 1")
+	if got := s.must(t, "select count(*) from kept").Rows[0][0].Text; got != "2" {
+		t.Errorf("%s rows are left", got)
+	}
+}
+
+// PostgreSQL answers a commit with a rollback if the transaction had failed, and calls that
+// a success.
+func TestCommitThatRollsBack(t *testing.T) {
+	s := open(t, good(t))
+	for _, statement := range []string{"commit", "END", "commit and chain"} {
+		s.must(t, "begin")
+		_, _ = s.Run(t.Context(), "selec", some)
+		if _, err := s.Run(t.Context(), statement, some); err == nil || !strings.Contains(err.Error(), "rolled back") {
+			t.Errorf("%s: %v", statement, err)
+		}
+		_, _ = s.Run(t.Context(), "rollback", some)
+	}
+	s.must(t, "begin")
+	_, _ = s.Run(t.Context(), "selec", some)
+	s.must(t, "abort")
 }
 
 func TestCopyNeedsMore(t *testing.T) {

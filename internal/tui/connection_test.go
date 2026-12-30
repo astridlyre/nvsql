@@ -70,11 +70,21 @@ type fakeSession struct {
 	name string
 }
 
-// InTransaction goes by the last "begin" or "commit".
-func (s fakeSession) InTransaction(context.Context) (bool, error) {
+// Transaction goes by the last "begin" or "commit".
+func (s fakeSession) Transaction(context.Context) (db.Transaction, error) {
 	s.db.mu.Lock()
 	defer s.db.mu.Unlock()
-	return s.db.open, nil
+	if s.db.open {
+		return db.OpenTransaction, nil
+	}
+	return db.NoTransaction, nil
+}
+
+// Guard notes what goes on inside.
+func (s fakeSession) Guard(_ context.Context, work func() error) error {
+	s.db.record("guard on")
+	defer s.db.record("guard off")
+	return work()
 }
 
 func (s fakeSession) Ping(context.Context) error {

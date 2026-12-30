@@ -139,7 +139,8 @@ Create a package only when a test needs it.
 - The database says whether one is open (`db.Transactor`, optional), never the SQL we saw: `autocommit = 0`, a deadlock or a `create table` change it without a word. We ask after every query and with every heartbeat. An answer from before the last run is ignored.
 - MySQL sends this with every answer, but the driver keeps it in a private field, which `mysql/transaction.go` reads. The contract suite notices if an update of the driver moves it.
 - Whatever ends the session on the user's wish goes through `leave`, which asks first, whatever `prompt_for_mutations` is. After `:q` Neovim is gone before we can ask, so a no starts it again.
-- The status line shows `◆ in transaction`, in the role `Notice`.
+- The status line shows `◆ in transaction`, in the role `Notice`, or in `Error` that it failed. A failed one counts as open (`InTransaction`), because a savepoint may still save it, so leaving asks too.
+- What nvsql runs by itself must never fail the user's transaction. `db.Guarded` wraps what we send through `Run` and `Stream`: looks (`RunQuery.Guarded`) and exports. `Count`, `Explain`, `Measure` and `Trace` see to it by themselves. The contract suite (`sparesTransactions`) breaks and stops all of them at random moments. Never guard what the user wrote.
 
 ### History
 - `remember` in `app/history.go` compares the states before and after every event. So whatever ends a run is noticed, also switching or quitting, and new ways need no code. What nvsql runs by itself, such as a look into a table, has a `Title` and isn't kept.
@@ -226,7 +227,7 @@ Create a package only when a test needs it.
 
 ### PostgreSQL
 - To PostgreSQL a cancel is an error: it spoils an open transaction, and undoes what the statement did. So `stream` can stop in two ways. It asks for `someRows` at a time, and then for no more, or it asks for `allRows` and cancels. The first is always safe, but uses only one core: a big scan took more than twice as long. So `allRows` is only for a statement that reads, outside a transaction (`batchFor`).
-- For the same reason nothing that nvsql runs by itself may fail in the user's transaction. `Count` refuses there, and what would need `psql` (`copies`) is never sent.
+- For the same reason nothing that nvsql runs by itself may fail in the user's transaction. `Guard` gives that a savepoint, and what would need `psql` (`copies`) is never sent.
 - The driver reads `~/.pgpass`, `PGPASSWORD` and more by itself. `settingsFor` overrules all of it: only the config and the keyring count.
 - We speak the protocol ourselves, on the connection that `pgconn` opens (`stream.go`), because the driver can't ask for some rows.
 

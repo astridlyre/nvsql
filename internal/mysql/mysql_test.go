@@ -113,7 +113,7 @@ func TestWarningsSurvive(t *testing.T) {
 		if got, err = session.Run(t.Context(), statement, db.Limit{Rows: 9, Bytes: 999}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := session.(db.Transactor).InTransaction(t.Context()); err != nil { // asked after every statement
+		if _, err := session.(db.Transactor).Transaction(t.Context()); err != nil { // asked after every statement
 			t.Fatal(err)
 		}
 	}
@@ -469,7 +469,7 @@ func TestDeadlockEndsTheTransaction(t *testing.T) {
 		t.Fatalf("no deadlock: %v", errs)
 	}
 	for i, session := range sessions {
-		if open, err := session.(db.Transactor).InTransaction(t.Context()); err != nil || open != (errs[i] == nil) {
+		if open, err := session.(db.Transactor).Transaction(t.Context()); err != nil || (open == db.OpenTransaction) != (errs[i] == nil) {
 			t.Errorf("session %d, after %v: open %v, %v", i, errs[i], open, err)
 		}
 	}

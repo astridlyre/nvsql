@@ -107,10 +107,20 @@ func (s *shell) runQuery(effect app.RunQuery) tea.Cmd {
 		defer end()
 		wait()
 		begin := time.Now()
-		result, err := session.Run(ctx, effect.Statement, effect.Limit)
+		var result db.Result
+		work := func() (err error) {
+			result, err = session.Run(ctx, effect.Statement, effect.Limit)
+			return err
+		}
+		var err error
+		if effect.Guarded {
+			err = db.Guarded(ctx, session, work)
+		} else {
+			err = work()
+		}
 		took := time.Since(begin)
 		// Never log the error itself: it often quotes the statement.
-		transaction := app.UnknownTransaction
+		transaction := db.UnknownTransaction
 		if !errors.Is(err, db.ErrSessionLost) {
 			ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
 			transaction = transactionIn(ctx, session)

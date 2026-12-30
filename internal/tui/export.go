@@ -61,13 +61,16 @@ type written struct {
 func (s *shell) export(effect app.Export) tea.Cmd {
 	rows := stored(effect.Result)
 	if effect.Statement != "" {
-		streamer, ok := s.sessions[effect.Connection].(db.Streamer)
+		session := s.sessions[effect.Connection]
+		streamer, ok := session.(db.Streamer)
 		if !ok {
 			return func() tea.Msg {
 				return app.ExportFailed{ID: effect.ID, Problem: "This connection can't read all rows."}
 			}
 		}
-		rows = func(ctx context.Context, sink db.Sink) error { return streamer.Stream(ctx, effect.Statement, sink) }
+		rows = func(ctx context.Context, sink db.Sink) error {
+			return db.Guarded(ctx, session, func() error { return streamer.Stream(ctx, effect.Statement, sink) })
+		}
 	}
 	ctx, wait, end := s.begin(exports, effect.ID, effect.Connection)
 	progress := &written{export: effect.ID}

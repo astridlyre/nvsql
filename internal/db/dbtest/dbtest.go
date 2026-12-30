@@ -47,6 +47,7 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("literals", subject.writesValues)
 	t.Run("session", subject.keepsSession)
 	t.Run("transactions", subject.knowsTransactions)
+	t.Run("sparing transactions", subject.sparesTransactions)
 	t.Run("limits", subject.stopsAtLimits)
 	t.Run("cancelled query", subject.cancelsQueries)
 	t.Run("cancelling at any moment", subject.cancelsCleanly)
