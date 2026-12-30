@@ -30,6 +30,15 @@ These are optional, and nvsql uses them if they are there:
 Download nvsql from the [releases](https://github.com/astridlyre/nvsql/releases), unpack
 it, and put `nvsql` somewhere in your `PATH`.
 
+On Arch Linux, `makepkg` makes a package of the last release, with the manual page and shell
+completion in their places. It isn't in the AUR yet, so get the recipe from here:
+
+```sh
+git clone https://github.com/astridlyre/nvsql.git
+cd nvsql/packaging/aur
+makepkg --syncdeps --install
+```
+
 Or build it, with [Go](https://go.dev) and [just](https://just.systems):
 
 ```sh

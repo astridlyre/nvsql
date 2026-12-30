@@ -15,6 +15,10 @@ build:
 dist:
 	./scripts/dist.sh
 
+# the package for Arch Linux: just aur update, after a release; just aur commit
+aur *args:
+	./scripts/aur.sh {{args}}
+
 test:
 	go test ./...
 

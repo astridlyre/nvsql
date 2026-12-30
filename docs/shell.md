@@ -1,5 +1,7 @@
 # Shell completion and manual page
 
+The [package for Arch Linux](../README.md#install) has both in place already.
+
 ## Completion in your shell
 
 `nvsql completion` prints a script that completes commands, options and the names of

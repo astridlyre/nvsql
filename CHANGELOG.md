@@ -8,6 +8,10 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 
 ## [Unreleased]
 
+### Added
+
+- A package for Arch Linux, to build with `makepkg`. It isn't in the AUR yet.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

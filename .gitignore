@@ -1,3 +1,6 @@
 .env
 /build/
 /dist/
+# what makepkg leaves behind
+/packaging/aur/*
+!/packaging/aur/PKGBUILD

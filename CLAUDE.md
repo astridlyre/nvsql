@@ -281,6 +281,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - The git tag is the only place where the version is written. Go puts it into the program (`versionOf`).
 - A change that users notice gets a line under `## [Unreleased]` in `CHANGELOG.md`, in the same commit.
 - To release: rename that heading to the version and date, add its link at the bottom, commit, push, wait for CI, then `git tag -a v0.2.0 -m v0.2.0` and push the tag. `release.yml` tests again, runs `scripts/dist.sh` and publishes. Only the user pushes tags. Never move a published tag: release a patch instead.
+- Once it is published, `just aur update` writes the version and checksums into `packaging/aur/PKGBUILD`; commit that. `just aur commit` prepares the push to the AUR, which the user does. There is no account yet, so that part was only tried on a local repository.
 
 ## Commands
 `just run [args]`, `just test`, `just test-all`, `just test-race`, `just lint`, `just build`, `just dist`, `just test-db`, `just test-db-stop`.
