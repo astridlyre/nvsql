@@ -286,8 +286,9 @@ type ExportFailed struct {
 	ConnectionLost bool
 }
 
-// Ticked reports that the time of a Tick is over.
-type Ticked struct{}
+// Ticked reports that the time of a Tick is over, and how many rows an export has
+// written by then.
+type Ticked struct{ Export, Rows int }
 
 func (RowsCounted) isEvent()          {}
 func (FoldersListed) isEvent()        {}

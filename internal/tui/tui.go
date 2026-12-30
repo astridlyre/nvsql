@@ -44,7 +44,7 @@ type PasswordFinder interface {
 func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
 	config.Groups = state.Theme.Groups()
 	config.Keys = keymap.ForNeovim(app.Bindings(state))
-	sh := &shell{config: config, started: time.Now(), cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, jobs: map[slot]*job{}, stopLoading: func() {}, stopInspecting: map[app.Aspect]context.CancelFunc{}}
+	sh := &shell{config: config, started: time.Now(), cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, jobs: map[slot]*job{}, stopLoading: func() {}, written: &written{}, stopInspecting: map[app.Aspect]context.CancelFunc{}}
 	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
 	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
 	sh.send = func(event app.Event) { program.Send(event) }
@@ -133,6 +133,7 @@ type shell struct {
 
 	started        time.Time                         // tells our groups in the history from others
 	remembering    chan struct{}                     // closed once the history is written
+	written        *written                          // by the last export
 	copying        chan struct{}                     // closed once the last copy is done
 	stopLoading    func()                            // ends the last loading of a schema
 	stopInspecting map[app.Aspect]context.CancelFunc // gives up on the last question about a table
@@ -153,7 +154,10 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.SendKeys: // never logged: keys can spell a password
 		s.editor.Input(effect.Keys)
 	case app.Tick: // many a second, so not logged
-		return tea.Tick(effect.After, func(time.Time) tea.Msg { return app.Ticked{} })
+		written := s.written
+		return tea.Tick(effect.After, func(time.Time) tea.Msg {
+			return app.Ticked{Export: written.export, Rows: int(written.rows.Load())}
+		})
 	case app.Copy:
 		s.log(effect)
 		return s.copy(effect)

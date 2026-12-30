@@ -201,6 +201,7 @@ Create a package only when a test needs it.
 - A result that was cut off runs again to get all its rows, but only on the same connection and only if `sqltext.Repeatable` says so. Otherwise the rows we have are written, and the prompt says that these are only the first.
 - `app.Saving` is the prompt. It gets every key while it is open. Any change to the name makes the shell's answers about the old one void. A file is replaced only after a `y`.
 - `files.Create` writes to a hidden file next to the target and renames it at the end, so a cancelled export leaves nothing. An export that reads from the database keeps the session busy: no query runs until it ends.
+- The clock brings the progress: `Ticked` says how many rows are written, so an export only raises a counter and never waits for the screen, not even while nvsql quits. We never count for the bar. If there are more rows than were counted, the bar goes.
 - `CountRows` finds the total of a result that was cut off. The user didn't ask for it, so it gives way to everything else in the session, ends after `countPatience`, and fails silently. `count_rows = false` turns it off, for all connections or for one.
 - What keeps a session busy is a `job` in `internal/tui`; closing a connection stops its jobs and waits for them.
 - `db.Streamer` and `db.Counter` are optional. `db.Collect` builds `Run` on top of a stream.
@@ -261,6 +262,8 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - `ui`: golden files in `testdata/`. After an intended change run `go test ./internal/ui -update` and review the diff.
 - Shell: a few integration tests against the real thing. `nvim` tests compare our grid with what Neovim says is on its screen; `tui` tests run the whole app in a terminal emulator. Both need `nvim` installed.
 - Database tests use a throwaway MySQL: start it with `just test-db`. Without it `just test` skips them; `just test-all` fails instead. Never test against another database.
+- CI's tests should take less than two minutes. `scripts/test.sh` uses the race detector only for the packages it lists, those that do several things at once: add a new shell package there.
+- A test that measures time compares two measurements if it can, such as a short history and a long one. A fixed limit fails on a slower machine.
 - When breaking code on purpose, start from a green suite. Otherwise "caught" means nothing.
 - Speed: a key should reach the screen well within 16 ms. Check with `go test ./internal/ui -bench .` on an otherwise idle machine.
 - Don't test getters or the standard library.

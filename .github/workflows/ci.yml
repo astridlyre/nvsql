@@ -66,6 +66,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # A key of its own: by default it comes from go.mod, and lint would often be
+          # first to fill that cache, without what the race detector needs.
+          cache-dependency-path: go.sum
       - name: Install Neovim
         env:
           VERSION: ${{ matrix.neovim.version }}
@@ -79,9 +82,9 @@ jobs:
           echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
       - name: Install man, and the shells that nvsql completes in
         run: sudo apt-get update && sudo apt-get install --yes man-db zsh fish
-      - name: Test with the race detector
+      - name: Test, with the race detector where things run at once
         env:
-          CGO_ENABLED: "1" # the race detector needs it; nvsql doesn't
+          CC: cc
           NVSQL_REQUIRE_DB: "1"
           NVSQL_REQUIRE_SHELLS: "1"
-        run: go test -race -count=1 ./...
+        run: ./scripts/test.sh

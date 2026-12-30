@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -48,6 +49,13 @@ func checkFile(effect app.CheckFile) tea.Cmd {
 	}
 }
 
+// written counts the rows of an export while it writes them. The clock passes them
+// on, so that an export never waits for the screen.
+type written struct {
+	export int
+	rows   atomic.Int64
+}
+
 // export never logs where the file is, nor an error that might quote the
 // statement.
 func (s *shell) export(effect app.Export) tea.Cmd {
@@ -62,14 +70,17 @@ func (s *shell) export(effect app.Export) tea.Cmd {
 		rows = func(ctx context.Context, sink db.Sink) error { return streamer.Stream(ctx, effect.Statement, sink) }
 	}
 	ctx, wait, end := s.begin(exports, effect.ID, effect.Connection)
+	progress := &written{export: effect.ID}
+	s.written = progress
 	return func() tea.Msg {
 		defer end()
 		wait()
 		begin := time.Now()
-		path, written, err := writeRows(ctx, effect, rows)
-		s.config.Logger.Info("export ended", "took", time.Since(begin), "rows", written, "failed", err != nil)
+		path, err := writeRows(ctx, effect, rows, progress)
+		count := int(progress.rows.Load())
+		s.config.Logger.Info("export ended", "took", time.Since(begin), "rows", count, "failed", err != nil)
 		if err == nil {
-			return app.ExportFinished{ID: effect.ID, Rows: written, Path: path}
+			return app.ExportFinished{ID: effect.ID, Rows: count, Path: path}
 		}
 		problem := err.Error()
 		if errors.Is(err, fs.ErrExist) {
@@ -99,14 +110,14 @@ func stored(result db.Result) func(context.Context, db.Sink) error {
 
 // writeRows writes the file as the rows come in. Unless all goes well, there is
 // no file in the end.
-func writeRows(ctx context.Context, effect app.Export, rows func(context.Context, db.Sink) error) (path string, written int, err error) {
+func writeRows(ctx context.Context, effect app.Export, rows func(context.Context, db.Sink) error, progress *written) (path string, err error) {
 	path, err = files.Resolve(effect.Path)
 	if err != nil {
-		return "", 0, err
+		return "", err
 	}
 	file, err := files.Create(path, effect.Replace)
 	if err != nil {
-		return "", 0, err
+		return "", err
 	}
 	defer file.Abort()
 
@@ -124,15 +135,18 @@ func writeRows(ctx context.Context, effect app.Export, rows func(context.Context
 			}
 			line := before + layout.Row(values)
 			before = layout.Between
-			written++
-			return file.WriteString(line)
+			if err := file.WriteString(line); err != nil {
+				return err
+			}
+			progress.rows.Add(1)
+			return nil
 		},
 	})
 	if err != nil {
-		return "", written, err
+		return "", err
 	}
 	if err := file.WriteString(layout.Tail); err != nil {
-		return "", written, err
+		return "", err
 	}
-	return path, written, file.Commit()
+	return path, file.Commit()
 }

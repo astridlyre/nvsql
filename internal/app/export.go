@@ -41,6 +41,25 @@ type Exporting struct {
 	Active     bool
 	Run        int // whose rows they are, if the statement runs again
 	Connection int // the one it keeps busy, or 0
+	Rows       int // written so far
+	Total      int // the rows there are; 0 if we don't know
+}
+
+// Progress says how far an export is. The total is 0 if we don't know it, or if it
+// has turned out to be wrong.
+func (e Exporting) Progress() (rows, total int) {
+	if e.Rows > e.Total {
+		return e.Rows, 0
+	}
+	return e.Rows, e.Total
+}
+
+// exported notes how far an export is. We never count only for that.
+func exported(state State, event Ticked) State {
+	if state.Exporting.awaits(event.Export) {
+		state.Exporting.Rows = max(state.Exporting.Rows, event.Rows)
+	}
+	return state
 }
 
 // exports says which format each action writes.
@@ -156,12 +175,16 @@ func startExport(state State, replace bool) (State, []Effect) {
 		state.Saving.Exists, state.Saving.Problem = false, "Not connected any more."
 		return state, nil
 	}
+	total := len(from.Result.Rows)
 	if from.Statement != "" {
-		from.Result = db.Result{} // it will be read again
+		from.Result, total = db.Result{}, 0 // it will be read again
+		if from.Run == state.Run.ID {
+			total = state.Run.Total
+		}
 	}
 	state.Questions++
 	state.Saving = Saving{}
-	state.Exporting = Exporting{ID: state.Questions, Active: true, Run: from.Run, Connection: from.Connection}
+	state.Exporting = Exporting{ID: state.Questions, Active: true, Run: from.Run, Connection: from.Connection, Total: total}
 	return state, []Effect{Export{
 		ID: state.Questions, Path: saving.Name.Text, Replace: replace, Format: saving.Format,
 		Connection: from.Connection, Statement: from.Statement, Result: from.Result,

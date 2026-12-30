@@ -101,21 +101,28 @@ func TestRecentTables(t *testing.T) {
 func TestALongHistoryIsReadInPart(t *testing.T) {
 	state, _ := arriving(recording())
 	var statements []string
-	for i := range 2000 {
+	for i := range 4000 {
 		statements = append(statements, fmt.Sprintf("select * from t%d where x in (%s)", 1970+i%30, strings.Repeat("1, ", 1300)))
 	}
-	event := RecentLoaded{Connection: state.Connection.ID, Entries: ran(statements...)}
-	took := time.Hour
-	for range 5 {
-		begin := time.Now()
-		after, _ := Update(state, event)
-		took = min(took, time.Since(begin))
-		if n := len(after.Recent); n != 30 || after.Recent[0] != (complete.Name{Namespace: "shop", Table: "t1989"}) {
-			t.Fatalf("%d tables, first %v", n, after.Recent[0])
+	entries := ran(statements...)
+	// The time for the last entries, the best of a few, as other programs may interrupt one.
+	reading := func(entries []Entry) time.Duration {
+		took := time.Hour
+		for range 5 {
+			begin := time.Now()
+			after, _ := Update(state, RecentLoaded{Connection: state.Connection.ID, Entries: entries})
+			took = min(took, time.Since(begin))
+			if n := len(after.Recent); n != 30 || after.Recent[0] != (complete.Name{Namespace: "shop", Table: "t1979"}) {
+				t.Fatalf("%d tables, first %v", n, after.Recent[0])
+			}
 		}
+		return took
 	}
-	if took > 50*time.Millisecond {
-		t.Errorf("took %v", took)
+	// How long that is depends on the machine, and on the race detector. Whether it
+	// grows with the history doesn't.
+	short, long := reading(entries[len(entries)-100:]), reading(entries)
+	if long > 5*short {
+		t.Errorf("a short history took %v, a long one %v", short, long)
 	}
 	// However long a session is, the list isn't, and has each table once.
 	for i := range 3 * mostRecent {

@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/grid"
 	"flat9.dev/nvsql/internal/theme"
 )
 
@@ -63,11 +65,11 @@ func heading(state app.State, pane app.Pane, text string) string {
 func resultsHeading(state app.State, width int) string {
 	summary := resultsSummary(state)
 	for _, going := range []struct {
-		load app.Load
-		text string
-	}{{app.LoadingExport, "exporting"}, {app.LoadingOrigins, "looking for its table"}} {
+		load  app.Load
+		texts []string // the first that fits
+	}{{app.LoadingExport, progress(state.Exporting)}, {app.LoadingOrigins, []string{"looking for its table, ctrl+c cancels", "looking for its table"}}} {
 		if picture := loader(state, going.load, ""); picture != "" {
-			summary = strings.TrimPrefix(summary+"  "+picture+" "+going.text+", ctrl+c cancels", "  ")
+			summary = firstFitting(summary, picture, going.texts, width-3)
 		}
 	}
 	if summary == "" {
@@ -76,6 +78,45 @@ func resultsHeading(state app.State, width int) string {
 	title := ansi.Truncate(" "+summary+" ", max(width-1, 0), "")
 	return divider(state.Theme, "─") + heading(state, app.Results, title) +
 		divider(state.Theme, strings.Repeat("─", max(width-1-lipgloss.Width(title), 0)))
+}
+
+// firstFitting says what is going on, after the summary if there is room for how to
+// cancel it. That is in all texts but the last, which stands alone.
+func firstFitting(summary, picture string, texts []string, width int) string {
+	last := picture + " " + texts[len(texts)-1]
+	var options []string
+	for _, start := range []string{strings.TrimPrefix(summary+"  ", "  "), ""} {
+		for _, text := range texts[:len(texts)-1] {
+			options = append(options, start+picture+" "+text)
+		}
+	}
+	for _, option := range options {
+		if lipgloss.Width(option) <= width {
+			return option
+		}
+	}
+	return last
+}
+
+// barWidth is how wide a full bar is, in cells.
+const barWidth = 10
+
+// progress says how far an export is, in fewer and fewer words. It never rounds
+// up: a full bar means that all rows are written.
+func progress(e app.Exporting) []string {
+	const cancel = ", ctrl+c cancels"
+	rows, total := e.Progress()
+	switch {
+	case total > 0:
+		filled := rows * barWidth / total
+		percent := fmt.Sprintf(" %d%%", rows*100/total)
+		bar := " " + strings.Repeat("█", filled) + strings.Repeat("░", barWidth-filled)
+		return []string{"exporting" + bar + percent + cancel, "exporting" + percent + cancel, "exporting" + percent}
+	case rows > 0:
+		text := "exporting, " + grid.Count(rows, "row")
+		return []string{text + " so far" + cancel, text + cancel, text}
+	}
+	return []string{"exporting" + cancel, "exporting"}
 }
 
 // divider draws a piece of a line between panes. Where their backgrounds differ it

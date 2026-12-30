@@ -143,6 +143,34 @@ func TestTypingOnOnlyNarrows(t *testing.T) {
 	}
 }
 
+// Rank gives up early on what lacks the letters, and Spans doesn't. So they have to
+// agree, also about letters whose small or capital form is plain ASCII: K and ſ.
+func TestGivingUpEarlyMissesNothing(t *testing.T) {
+	random := rand.New(rand.NewPCG(3, 4)) //nolint:gosec // only makes texts
+	text := func(letters string, size int) string {
+		all := []rune(letters)
+		made := make([]rune, 1+random.IntN(size))
+		for i := range made {
+			made[i] = all[random.IntN(len(all))]
+		}
+		return string(made)
+	}
+	fits := 0
+	for range 300_000 {
+		where, typed := text("ksKSé_.\u212a\u017f1", 8), text("ksKSé_\u212a\u017f1", 4)
+		_, ok := Parse(typed).Rank(where)
+		if places := Parse(typed).Spans(where); ok != (len(places) > 0) {
+			t.Fatalf("%q in %q: %v, at %v", typed, where, ok, places)
+		}
+		if ok {
+			fits++
+		}
+	}
+	if fits < 10_000 {
+		t.Errorf("only %d fit", fits)
+	}
+}
+
 // Every key has to answer at once, also in the longest history.
 func BenchmarkRank(b *testing.B) {
 	text := strings.Repeat("xaerial_databases, ", 440)

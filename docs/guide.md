@@ -71,7 +71,8 @@ Copying uses `wl-copy`, `xclip`, `xsel` or `pbcopy`. Without one, for example
 over SSH, nvsql asks your terminal, and not every terminal allows that.
 
 An export has all rows. To get them it runs the statement again, but never one
-that may change something: then you get the rows you see.
+that may change something: then you get the rows you see. The heading of the results
+shows how far it is: a bar if the rows have been counted, otherwise how many are written.
 
 ## Relations between tables
 

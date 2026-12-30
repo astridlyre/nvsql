@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -85,6 +86,29 @@ func TestExportingAllRows(t *testing.T) {
 	}
 }
 
+// Meanwhile one sees how far it is, though it is only the clock that asks.
+func TestExportProgressEndToEnd(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x")
+	term := withRows(t, &fakeDB{}, "slowly")
+	term.typeKeys("ev" + path + "\r")
+	term.waitFor("rows so far, ctrl+c cancels")
+	first := 0
+	term.wait("a number", func(s string) bool { first = soFar(s); return first > 0 })
+	term.wait("more rows", func(s string) bool { return soFar(s) > first })
+	term.typeKeys("\x03")
+	term.waitFor("Export cancelled")
+}
+
+// soFar is the number of rows that the heading shows.
+func soFar(screen string) int {
+	before, _, found := strings.Cut(screen, " rows so far")
+	if !found {
+		return 0
+	}
+	rows, _ := strconv.Atoi(strings.ReplaceAll(before[strings.LastIndex(before, " ")+1:], ",", ""))
+	return rows
+}
+
 // Whatever ends an export early leaves neither a file nor a busy session.
 func TestExportsThatEndEarly(t *testing.T) {
 	for name, end := range map[string]string{"cancelled": "\x03", "switched": ctrlW + "h-j\r", "quit": ctrlW + "h" + ctrlQ + ctrlW + ":qa!\r"} {
@@ -93,7 +117,7 @@ func TestExportsThatEndEarly(t *testing.T) {
 			term := withRows(t, fake, "slowly")
 			term.wait("the count", fake.saw("count slowly"))
 			term.typeKeys("ev" + dir + "/x\r")
-			term.waitFor("exporting, ctrl+c cancels")
+			term.waitFor("exporting, ") // and then how far it is
 			if !fake.saw("counted no more\nstream slowly")("") {
 				t.Errorf("the count was still running: %q", fake.events)
 			}
@@ -153,13 +177,15 @@ func TestNothingIsWrittenAfterACancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	path := filepath.Join(t.TempDir(), "x.csv")
 	result := db.Result{Columns: []string{"a"}, Rows: make([][]db.Value, 10)}
-	_, written, err := writeRows(ctx, app.Export{Path: path, Format: export.CSVFile}, func(ctx context.Context, sink db.Sink) error {
+	var progress written
+	_, err := writeRows(ctx, app.Export{Path: path, Format: export.CSVFile}, func(ctx context.Context, sink db.Sink) error {
 		if err := stored(result)(ctx, sink); err != nil {
 			return err
 		}
 		cancel()
 		return stored(result)(ctx, db.Sink{Columns: func([]string) error { return nil }, Row: sink.Row})
-	})
+	}, &progress)
+	written := progress.rows.Load()
 	if !errors.Is(err, context.Canceled) || written != 10 {
 		t.Errorf("%d rows, %v", written, err)
 	}

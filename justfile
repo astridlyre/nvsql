@@ -22,11 +22,11 @@ test:
 test-all:
 	NVSQL_REQUIRE_DB=1 go test -count=1 ./...
 
-# test-all with the race detector, as CI does; needs a C compiler. Without C
-# headers, zig will do: just cc="zig cc -target x86_64-linux-gnu.2.36" test-race
+# test-all as CI does it, with the race detector where things run at once; needs a C
+# compiler. Without C headers, zig will do: just cc="zig cc -target x86_64-linux-gnu.2.36" test-race
 cc := "cc"
 test-race:
-	CGO_ENABLED=1 CC="{{cc}}" NVSQL_REQUIRE_DB=1 go test -race -count=1 ./...
+	CC="{{cc}}" NVSQL_REQUIRE_DB=1 ./scripts/test.sh
 
 lint:
 	go vet ./...

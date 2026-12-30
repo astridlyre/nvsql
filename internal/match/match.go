@@ -98,6 +98,9 @@ func find(text, piece string, from int) (begin, end int) {
 const mostRanked = 32
 
 func rankOf(text, piece string) Rank {
+	if lacks(text, piece) {
+		return missing
+	}
 	best := missing
 	for from, ranked := 0, 0; best > Whole && ranked < mostRanked; ranked++ {
 		begin, end := find(text, piece, from)
@@ -112,6 +115,30 @@ func rankOf(text, piece string) Rank {
 		return Initials
 	}
 	return best
+}
+
+// lacks says whether a text surely doesn't have the letters of a piece in their
+// order, so that it can't fit in any way. Most texts don't, and this is quicker than
+// to look for each way. Beyond ASCII it isn't sure, because of letters such as the
+// Kelvin sign, whose small letter is a plain k.
+func lacks(text, piece string) bool {
+	found := 0
+	for i := 0; i < len(text) && found < len(piece); i++ {
+		if text[i] >= utf8.RuneSelf {
+			return false
+		}
+		if lower(text[i]) == lower(piece[found]) {
+			found++
+		}
+	}
+	return found < len(piece)
+}
+
+func lower(b byte) byte {
+	if 'A' <= b && b <= 'Z' {
+		return b + 'a' - 'A'
+	}
+	return b
 }
 
 func rankAt(text string, begin, end int) Rank {

@@ -225,6 +225,58 @@ func exporting(t *testing.T) State {
 	return state
 }
 
+func TestExportProgress(t *testing.T) {
+	start := func(truncated bool, counted ...Event) State {
+		state, _ := play(having("select 1", truncated), append(keys("e v x"), counted...))
+		state, _ = play(state, keys("enter"))
+		state, _ = play(state, []Event{FileChecked{ID: state.Saving.Asked}})
+		return state
+	}
+	size := len(having("select 1", true).Run.Result.Rows)
+	early, _ := play(having("select 1", true), []Event{RowsCounted{Run: 1, Rows: 5000}})
+	early, _ = play(early, keys("e v x enter"))
+	early, _ = play(early, []Event{FileChecked{ID: early.Saving.Asked}})
+	at := func(state State, rows ...int) (got [][2]int) {
+		for _, n := range rows {
+			state, _ = play(state, []Event{Ticked{Export: state.Exporting.ID, Rows: n}})
+			written, total := state.Exporting.Progress()
+			got = append(got, [2]int{written, total})
+		}
+		return got
+	}
+	for name, tt := range map[string]struct {
+		got, want [][2]int
+	}{
+		"counted":                    {at(early, 0, 1200, 5000), [][2]int{{0, 5000}, {1200, 5000}, {5000, 5000}}},
+		"counted at the prompt":      {at(start(true, RowsCounted{Run: 1, Rows: 5000}), 1200), [][2]int{{1200, 5000}}},
+		"nobody counted":             {at(start(true), 0, 1200), [][2]int{{0, 0}, {1200, 0}}},
+		"more by now":                {at(early, 5000, 5001, 7000), [][2]int{{5000, 5000}, {5001, 0}, {7000, 0}}},
+		"the rows we have":           {at(start(false), 1), [][2]int{{1, size}}},
+		"a tick of before says less": {at(early, 1200, 700), [][2]int{{1200, 5000}, {1200, 5000}}},
+	} {
+		if !reflect.DeepEqual(tt.got, tt.want) {
+			t.Errorf("%s: %v, want %v", name, tt.got, tt.want)
+		}
+	}
+	// A tick may still be about another export, or come after the end.
+	other, _ := play(early, []Event{Ticked{Export: early.Exporting.ID - 1, Rows: 9}, Ticked{Rows: 9}})
+	if rows, _ := other.Exporting.Progress(); rows != 0 {
+		t.Errorf("%d rows of another export", rows)
+	}
+	// The total of another result says nothing about this one.
+	prompt, _ := play(having("select 1", true), keys("e v x enter"))
+	prompt.Run.ID, prompt.Run.Total = 9, 77
+	prompt, _ = play(prompt, []Event{FileChecked{ID: prompt.Saving.Asked}})
+	if _, total := prompt.Exporting.Progress(); total != 0 {
+		t.Errorf("total %d, of another result", total)
+	}
+	// Whoever looks at something else meanwhile sees the same.
+	away, _ := play(early, append(keys("ctrl+w h i"), Ticked{Export: early.Exporting.ID, Rows: 1200}))
+	if rows, total := away.Exporting.Progress(); rows != 1200 || total != 5000 {
+		t.Errorf("elsewhere: %d of %d", rows, total)
+	}
+}
+
 func TestWhileExporting(t *testing.T) {
 	state := exporting(t)
 	id := state.Exporting.ID

@@ -141,6 +141,7 @@ func handle(state State, event Event) (State, []Effect) {
 	case ExportFailed:
 		return exportFailed(state, event)
 	case Ticked: // fitWaits counts them
+		return exported(state, event), nil
 	case Copied:
 		return copied(state, event), nil
 	case CopyFailed:
