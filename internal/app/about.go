@@ -96,11 +96,12 @@ func follow(state State) (State, []Effect) {
 		return lookUp(state, Question{Node: state.Asked.Node, Object: object, Aspect: Definition, From: Results}, Next{})
 	}
 	node := nodeOf(state, object)
-	before := state.Asked.ID
+	last := step{Detail: state.Detail, Asked: state.Asked, Selected: state.Selected}
 	state, effects := lookUp(state, Question{Node: node, Object: object, Aspect: About, From: Sidebar}, Next{})
-	if state.Asked.ID == before {
+	if state.Asked.ID == last.Asked.ID {
 		return state, effects // it has to connect first
 	}
+	state.Detail.Last = &last
 	return reveal(state, node), effects
 }
 

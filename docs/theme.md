@@ -17,6 +17,10 @@ In the built-in themes, colour always means something. Orange is the connection
 your statements run on, and nothing else. Blue is what is selected. What has a touch
 of green is only there for the moment: `q` closes it and leads back.
 
+![nvsql in dark colours](images/main-dark.png)
+
+![The same in light colours](images/main-light.png)
+
 ## Your own theme
 
 The quickest start is `nvsql --example-theme > ~/.config/nvsql/theme.toml`, which

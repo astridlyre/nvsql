@@ -3,10 +3,7 @@
 A database client for the terminal, built around Vim keys. The query editor is a real
 Neovim, next to a tree of your tables and a pane with the results.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-dark.png">
-  <img alt="A tree of tables on the left, a query in Neovim on the right, and its result below" src="docs/images/main-light.png">
-</picture>
+![A tree of tables on the left, a query in Neovim on the right, and its result below](docs/images/main-dark.png)
 
 nvsql is young. MySQL 8 and later works well, SQLite has the basics, and PostgreSQL is
 planned.
@@ -113,10 +110,15 @@ The line at the bottom shows what is useful now, and `ctrl+w ?` shows every key.
 - **Make it yours**, with [other keys](docs/keys.md#your-own-keys) and
   [your own theme](docs/theme.md). By default it is light or dark, like your terminal.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/plan-dark.png">
-  <img alt="The plan of a query, with estimated rows and costs for each step" src="docs/images/plan-light.png">
-</picture>
+A mistake is marked where it is:
+
+![A misspelt column is underlined, with the database's message behind the line](docs/images/mistake.png)
+
+In a light terminal, nvsql is light too:
+
+![The same tree, query and result in light colours](docs/images/main-light.png)
+
+The [guide](docs/guide.md) has more pictures, next to what they show.
 
 ## What it is careful about
 

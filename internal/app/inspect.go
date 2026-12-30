@@ -35,6 +35,7 @@ type Detail struct {
 	Hid   bool // the results were out of sight before
 	Run   Run
 	Links []db.Object // what each row leads to, if anything
+	Last  *step       // where a link was followed to get here; never changed
 
 	List    List         // what it lists, if it isn't about a table or a statement
 	Entries []Entry      // of the history, one for each row
@@ -177,6 +178,22 @@ func inspectionFailed(state State, event InspectionFailed) State {
 	return state
 }
 
+// step is a place that the user has left by following a link.
+type step struct {
+	Detail   Detail
+	Asked    Question
+	Selected Node
+}
+
+// retrace goes back to where the last link was followed. The questions go on counting,
+// so that a late answer isn't taken for one to the next.
+func retrace(state State) State {
+	last, id := *state.Detail.Last, state.Asked.ID
+	state.Detail, state.Asked = last.Detail, last.Asked
+	state.Asked.ID, state.Asked.Answered = id, true
+	return reveal(state, last.Selected)
+}
+
 // closeDetail goes back to what was in the results pane before.
 func closeDetail(state State) (State, []Effect) {
 	switch {
@@ -188,6 +205,8 @@ func closeDetail(state State) (State, []Effect) {
 		return state, nil
 	case state.Detail.List != "":
 		return closeList(state), nil
+	case state.Detail.Last != nil:
+		return retrace(state), nil
 	}
 	state, effects := stopPlanning(state)
 	state.Detail.Open = false

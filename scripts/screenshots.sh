@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Takes the pictures of the README, in light and dark, into docs/images. It opens the
-# demo in a window of its own and types into it, so leave the keyboard alone for the
-# half minute this takes: it stops if another window gets the focus.
+# Takes the pictures of the README and the docs into docs/images. It opens the demo in
+# a window of its own and types into it, so leave the keyboard alone for the minute or
+# two this takes: it stops if another window gets the focus.
 #
 # Needs Hyprland with a config in Lua, foot, wtype, grim and jq, and the server of `just test-db`.
 #
@@ -15,15 +15,22 @@ for tool in hyprctl foot wtype grim jq ${annotate:+satty}; do
 	command -v "$tool" >/dev/null || { echo "$tool is missing" >&2 && exit 1; }
 done
 
+# The theme and the size of a window, and the scenes to play in it.
+windows=(
+	"dark 132x36 main plan"
+	"light 132x36 main"
+	"dark 124x28 menu mistake relations row filter exporting"
+)
+
 class=nvsql-demo
-cells=132x36
 images=docs/images
-started=$(mktemp -u)
+work=$(mktemp -d)
+started=$work/started
 window=
 
 close() {
 	[[ -z $window ]] || kill "$window" 2>/dev/null || true
-	rm -f "$started"
+	rm -rf "$work"
 }
 trap close EXIT
 
@@ -48,18 +55,125 @@ press() {
 	wtype "$@"
 	sleep 0.3
 }
-pane() { press -M ctrl w -m ctrl && press "$1"; }
+control() { press -M ctrl "$1" -m ctrl; }
+pane() { control w && press "$1"; }
 enter() { press -k Return; }
+escape() { press -k Escape; }
 
+# These lead to a pane from any other.
+sidebar() { pane h; }
+query() { pane h && pane l && pane k; }
+results() { query && pane j; }
+
+# write puts a statement below the others, at the speed of a quick typist: that is when
+# the menu opens. forget takes it away again.
+write() { press G && press o && enter && press -d 40 "$1"; }
+forget() { escape && press u; }
+
+# shoot takes the picture of a scene.
 shoot() {
 	sleep 1
 	grim -g "$(where)" "$images/$1.png"
+	pictures+=("$images/$1.png")
 	echo "$images/$1.png"
+}
+
+# A scene may begin in any pane. It shoots its picture, and then leaves things as they
+# were, apart from the last result.
+
+main() {
+	query
+	press gg3j # the revenue of each author
+	enter
+	sleep 1
+	sidebar
+	press gg
+	press /orders
+	enter
+	enter # opens its columns
+	shoot "main-$1"
+}
+
+plan() {
+	query
+	press ggj
+	press gK
+	shoot "plan-$1"
+	results
+	escape
+}
+
+menu() {
+	query
+	write "select c.name, o.status from customers c join orders o on "
+	shoot menu
+	forget
+}
+
+mistake() {
+	query
+	press G
+	enter
+	shoot mistake
+}
+
+relations() {
+	sidebar
+	press gg
+	press /books
+	enter
+	press I
+	shoot relations
+	escape
+}
+
+row() {
+	sidebar
+	press gg
+	press /customers
+	enter
+	press p
+	sleep 1
+	results
+	enter
+	shoot row
+	escape
+	escape
+}
+
+filter() {
+	query
+	press gs
+	sleep 1
+	press f
+	press cust
+	shoot filter
+	escape
+	escape
+}
+
+# The export is of millions of rows, so that there is time for a picture on the way.
+# ctrl+c leaves no file.
+exporting() {
+	query
+	write "select a.id, a.name, b.name as other from customers a cross join customers b;"
+	escape
+	enter
+	sleep 5 # until the rows are counted
+	results
+	press ej
+	press "$work/pairs"
+	enter
+	sleep 3
+	shoot exporting
+	control c
+	query
+	forget
 }
 
 open_demo() {
 	rm -f "$started"
-	NVSQL_DEMO_STARTED=$started foot --app-id="$class" --window-size-chars="$cells" --override=pad=0x0 scripts/demo.sh "$1" &
+	NVSQL_DEMO_STARTED=$started foot --app-id="$class" --window-size-chars="$2" --override=pad=0x0 scripts/demo.sh "$1" &
 	window=$!
 	for ((i = 0; i < 300; i++)); do
 		[[ ! -e $started ]] || break
@@ -74,32 +188,23 @@ open_demo() {
 
 mkdir -p "$images"
 answer=$(hyprctl eval "$rule" 2>&1) || true
-for theme in light dark; do
-	open_demo "$theme"
+pictures=()
+for line in "${windows[@]}"; do
+	read -r theme cells scenes <<<"$line"
+	open_demo "$theme" "$cells"
 	enter # connect
 	sleep 1
 	enter # there is no password
 	sleep 2
-
-	pane l
-	press gg3j
-	enter
-	sleep 1
-	pane h
-	press jjj
-	enter
-	shoot "main-$theme"
-
-	pane l
-	press ggjgK
-	shoot "plan-$theme"
-
+	for scene in $scenes; do
+		"$scene" "$theme"
+	done
 	kill "$window"
 	wait "$window" 2>/dev/null || true
 	window=
 done
 
 [[ -n $annotate ]] || exit 0
-for picture in "$images"/{main,plan}-{light,dark}.png; do
+for picture in "${pictures[@]}"; do
 	satty --filename "$picture" --output-filename "$picture" --early-exit
 done

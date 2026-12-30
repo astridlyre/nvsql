@@ -1,6 +1,7 @@
 package app
 
 import (
+	"math/rand/v2"
 	"reflect"
 	"slices"
 	"strings"
@@ -299,8 +300,24 @@ func TestFollowingARelation(t *testing.T) {
 		if late, _ := play(state, []Event{Inspected{ID: 1, About: related()}}); Shown(late).Status != Running {
 			t.Errorf("%q: a late answer counts", typed)
 		}
-		if back, _ := play(state, keys("esc")); back.Focus != Sidebar || back.Detail.Open {
-			t.Errorf("%q: esc leads to %s", typed, back.Focus)
+		// Before and after the answer, one step leads back to the same row, and the next
+		// one out.
+		answer := Inspected{ID: 2, About: related()}
+		there, _ := play(state, []Event{answer})
+		from, _ := play(closed, keys(strings.TrimSuffix(typed, " enter")))
+		for _, state := range []State{state, there} {
+			for _, key := range []string{"esc", "q", "ctrl+o"} {
+				back, effects := play(state, keys(key))
+				if len(only[Inspect](effects)) > 0 || back.Focus != Results || back.Selected != from.Selected || !reflect.DeepEqual(back.Detail, from.Detail) {
+					t.Errorf("%q: %s leads to %s, %+v", typed, key, back.Focus, back.Selected)
+				}
+				if late, _ := play(back, []Event{answer}); !reflect.DeepEqual(late.Detail, from.Detail) || late.Focus != Results {
+					t.Errorf("%q: after %s a late answer counts", typed, key)
+				}
+				if out, _ := play(back, keys(key)); out.Focus != Sidebar || out.Detail.Open {
+					t.Errorf("%q: the second %s leads to %s", typed, key, out.Focus)
+				}
+			}
 		}
 	}
 	// One that the sidebar doesn't list still has something to show.
@@ -316,6 +333,69 @@ func TestFollowingARelation(t *testing.T) {
 	dropped.Connection.Status = Dropped
 	if state, effects = play(dropped, keys("g g j j enter")); len(only[Inspect](effects)) > 0 || !state.Connection.Reopening || state.Selected != dropped.Selected {
 		t.Errorf("without a connection: %v", effects)
+	}
+}
+
+// Every step has its way back, also after others were taken back, looked at a trigger
+// or never got an answer.
+func TestEveryStepLeadsBack(t *testing.T) {
+	random := rand.New(rand.NewPCG(5, 6)) //nolint:gosec // only makes steps
+	for range 300 {
+		state := inOrders()
+		trail := []State{state}
+		for range 30 {
+			here := trail[len(trail)-1]
+			switch link := 2 + random.IntN(5); {
+			case random.IntN(3) == 0 && len(trail) > 1:
+				state, _ = play(state, keys("esc"))
+				trail = trail[:len(trail)-1]
+				here = trail[len(trail)-1]
+				if state.Selected != here.Selected || !reflect.DeepEqual(state.Detail, here.Detail) || state.Focus != Results {
+					t.Fatalf("back at %+v, want %+v", state.Selected, here.Selected)
+				}
+			case Shown(state).Status != Succeeded: // only back from here
+			case link == 6:
+				state, _ = play(state, keys("G enter"))
+				state, _ = play(state, []Event{Inspected{ID: state.Asked.ID, Text: "create trigger"}, DefinitionClosed{}})
+				trail[len(trail)-1] = state
+			default:
+				state, _ = play(state, keys("g g"+strings.Repeat(" j", link)))
+				trail[len(trail)-1] = state
+				state, _ = play(state, keys("enter"))
+				if state.Asked.ID <= here.Asked.ID {
+					t.Fatalf("question %d again", state.Asked.ID)
+				}
+				if random.IntN(4) > 0 {
+					state, _ = play(state, []Event{Inspected{ID: state.Asked.ID, About: related()}})
+				}
+				trail = append(trail, state)
+			}
+		}
+		for range trail {
+			state, _ = play(state, keys("esc"))
+		}
+		if state.Focus != Sidebar || state.Detail.Open {
+			t.Fatalf("%d steps back lead to %s", len(trail), state.Focus)
+		}
+	}
+	// A slow answer about a table that was left again is not about the next one.
+	other, effects := play(inOrders(), keys("g g j j enter esc j enter"))
+	if got := only[Inspect](effects); len(got) != 2 || got[0].ID == got[1].ID {
+		t.Fatalf("asked %+v", got)
+	}
+	if late, _ := play(other, []Event{Inspected{ID: 2, About: related()}}); Shown(late).Status != Running {
+		t.Error("the answer about another table counts")
+	}
+	// Nor is it the definition that was asked for before that.
+	back, _ := play(inOrders(), keys("G enter g g j j enter esc G"))
+	if late, effects := play(back, []Event{Inspected{ID: 3, About: related()}}); late.Focus != Results || len(only[ShowDefinition](effects)) > 0 {
+		t.Errorf("the answer about a table opens a definition: %v", effects)
+	}
+	// What i shows next begins a trail of its own.
+	followed, _ := play(inOrders(), append(keys("g g j j enter"), Inspected{ID: 2, About: related()}))
+	followed, _ = play(followed, append(keys("ctrl+w h i"), Inspected{ID: 3, About: related()}))
+	if out, _ := play(followed, keys("ctrl+w j esc")); out.Detail.Open {
+		t.Error("i keeps the trail of another table")
 	}
 }
 

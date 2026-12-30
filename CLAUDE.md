@@ -218,7 +218,7 @@ Create a package only when a test needs it.
 - SQLite has no `Tracer`: its Go library hides the name of the original column, and the one in the result may be another's.
 - What may keep a session busy is a row of `uses` in `app/query.go`.
 - IDs of runs come from `state.Runs`, because going back to an older result must not give an ID twice.
-- What `i` shows about a table is a `Detail` in the results pane: it covers the last result but never replaces it. `i` leaves the focus alone, for skimming; `I` moves it there at once, not when the answer comes. `esc` closes it and leads back to the sidebar. `app.Shown` says which of the two is there.
+- What `i` shows about a table is a `Detail` in the results pane: it covers the last result but never replaces it. `i` leaves the focus alone, for skimming; `I` moves it there at once, not when the answer comes. `esc` closes it and leads back to the sidebar, or to the table where a link was followed to get here (`Detail.Last`). `app.Shown` says which of the two is there.
 - A definition opens in one read-only tab in Neovim (`definition.lua`) and takes the focus, but only if the user is still on that table: otherwise their next keys would go astray. `OpenQueries` closes the tab, because it belongs to the connection before. When the user closes it, the focus goes back to the sidebar.
 - An adapter returns `db.About` as data, and `sections` in `app/about.go` makes the rows. `Detail.Links` says what each row leads to; a row with a link has the keys of `keymap.Linked`. Only what is unusual is in `Details`, such as `on delete cascade`.
 - `Question.From` says where a definition was asked for. It takes the focus only if the user is still at that line there, and closing it leads back there (`state.Reader`).

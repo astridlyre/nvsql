@@ -21,6 +21,8 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 
 ### Fixed
 
+- After following a relation from what `I` shows about a table, `esc` and `ctrl+o` lead back
+  to that table instead of the sidebar.
 - The menu left out names in small letters when you typed in capitals.
 
 ## [0.2.1] - 2026-12-29
