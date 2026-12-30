@@ -3,8 +3,11 @@ package postgres
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -155,16 +158,54 @@ func lost(err error) error { return errors.Join(fmt.Errorf("connection: %w", err
 // and numeric.
 var numbers = map[uint32]bool{20: true, 21: true, 23: true, 26: true, 700: true, 701: true, 1700: true}
 
+const (
+	boolean uint32 = 16
+	bytea   uint32 = 17
+)
+
 func readRow(values [][]byte, types []uint32) []db.Value {
 	row := make([]db.Value, len(values))
 	for i, value := range values {
-		switch {
-		case value == nil:
-		case numbers[types[i]]:
-			row[i] = db.Value{Kind: db.Number, Text: string(value)}
-		default:
-			row[i] = db.Value{Kind: db.Text, Text: string(value)}
+		if value != nil {
+			row[i] = readValue(string(value), types[i])
 		}
 	}
 	return row
+}
+
+func readValue(text string, kind uint32) db.Value {
+	switch {
+	case numbers[kind]:
+		return db.Value{Kind: db.Number, Text: text}
+	case kind == bytea:
+		return db.Value{Kind: db.Binary, Text: readBytes(text)}
+	case kind == boolean:
+		return db.Value{Kind: db.Text, Text: strconv.FormatBool(text == "t")}
+	}
+	return db.Value{Kind: db.Text, Text: text}
+}
+
+// readBytes reads both ways PostgreSQL writes them: in hexadecimal, or as they are, with
+// a backslash before another one and before three octal digits.
+func readBytes(text string) string {
+	if digits, ok := strings.CutPrefix(text, `\x`); ok {
+		if decoded, err := hex.DecodeString(digits); err == nil {
+			return string(decoded)
+		}
+		return text
+	}
+	var b strings.Builder
+	for i := 0; i < len(text); i++ {
+		if text[i] == '\\' && i+1 < len(text) {
+			if i+3 < len(text) && text[i+1] != '\\' {
+				octal, _ := strconv.ParseUint(text[i+1:i+4], 8, 8)
+				b.WriteByte(byte(octal))
+				i += 3
+				continue
+			}
+			i++
+		}
+		b.WriteByte(text[i])
+	}
+	return b.String()
 }

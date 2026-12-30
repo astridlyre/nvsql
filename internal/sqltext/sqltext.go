@@ -12,6 +12,10 @@ import (
 type Syntax struct {
 	Quotes       []Quote
 	LineComments []LineComment
+	// DollarQuotes allows texts such as $$it's$$ and $tag$ … $tag$.
+	DollarQuotes bool
+	// NestedComments allows /* a /* comment */ in another */.
+	NestedComments bool
 	// LiveComment starts a comment that the database runs, such as "/*!". It
 	// ends like any other. Empty if there are none.
 	LiveComment string
@@ -71,8 +75,9 @@ var Slots = []string{"<table>", "<view>", "<procedure>", "<event>", "<database>"
 // Quote is a pair of characters around a text or a name.
 type Quote struct {
 	Open, Close byte
-	Backslash   bool // a backslash escapes the next character
-	Names       bool // it can go around a name
+	Prefix      string // letters that belong to it, in either case, such as the "e" of E'\n'
+	Backslash   bool   // a backslash escapes the next character
+	Names       bool   // it can go around a name
 }
 
 // LineComment starts a comment that ends with the line.
@@ -331,12 +336,10 @@ func next(text string, at int, delimiter string, syntax Syntax) Token {
 		if syntax.LiveComment != "" && strings.HasPrefix(rest, syntax.LiveComment) {
 			kind = Live
 		}
-		if i := strings.Index(rest[2:], "*/"); i >= 0 {
-			return found(kind, i+4)
-		}
-		unfinished := found(kind, len(rest))
-		unfinished.Open = true
-		return unfinished
+		length, finished := commentLength(rest, syntax.NestedComments)
+		t := found(kind, length)
+		t.Open = !finished
+		return t
 	}
 	for _, c := range syntax.LineComments {
 		after, ok := strings.CutPrefix(rest, c.Start)
@@ -346,12 +349,21 @@ func next(text string, at int, delimiter string, syntax Syntax) Token {
 		}
 	}
 	for _, q := range syntax.Quotes {
-		if rest[0] == q.Open {
-			length, finished := quotedLength(rest, q)
-			t := found(Quoted, length)
+		n := len(q.Prefix)
+		if len(rest) > n && rest[n] == q.Open && strings.EqualFold(rest[:n], q.Prefix) {
+			length, finished := quotedLength(rest[n:], q)
+			t := found(Quoted, n+length)
 			t.Open = !finished
 			return t
 		}
+	}
+	if tag := dollarTag(rest); tag != "" && syntax.DollarQuotes {
+		if i := strings.Index(rest[len(tag):], tag); i >= 0 {
+			return found(Quoted, i+2*len(tag))
+		}
+		t := found(Quoted, len(rest))
+		t.Open = true
+		return t
 	}
 	n := 0
 	for n < len(rest) && isWord(rest[n]) && (delimiter == "" || !strings.HasPrefix(rest[n:], delimiter)) {
@@ -361,6 +373,42 @@ func next(text string, at int, delimiter string, syntax Syntax) Token {
 		return found(Word, n)
 	}
 	return found(Other, 1)
+}
+
+// commentLength includes the marks at both ends.
+func commentLength(text string, nested bool) (length int, finished bool) {
+	depth := 1
+	for at := 2; at+1 < len(text); {
+		switch mark := text[at : at+2]; {
+		case mark == "*/":
+			at += 2
+			if depth--; depth == 0 {
+				return at, true
+			}
+		case nested && mark == "/*":
+			at += 2
+			depth++
+		default:
+			at++
+		}
+	}
+	return len(text), false
+}
+
+// dollarTag returns what a text in dollars starts and ends with, such as $$ or
+// $body$. In $1 the number belongs to a parameter.
+func dollarTag(text string) string {
+	if text[0] != '$' {
+		return ""
+	}
+	n := 1
+	for n < len(text) && text[n] != '$' && text[n] != '.' && isWord(text[n]) {
+		n++
+	}
+	if n == len(text) || text[n] != '$' || '0' <= text[1] && text[1] <= '9' {
+		return ""
+	}
+	return text[:n+1]
 }
 
 // quotedLength includes both quotes. A doubled quote inside reads as two texts

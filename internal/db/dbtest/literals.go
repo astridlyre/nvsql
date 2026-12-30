@@ -3,6 +3,7 @@ package dbtest
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ func (s Subject) writesValues(t *testing.T) {
 		t.Skip("doesn't say how to write a value")
 	}
 	name := fmt.Sprintf("literals_%d", time.Now().UnixNano())
-	session.must("create table "+name+" (id int, t varchar(300), b varbinary(300), n decimal(30, 5), d datetime)", plenty)
+	session.must("create table "+name+" "+strings.NewReplacer(s.Types...).Replace("(id int, t varchar(300), b varbinary(300), n decimal(30, 5), d datetime)"), plenty)
 	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop table "+name, plenty) })
 	all := make([]byte, 256)
 	for i := range all {

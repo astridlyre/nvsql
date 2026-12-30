@@ -54,7 +54,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/tui` | shell | Turns Bubble Tea messages into events, runs effects |
 | `internal/nvim` | shell | Runs Neovim and talks to it over RPC |
 | `internal/mysql` | shell | Database adapter for MySQL |
-| `internal/postgres` | shell | Database adapter for PostgreSQL; not wired in yet |
+| `internal/postgres` | shell | Database adapter for PostgreSQL; runs queries, the rest is to come |
 | `internal/setup` | shell | Runs the command that makes a database reachable |
 | `internal/sqlite` | shell | Database adapter for SQLite; thin for now |
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
@@ -225,7 +225,9 @@ Create a package only when a test needs it.
 - `Question.From` says where a definition was asked for. It takes the focus only if the user is still at that line there, and closing it leads back there (`state.Reader`).
 
 ### PostgreSQL
-- To PostgreSQL a cancel is an error: it spoils an open transaction, and undoes what the statement did. So `stream` can stop in two ways. It asks for `someRows` at a time, and then for no more, or it asks for `allRows` and cancels. The first is always safe, but uses only one core: a big scan took more than twice as long. So `allRows` is only for a statement that reads, outside a transaction.
+- To PostgreSQL a cancel is an error: it spoils an open transaction, and undoes what the statement did. So `stream` can stop in two ways. It asks for `someRows` at a time, and then for no more, or it asks for `allRows` and cancels. The first is always safe, but uses only one core: a big scan took more than twice as long. So `allRows` is only for a statement that reads, outside a transaction (`batchFor`).
+- For the same reason nothing that nvsql runs by itself may fail in the user's transaction. `Count` refuses there, and what would need `psql` (`copies`) is never sent.
+- The driver reads `~/.pgpass`, `PGPASSWORD` and more by itself. `settingsFor` overrules all of it: only the config and the keyring count.
 - We speak the protocol ourselves, on the connection that `pgconn` opens (`stream.go`), because the driver can't ask for some rows.
 
 ### Database adapters

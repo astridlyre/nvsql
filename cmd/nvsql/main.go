@@ -28,6 +28,7 @@ import (
 	"flat9.dev/nvsql/internal/logfile"
 	"flat9.dev/nvsql/internal/manual"
 	"flat9.dev/nvsql/internal/mysql"
+	"flat9.dev/nvsql/internal/postgres"
 	"flat9.dev/nvsql/internal/sqlite"
 	"flat9.dev/nvsql/internal/theme"
 	"flat9.dev/nvsql/internal/tui"
@@ -45,7 +46,7 @@ func versionOf(info *debug.BuildInfo, ok bool) string {
 }
 
 // adapters lists the databases nvsql can talk to.
-var adapters = []db.Adapter{mysql.Adapter{}, sqlite.Adapter{}}
+var adapters = []db.Adapter{mysql.Adapter{}, postgres.Adapter{}, sqlite.Adapter{}}
 
 // world is everything run needs from outside, so that tests can replace it.
 type world struct {

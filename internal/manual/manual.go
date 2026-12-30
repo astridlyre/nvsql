@@ -14,8 +14,8 @@ type File struct{ Path, Help string }
 
 const about = `nvsql is a terminal interface for databases, with Neovim as its editor. It runs
 queries, shows what a database contains, explains how statements run, and copies or
-exports results. It works with MySQL 8 or later and with SQLite, and needs Neovim
-0.12 or later.
+exports results. It works with MySQL 8 or later, PostgreSQL 15 or later and
+SQLite, and needs Neovim 0.12 or later.
 
 Without a command, nvsql opens its interface. Choose a connection in the sidebar,
 write a statement, and press enter on it to run it.`

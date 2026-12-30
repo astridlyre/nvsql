@@ -29,6 +29,9 @@ type Subject struct {
 	// Filled is what follows the name in CREATE TABLE. The database gives a value
 	// to columns with names that start with "auto", and to no others.
 	Filled string
+	// Types are what the database calls the types it has under another name than in
+	// these tests, in pairs of the name here and there.
+	Types []string
 	// Slow runs for many seconds. Endless gives more rows than anyone can read.
 	Slow, Endless string
 }

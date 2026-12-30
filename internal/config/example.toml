@@ -57,6 +57,15 @@ setup_timeout = 30  # seconds until the database has to answer
 auto_reconnect = true
 
 [[connections]]
+name = "warehouse"
+adapter = "postgres"
+host = "127.0.0.1"  # or the folder of a socket, such as "/run/postgresql"
+port = 5432
+user = "app"
+database = "warehouse"  # one connection for each database
+tls = "preferred"       # or "true", "false", "skip-verify"
+
+[[connections]]
 name = "notes"
 adapter = "sqlite"
 file = "~/notes.db"  # must exist

@@ -83,12 +83,12 @@ func (s Subject) counts(t *testing.T) {
 	}
 	session.numbers()
 	for statement, want := range map[string]struct{ columns, rows int }{
-		"select n from numbers":                                                  {1, 3},
-		"select * from numbers order by n desc limit 2":                          {1, 2},
-		"select n, n, n + 1, n + 1 from numbers ; -- all of them; ok":            {4, 3}, // names twice, as a join has them
-		"with some as (select n from numbers where n > 1) select n, n from some": {2, 2},
-		"select n from numbers union all select 7":                               {1, 4},
-		"select n from numbers where n > 5":                                      {1, 0},
+		"select n from numbers":                                                {1, 3},
+		"select * from numbers order by n desc limit 2":                        {1, 2},
+		"select n, n, n + 1, n + 1 from numbers ; -- all of them; ok":          {4, 3}, // names twice, as a join has them
+		"with few as (select n from numbers where n > 1) select n, n from few": {2, 2},
+		"select n from numbers union all select 7":                             {1, 4},
+		"select n from numbers where n > 5":                                    {1, 0},
 	} {
 		if got, err := counter.Count(timeout(t), statement, want.columns); err != nil || got != want.rows {
 			t.Errorf("%s: %d, %v; want %d", statement, got, err, want.rows)

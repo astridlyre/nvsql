@@ -615,7 +615,7 @@ func (s Subject) knowsWhatChanges(t *testing.T) {
 		t.Errorf("only %d statements changed anything", changed)
 	}
 	for _, statement := range []string{
-		"select * from " + name, "with x as (select 1 as n) select replace(n, '1', '2') from x", "explain select 1",
+		"select * from " + name, "with x as (select 1 as n) select replace('1', '1', '2') from x", "explain select 1",
 		"explain delete from " + name, "begin", "commit",
 	} {
 		session.must(statement, plenty)

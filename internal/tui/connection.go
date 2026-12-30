@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -92,7 +93,7 @@ func (s *shell) open(ctx context.Context, effect app.OpenConnection) (db.Session
 
 // address is where a database answers, or "" if not over the network.
 func address(description db.Description, fields map[string]string) string {
-	if description.Port == "" {
+	if description.Port == "" || strings.HasPrefix(fields[description.Host], "/") { // a socket is a file
 		return ""
 	}
 	return net.JoinHostPort(fields[description.Host], fields[description.Port])

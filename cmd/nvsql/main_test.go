@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -263,8 +264,14 @@ func TestSuggestsConnections(t *testing.T) {
 func TestExampleConfigIsValid(t *testing.T) {
 	file := config.Example
 	f, err := runWith(nil, &file, "")
-	if err != nil || len(f.started.Profiles) != 3 {
-		t.Errorf("error %v", err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, adapter := range adapters { // it shows how to use each of them
+		name := adapter.Describe().Name
+		if !slices.ContainsFunc(f.started.Profiles, func(p config.Profile) bool { return p.Adapter == name }) {
+			t.Errorf("no example for %s", name)
+		}
 	}
 }
 

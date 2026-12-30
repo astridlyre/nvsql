@@ -25,6 +25,8 @@ func secrets(statement string, syntax Syntax) (word, text bool) {
 			word, text = word || w, text || x
 		case t.Kind == Comment && tells(piece): // it could say anything
 			return true, true
+		case t.Kind == Quoted && piece[0] == '$' && tells(piece): // code, most likely
+			return true, true
 		case t.Kind == Quoted && !nameQuote(piece[0], syntax):
 			text = true
 		case t.Kind == Quoted, t.Kind == Word:

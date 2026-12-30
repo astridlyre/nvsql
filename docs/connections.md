@@ -13,6 +13,14 @@ user = "app"
 database = "shop"
 
 [[connections]]
+name = "warehouse"
+adapter = "postgres"
+host = "127.0.0.1"
+port = 5432
+user = "app"
+database = "warehouse"
+
+[[connections]]
 name = "notes"
 adapter = "sqlite"
 file = "~/notes.db"
@@ -24,6 +32,29 @@ asks each time you start it.
 
 There is one connection at a time. `-` in the sidebar leads to the list to choose
 another, and the open one stays open until you do. `X` disconnects.
+
+## Encryption
+
+`tls` says how to talk to MySQL and PostgreSQL:
+
+| `tls` | Encrypted | Checks that it is the right server |
+| --- | --- | --- |
+| `"preferred"` | if the server can | no |
+| `"skip-verify"` | always | no |
+| `"true"` | always | yes, by its certificate |
+| `"false"` | never | no |
+
+## PostgreSQL
+
+nvsql needs PostgreSQL 15 or later.
+
+- PostgreSQL keeps databases apart, so each one needs a connection of its own. Without
+  `database`, you get the one named like the user.
+- To use a socket on the same machine, set `host` to its folder, such as
+  `"/run/postgresql"`. There, `tls` changes nothing.
+- nvsql doesn't look at `~/.pgpass` or at variables such as `PGHOST` and `PGPASSWORD`.
+- `COPY … FROM stdin` and `COPY … TO stdout` need `psql`. To write a result to a file,
+  [export it](guide.md).
 
 ## Through a tunnel
 

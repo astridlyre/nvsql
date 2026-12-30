@@ -106,7 +106,7 @@ If you use a status line plugin, such as lualine, don't load it when
 ### Formatting
 
 `vim.g.nvsql_adapter` is the kind of database that you are connected to, such as
-`mysql` or `sqlite`. The built-in config uses it to format SQL on `gq`, with
+`mysql`, `postgres` or `sqlite`. The built-in config uses it to format SQL on `gq`, with
 [sql-formatter](https://github.com/sql-formatter-org/sql-formatter). Setting only
 `formatprg` works too, but when the program fails, Neovim replaces your query with
 the error message. `nvsql_format` in the config below prevents that.
@@ -243,7 +243,7 @@ o.autoindent = true
 -- else from a .sql-formatter.json in this folder or above it. Only the language
 -- is that of the connection, whatever they say.
 local function formatter()
-  local language = ({ mysql = 'mysql', sqlite = 'sqlite' })[vim.g.nvsql_adapter]
+  local language = ({ mysql = 'mysql', postgres = 'postgresql', sqlite = 'sqlite' })[vim.g.nvsql_adapter]
   local command = 'sql-formatter -l ' .. (language or 'sql')
   local home = vim.env.XDG_CONFIG_HOME or ''
   local file = (home:find('^/') and home or vim.env.HOME .. '/.config') .. '/nvsql/sql-formatter.json'

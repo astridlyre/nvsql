@@ -5,8 +5,8 @@ Neovim, next to a tree of your tables and a pane with the results.
 
 ![A tree of tables on the left, a query in Neovim on the right, and its result below](docs/images/main-dark.png)
 
-nvsql is young. MySQL 8 and later works well, SQLite has the basics, and PostgreSQL is
-planned.
+nvsql is young. MySQL 8 and later works well, and SQLite has the basics. PostgreSQL is new:
+it runs queries, but the tree of tables, completion and plans are still to come.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ You need:
 - **[Neovim](https://neovim.io) 0.12 or later**, as `nvim` in your `PATH`
 - **Linux or macOS.** Our tests run on Linux only, so on macOS expect surprises, and please
   tell us about them.
-- **A database:** MySQL 8 or later, or an SQLite file
+- **A database:** MySQL 8 or later, PostgreSQL 15 or later, or an SQLite file
 
 These are optional, and nvsql uses them if they are there:
 
@@ -63,7 +63,7 @@ There are also [shell completion and a manual page](docs/shell.md).
    ```toml
    [[connections]]
    name = "local"
-   adapter = "mysql" # or "sqlite", with file = "~/notes.db"
+   adapter = "mysql" # or "postgres", or "sqlite" with file = "~/notes.db"
    host = "127.0.0.1"
    port = 3306
    user = "app"

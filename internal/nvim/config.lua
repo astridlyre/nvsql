@@ -117,7 +117,7 @@ o.autoindent = true
 -- else from a .sql-formatter.json in this folder or above it. Only the language
 -- is that of the connection, whatever they say.
 local function formatter()
-  local language = ({ mysql = 'mysql', sqlite = 'sqlite' })[vim.g.nvsql_adapter]
+  local language = ({ mysql = 'mysql', postgres = 'postgresql', sqlite = 'sqlite' })[vim.g.nvsql_adapter]
   local command = 'sql-formatter -l ' .. (language or 'sql')
   local home = vim.env.XDG_CONFIG_HOME or ''
   local file = (home:find('^/') and home or vim.env.HOME .. '/.config') .. '/nvsql/sql-formatter.json'

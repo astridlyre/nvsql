@@ -1,6 +1,8 @@
 package sqltext
 
 import (
+	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +20,12 @@ var (
 		Quotes:       []Quote{{Open: '\'', Close: '\''}, {Open: '"', Close: '"', Names: true}, {Open: '`', Close: '`', Names: true}, {Open: '[', Close: ']', Names: true}},
 		LineComments: []LineComment{{"--", false}},
 		Compound:     compound,
+	}
+	postgres = Syntax{
+		Quotes:       []Quote{{Open: '\'', Close: '\''}, {Open: '\'', Close: '\'', Prefix: "e", Backslash: true}, {Open: '"', Close: '"', Names: true}},
+		LineComments: []LineComment{{"--", false}},
+		DollarQuotes: true, NestedComments: true,
+		Compound: []string{"procedure", "function"},
 	}
 )
 
@@ -50,7 +58,8 @@ func TestAt(t *testing.T) {
 		{name: "below a comment behind the previous one", text: "select 1; -- done\nsel|ect 2;", want: "select 2"},
 
 		{name: "semicolon in a text", text: "select ';', 'it''s;' |", want: "select ';', 'it''s;'"},
-		{name: "semicolon in names", text: "select \";\", `;` |", want: "select \";\", `;`"},
+		{name: "semicolon in names", syntax: mysql, text: "select \";\", `;` |", want: "select \";\", `;`"},
+		{name: "semicolon in a name", text: "select \";\" |", want: "select \";\""},
 		{name: "semicolon in comments", text: "select 1 -- a;b\n /* c;\nd */ + 1|", want: "select 1 -- a;b\n /* c;\nd */ + 1"},
 		{name: "quote in a comment", text: "select 1 -- don't\n; select| 2", want: "select 2"},
 		{name: "unfinished text", text: "select 'a; delete| from x", want: "select 'a; delete from x"},
@@ -71,13 +80,31 @@ func TestAt(t *testing.T) {
 		{name: "on the delimiter command", syntax: mysql, text: "DELI|MITER //\nselect 1//", want: ""},
 		{name: "trigger", syntax: sqlite, text: "create temp trigger t after insert on a begin delete| from b; end; select 2", want: "create temp trigger t after insert on a begin delete from b; end"},
 		{name: "trigger without a body", syntax: mysql, text: "create trigger t before insert on a for each row set x = 1; select| 2", want: "select 2"},
+		{name: "dollars", syntax: postgres, text: "do $$ begin delete| from a; end $$; select 2", want: "do $$ begin delete from a; end $$"},
+		{name: "after dollars", syntax: postgres, text: "do $$ begin delete from a; end $$; select| 2", want: "select 2"},
+		{name: "dollars with a tag", syntax: postgres, text: "select $a$ ; $$ ; $b$ ; $a$|; select 2", want: "select $a$ ; $$ ; $b$ ; $a$"},
+		{name: "a tag of other letters", syntax: postgres, text: "select $Ü_1$ ; $Ü_1$, 2|; select 2", want: "select $Ü_1$ ; $Ü_1$, 2"},
+		{name: "dollars without an end", syntax: postgres, text: "do $$ begin; delete| from a;", want: "do $$ begin; delete from a;"},
+		{name: "parameters are no tags", syntax: postgres, text: "select $1; select $2, $1|", want: "select $2, $1"},
+		{name: "a parameter before a dollar", syntax: postgres, text: "select $1$; select $1$ + 2|", want: "select $1$ + 2"},
+		{name: "dollars in a name", syntax: postgres, text: "select a$b$ from t; select b$b$|", want: "select b$b$"},
+		{name: "dollars elsewhere", syntax: sqlite, text: "select $$; select 2| $$", want: "select 2 $$"},
+		{name: "a comment in a comment", syntax: postgres, text: "select 1 /* a /* b; */ c; */ + 2|; select 3", want: "select 1 /* a /* b; */ c; */ + 2"},
+		{name: "no comment in a comment", syntax: sqlite, text: "select 1 /* a /* b; */ c; select 3|", want: "select 3"},
+		{name: "a comment that is open inside", syntax: postgres, text: "select 1 /* a /* b */; select 3|", want: "select 1"},
+		{name: "backslash with an e", syntax: postgres, text: `select e'a\';b', E'\\'; select 2|`, want: "select 2"},
+		{name: "backslash with an e, inside", syntax: postgres, text: `select E'a\';b'|`, want: `select E'a\';b'`},
+		{name: "backslash after a name with an e", syntax: postgres, text: `select date'a\'; select 2|`, want: "select 2"},
+		{name: "an e that is only a name", syntax: postgres, text: `select e; select e 'a\'; select 2|`, want: "select 2"},
+		{name: "begin atomic", syntax: postgres, text: "create or replace function f() returns int begin atomic select case when true then 1 end; select| 2; end; select 3", want: "create or replace function f() returns int begin atomic select case when true then 1 end; select 2; end"},
+		{name: "begin and end alone", syntax: postgres, text: "begin; delete| from x; end;", want: "delete from x"},
 		{name: "transactions are not compound", syntax: sqlite, text: "begin; delete| from x; end;", want: "delete from x"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			syntaxes := []Syntax{tt.syntax}
 			if tt.syntax.Quotes == nil {
-				syntaxes = []Syntax{mysql, sqlite}
+				syntaxes = []Syntax{mysql, sqlite, postgres}
 			}
 			cursor := strings.Index(tt.text, "|")
 			text := strings.Replace(tt.text, "|", "", 1)
@@ -137,7 +164,7 @@ func FuzzAt(f *testing.F) {
 	f.Add("\u0085", 1) // blank for Go, but not for databases
 	f.Add("delimiter //\ncreate procedure begin end if // x", 9)
 	f.Fuzz(func(t *testing.T, text string, cursor int) {
-		for _, syntax := range []Syntax{mysql, sqlite, {}} {
+		for _, syntax := range []Syntax{mysql, sqlite, postgres, {}} {
 			before, after := Around(text, cursor, syntax)
 			if !strings.Contains(text, before) || !strings.HasSuffix(text, after) && !strings.Contains(text, after) {
 				t.Errorf("Around(%q, %d) = %q, %q", text, cursor, before, after)
@@ -154,13 +181,48 @@ func TestLargeTextsAreFast(t *testing.T) {
 	for name, line := range map[string]string{
 		"statements": "insert into x values (1, 'some text', `y`); -- note\n",
 		"one word":   "x", "comments": "/* a */", "no end": "select 'a' + ", "delimiters": ";",
+		"dollars": "$$", "open comments": "/*", "tags": "$a", "different tags": "$a$b",
 	} {
-		text := strings.Repeat(line, (1<<20)/len(line))
+		text := strings.Repeat(line, (1<<20)/len(line)) + "*/"
 		begin := time.Now()
-		At(text, len(text)/2, mysql)
-		Around(text, len(text)/2, mysql)
+		for _, syntax := range []Syntax{mysql, postgres} {
+			At(text, len(text)/2, syntax)
+			Around(text, len(text)/2, syntax)
+		}
 		if took := time.Since(begin); took > 500*time.Millisecond {
 			t.Errorf("%s: 1 MB took %v", name, took)
+		}
+	}
+}
+
+// What PostgreSQL knows besides quotes has to be one piece too, whatever is in it.
+func TestDollarsAndNestedComments(t *testing.T) {
+	random := rand.New(rand.NewPCG(7, 8)) //nolint:gosec // only makes texts
+	pieces := []string{"$$", "$a$", "$b$", "$1", "'", "\"", ";", " ", "x", "\n", "/*", "*/", "--", "é", "$", "e'", "\\"}
+	text := func(size int, without ...string) string {
+		var b strings.Builder
+		for range random.IntN(size) {
+			if piece := pieces[random.IntN(len(pieces))]; !slices.Contains(without, piece) {
+				b.WriteString(piece)
+			}
+		}
+		return b.String()
+	}
+	for range 20_000 {
+		inside := strings.ReplaceAll(text(12), "$a$", "")
+		comment := text(12, "/*", "*/")
+		nested := "/*" + comment + "/*" + comment + "*/" + comment + "*/"
+		if strings.Contains(inside, "$a$") || strings.HasSuffix(inside, "$a") || strings.Count(nested, "*/") != 2 || strings.Count(nested, "/*") != 2 {
+			continue // the pieces made another one together
+		}
+		for kind, piece := range map[Kind]string{Quoted: "$a$" + inside + "$a$", Comment: nested} {
+			statement := "select 1 " + piece + " + 1"
+			if got := At(statement+"; select 2", 3, postgres); got != statement {
+				t.Fatalf("got  %q\nwant %q", got, statement)
+			}
+			if tokens := Tokens(piece, postgres); len(tokens) != 1 || tokens[0].Kind != kind || tokens[0].Open {
+				t.Fatalf("%q: %+v", piece, tokens)
+			}
 		}
 	}
 }

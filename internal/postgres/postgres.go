@@ -1,0 +1,163 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"strconv"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/sqltext"
+)
+
+// syntax holds as long as standard_conforming_strings is on, which Open takes care of.
+var syntax = sqltext.Syntax{
+	Quotes: []sqltext.Quote{
+		{Open: '\'', Close: '\''}, {Prefix: "e", Open: '\'', Close: '\'', Backslash: true}, {Open: '"', Close: '"', Names: true},
+	},
+	LineComments:   []sqltext.LineComment{{Start: "--"}},
+	NestedComments: true,
+	DollarQuotes:   true,
+	Compound:       []string{"procedure", "function"}, // BEGIN ATOMIC
+	Keywords:       keywords,
+	Functions:      functions,
+	Familiar:       familiar,
+	Reshaping:      reshaping,
+	Reading:        reading,
+	Secret:         []string{"password", "passwd", "pwd", "secret", "crypt", "conninfo", "dblink", "subscription"},
+	Browse:         "select * from <table>",
+	Bytes:          `'\x<hex>'::bytea`,
+}
+
+// Adapter implements db.Adapter for PostgreSQL 15 and later.
+type Adapter struct{}
+
+// tlsModes are what our choices are called in PostgreSQL.
+var tlsModes = map[string]string{"preferred": "prefer", "true": "verify-full", "false": "disable", "skip-verify": "require"}
+
+// Describe implements db.Adapter.
+func (Adapter) Describe() db.Description {
+	return db.Description{
+		Name:     "postgres",
+		Password: true,
+		Host:     "host",
+		Port:     "port",
+		Syntax:   syntax,
+		Fields: []db.Field{
+			{Name: "host", Default: "127.0.0.1"}, // or the folder of a socket
+			{Name: "port", Default: "5432", Number: true},
+			{Name: "user", Required: true},
+			{Name: "database"}, // PostgreSQL takes the one named like the user
+			{Name: "tls", Default: "preferred", Choices: []string{"preferred", "true", "false", "skip-verify"}},
+		},
+	}
+}
+
+// Open implements db.Adapter.
+func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
+	settings, err := settingsFor(target)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := pgconn.ConnectConfig(ctx, settings)
+	if err != nil {
+		return nil, refused(err)
+	}
+	return &session{conn: conn}, nil
+}
+
+// settingsFor says where to go and how to get in. The driver would also look into the
+// environment and into files such as ~/.pgpass, so whatever we have a setting for is
+// given, if only as empty.
+func settingsFor(target db.Target) (*pgconn.Config, error) {
+	if port := target.Fields["port"]; port != "" {
+		if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+			return nil, fmt.Errorf("port %s doesn't exist: it goes from 1 to 65535", port)
+		}
+	}
+	database := target.Fields["database"]
+	if database == "" {
+		database = target.Fields["user"]
+	}
+	mode := tlsModes[target.Fields["tls"]]
+	pairs := []string{
+		"host", target.Fields["host"], "port", target.Fields["port"], "user", target.Fields["user"], "database", database,
+		"sslmode", mode, "connect_timeout", "0", "target_session_attrs", "any",
+	}
+	if mode != "verify-full" { // the others check no certificate
+		pairs = append(pairs, "sslrootcert", "")
+	}
+	var text strings.Builder
+	escape := strings.NewReplacer(`\`, `\\`, `'`, `\'`)
+	for i := 0; i < len(pairs); i += 2 {
+		text.WriteString(pairs[i] + "='" + escape.Replace(pairs[i+1]) + "' ")
+	}
+	settings, err := pgconn.ParseConfig(text.String())
+	if err != nil {
+		if cause := errors.Unwrap(err); cause != nil { // the rest repeats all settings
+			err = cause
+		}
+		return nil, err
+	}
+	settings.Password = target.Password.Reveal()
+	settings.RuntimeParams = map[string]string{
+		"application_name": "nvsql", "client_encoding": "UTF8", "standard_conforming_strings": "on",
+	}
+	return settings, nil
+}
+
+// Ping implements db.Session. It works in a transaction that failed too.
+func (s *session) Ping(ctx context.Context) error { return s.conn.Ping(ctx) }
+
+// Close implements db.Session.
+func (s *session) Close() error {
+	if s.conn.IsClosed() {
+		return nil
+	}
+	ctx, stop := context.WithTimeout(context.Background(), cancelTimeout)
+	defer stop()
+	return s.conn.Close(ctx)
+}
+
+// refused explains why there is no connection, without repeating the settings.
+func refused(err error) error {
+	var refusal *pgconn.PgError
+	if errors.As(err, &refusal) {
+		if refusal.Code == wrongPassword {
+			return rejected{complaint{refusal}}
+		}
+		return complaint{refusal}
+	}
+	var failed *pgconn.ConnectError
+	if !errors.As(err, &failed) {
+		return err
+	}
+	// It tries every address, with TLS and without, and lists what came of each.
+	var unknown *net.DNSError
+	if errors.As(err, &unknown) {
+		return unknown
+	}
+	var dial *net.OpError
+	if errors.As(err, &dial) && dial.Op == "dial" {
+		return dial
+	}
+	err = failed.Unwrap()
+	if several, ok := err.(interface{ Unwrap() []error }); ok {
+		err = several.Unwrap()[0]
+	}
+	if cause := errors.Unwrap(err); cause != nil {
+		return cause
+	}
+	return err
+}
+
+const wrongPassword = "28P01"
+
+// rejected is an error from PostgreSQL that also counts as db.ErrPasswordRejected.
+type rejected struct{ complaint }
+
+func (rejected) Is(target error) bool { return target == db.ErrPasswordRejected }
