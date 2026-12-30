@@ -50,7 +50,10 @@ func Run(ctx context.Context, state app.State, config Config, opts ...tea.Progra
 	sh.send = func(event app.Event) { program.Send(event) }
 	defer sh.close()
 
-	_, err := program.Run()
+	last, err := program.Run()
+	if m, ok := last.(model); ok {
+		m.end()
+	}
 	if ctx.Err() != nil {
 		return nil // we were asked to go, which is no problem to report
 	}
@@ -81,6 +84,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds[i] = m.shell.perform(effect)
 	}
 	return m, tea.Batch(cmds...)
+}
+
+// end keeps in the history what still runs, if we didn't quit by ourselves.
+func (m model) end() {
+	_, effects := app.Update(m.state, app.Terminated{})
+	for _, effect := range effects {
+		if kept, ok := effect.(app.Remember); ok {
+			m.shell.remember(kept)
+		}
+	}
 }
 
 var cursorShapes = map[screen.Shape]tea.CursorShape{
@@ -277,6 +290,13 @@ func (s *shell) startEditor(size app.Size) tea.Cmd {
 			s.send(app.SaveRequested{Text: r.Text, Cursor: r.Cursor, Selected: r.Selected, Name: name, Queries: r.Queries})
 		},
 		Closed: func() { s.send(app.DefinitionClosed{}) },
+		Silent: func(silent bool) {
+			if silent {
+				s.send(app.EditorSilent{})
+			} else {
+				s.send(app.EditorAnswered{})
+			}
+		},
 		Colors: func(palette bool) { s.send(app.EditorColorsChanged{Palette: palette}) },
 		Complete: func(id int, text string, cursor int) {
 			s.send(app.CompletionRequested{ID: id, Text: text, Cursor: cursor})

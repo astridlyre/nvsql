@@ -6,13 +6,27 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
 )
+
+// TestMain lets this program stand in for an nvsql that gets killed.
+func TestMain(m *testing.M) {
+	if command := os.Getenv("NVSQL_TEST_SETUP"); command != "" {
+		if _, err := Start(command, ""); err != nil {
+			panic(err)
+		}
+		time.Sleep(time.Minute)
+		return
+	}
+	os.Exit(m.Run())
+}
 
 func start(t *testing.T, command, address string) *Process {
 	t.Helper()
@@ -179,6 +193,63 @@ func TestStopLeavesNothingBehind(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Whoever kills nvsql doesn't give it the time to stop anything.
+func TestNothingOutlivesAKilledNvsql(t *testing.T) {
+	for name, tt := range map[string]struct {
+		command string
+		stays   bool
+	}{
+		"a tunnel":   {"sleep 63 & echo $! > %s; wait", false},
+		"stubborn":   {"trap '' TERM; echo $$ > %s; while :; do sleep 0.1; done", false},
+		"a finished": {"sleep 3 >/dev/null 2>&1 & echo $! > %s", true}, // what it left isn't ours
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			file := filepath.Join(t.TempDir(), "pid")
+			nvsql := exec.Command(os.Args[0])
+			nvsql.Env = append(os.Environ(), "NVSQL_TEST_SETUP="+fmt.Sprintf(tt.command, file))
+			if err := nvsql.Start(); err != nil {
+				t.Fatal(err)
+			}
+			pid := pidIn(t, file)
+			time.Sleep(300 * time.Millisecond) // it notices that a command has finished
+			if !alive(pid) {
+				t.Fatal("gone before nvsql")
+			}
+			_ = nvsql.Process.Kill()
+			_ = nvsql.Wait()
+			for begin := time.Now(); alive(pid) && time.Since(begin) < 2500*time.Millisecond && !tt.stays; time.Sleep(10 * time.Millisecond) {
+			}
+			time.Sleep(100 * time.Millisecond)
+			if alive(pid) != tt.stays {
+				t.Errorf("alive: %v", !tt.stays)
+			}
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		})
+	}
+}
+
+// Two may stop it at once, and neither may go on before it is gone.
+func TestStoppingTwice(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "pid")
+	// The shell ends at once, but not what it has started.
+	p := start(t, "sh -c 'trap \"\" TERM; echo $$ > "+file+"; while :; do sleep 0.05; done' & wait", "")
+	pid := pidIn(t, file)
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Go(func() {
+			p.Stop()
+			for begin := time.Now(); alive(pid) && time.Since(begin) < 50*time.Millisecond; time.Sleep(time.Millisecond) {
+			}
+			if alive(pid) {
+				t.Error("stopped, they say")
+			}
+		})
+		time.Sleep(20 * time.Millisecond)
+	}
+	wg.Wait()
 }
 
 // It must neither read our keys nor write over our screen.

@@ -85,7 +85,7 @@ func TestKeys(t *testing.T) {
 			s.Previous, s.SidebarHidden = Sidebar, true
 		}},
 
-		{name: "quit before Neovim has started", keys: "ctrl+q", want: func(*State) {}, wantEffects: []Effect{Exit{}}},
+		{name: "quit before Neovim has started", keys: "ctrl+q", want: func(s *State) { s.Exited = true }, wantEffects: []Effect{Exit{}}},
 		{name: "ordinary keys do nothing", keys: "e q r h j p enter", want: func(*State) {}},
 	}
 

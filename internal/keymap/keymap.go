@@ -75,6 +75,9 @@ const (
 	Typing Context = "typing"
 	// Stopped is the query pane when Neovim is not running.
 	Stopped Context = "stopped"
+	// Stuck is the query pane when Neovim runs, but doesn't answer. What isn't bound here
+	// still goes there, as ctrl+c may end what keeps it.
+	Stuck Context = "stuck"
 )
 
 // Action is what the user meant by a key sequence. Config files name the actions
@@ -331,7 +334,7 @@ var (
 	// typing are the prompts with a cursor.
 	typing = []Context{Naming, Titling, Searching, Filtering}
 	// moving is where ctrl+w moves between panes.
-	moving = []Context{Grid, Looking, Referring, Leading, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Switching, Branch, Table, Routine, Query, Reading, Stopped}
+	moving = []Context{Grid, Looking, Referring, Leading, Overview, History, Saved, Detail, Linked, Record, Waiting, List, Switching, Branch, Table, Routine, Query, Reading, Stopped, Stuck}
 )
 
 // Default is the built-in keymap. Treat it as read-only. The status line shows
@@ -364,7 +367,7 @@ var Default = []Binding{
 	{In: []Context{Query}, Keys: []string{"g enter"}, Action: MeasureStatement, Help: "run and explain", Inside: editor},
 	{In: []Context{Reading}, Keys: []string{"q"}, Action: CloseTab, Help: "close", Hint: true, Inside: editor},
 	{In: []Context{Waiting}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel", Hint: true},
-	{In: []Context{Query, Reading, Grid, Looking, Referring, Leading, Overview, History, Saved, Detail, Linked, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
+	{In: []Context{Query, Reading, Stuck, Grid, Looking, Referring, Leading, Overview, History, Saved, Detail, Linked, Record}, Keys: []string{"ctrl+c"}, Action: CancelQuery, Help: "cancel"},
 	{In: []Context{List, Switching, Branch, Table, Routine}, Keys: []string{"ctrl+c"}, Action: GiveUp, Help: "cancel"},
 	{In: []Context{Prompt}, Keys: []string{"enter"}, Action: Submit, Help: "connect", Hint: true},
 	{In: []Context{Prompt}, Keys: []string{"esc", "ctrl+c"}, Action: Cancel, Help: "cancel", Hint: true},
@@ -397,7 +400,7 @@ var Default = []Binding{
 	{In: []Context{Replacing}, Keys: []string{"y"}, Action: ReplaceFile, Help: "replace", Hint: true},
 	{In: []Context{Replacing}, Keys: []string{"n", "esc", "ctrl+c"}, Action: KeepFile, Help: "another name", Hint: true},
 	{In: []Context{Stopped}, Keys: []string{"enter"}, Action: RestartEditor, Help: "restart", Hint: true},
-	{In: []Context{Stopped}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
+	{In: []Context{Stopped, Stuck}, Keys: []string{"ctrl+q"}, Action: Quit, Help: "quit", Hint: true},
 
 	{In: []Context{Grid, Looking, Referring, Leading, Detail}, Keys: []string{"enter"}, Action: OpenRecord, Help: "whole row", Hint: true},
 	{In: []Context{Linked}, Keys: []string{"enter"}, Action: Follow, Help: "go there", Hint: true},

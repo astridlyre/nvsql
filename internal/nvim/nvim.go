@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/neovim/go-client/msgpack"
@@ -21,6 +23,8 @@ const (
 	holdTimeout = time.Second
 	// closeTimeout is how long Neovim gets to leave by itself.
 	closeTimeout = time.Second
+	// answerTimeout is when we say that Neovim doesn't answer.
+	answerTimeout = 2 * time.Second
 )
 
 //go:embed splits.lua
@@ -49,6 +53,7 @@ type Handlers struct {
 	Save func(name string, text Request)
 	// Closed reports that the user closed that tab.
 	Closed func()
+	Silent func(silent bool)  // Neovim doesn\'t answer, or does again
 	Colors func(palette bool) // use the palette styles, or the exact ones
 	Run    func(Request)
 	// Hover asks what the name under the cursor is. Editor.Describe answers.
@@ -100,6 +105,8 @@ type Editor struct {
 	logger   *slog.Logger
 	done     chan struct{} // closed once the process is gone
 
+	watching atomic.Bool // whether we wait for an answer
+
 	mu       sync.Mutex // guards the fields below and the handler calls
 	handlers Handlers
 	frame    [][]any
@@ -113,6 +120,9 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 	process.WaitDelay = closeTimeout // don't wait forever for grandchildren
 	stderr := &head{limit: 1024}
 	process.Stderr = stderr
+	// When a shell ends, it sends a signal to all it has started. Neovim would quit at once,
+	// before we have told it to save.
+	process.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	stdin, err := process.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("start editor: %w", err)
@@ -205,6 +215,39 @@ func (e *Editor) finish(method string, args ...any) {
 // Input types keys, given in Neovim's notation.
 func (e *Editor) Input(keys string) {
 	e.notify("nvim_input", keys)
+	e.watch()
+}
+
+// watch reports it if Neovim doesn't answer, and when it does again. One that waits for the
+// user answers this request at once, but not one that is stuck in a loop or waits for a program.
+func (e *Editor) watch() {
+	if e == nil || !e.watching.CompareAndSwap(false, true) {
+		return
+	}
+	answered := make(chan struct{})
+	go func() { // sending it can take as long as the answer
+		defer close(answered)
+		<-e.rpc.Go("nvim_get_mode", nil, nil).Done
+	}()
+	go func() {
+		defer e.watching.Store(false)
+		select {
+		case <-answered:
+			return
+		case <-time.After(answerTimeout):
+		}
+		e.silent(true)
+		<-answered
+		e.silent(false)
+	}()
+}
+
+func (e *Editor) silent(silent bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.exited {
+		e.handlers.Silent(silent)
+	}
 }
 
 // Paste inserts text literally, whatever the mode or mappings.
@@ -272,8 +315,19 @@ func (e *Editor) Resize(width, height int) {
 	e.notify("nvim_ui_try_resize", width, height)
 }
 
-// Close stops Neovim, by force if it does not leave by itself.
+// Close stops Neovim, by force if it does not leave by itself. Before that, it saves the
+// queries, with all that has been typed.
 func (e *Editor) Close() {
+	saved := make(chan struct{})
+	e.requests.add(func() {
+		defer close(saved)
+		<-e.rpc.Go("nvim_exec_lua", nil, nil, "require('nvsql').keep()", []any{}).Done
+	})
+	select {
+	case <-saved:
+	case <-e.done:
+	case <-time.After(closeTimeout):
+	}
 	e.requests.close()
 	go func() { _ = e.rpc.Close() }() // Neovim exits when its input ends
 	select {

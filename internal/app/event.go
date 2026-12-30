@@ -206,6 +206,17 @@ type SchemaLoaded struct {
 	Schema     db.Schema
 }
 
+// EditorSilent reports that Neovim hasn't answered for a while. It is stuck in a loop, or
+// waits for some program.
+type EditorSilent struct{}
+
+// EditorAnswered reports that it answers after all.
+type EditorAnswered struct{}
+
+// Terminated reports that nvsql has to end now, whatever is going on. Nobody can answer a
+// question any more, because the terminal is gone.
+type Terminated struct{}
+
 // EditorReading reports whether Neovim is in the tab with a definition.
 type EditorReading struct{ Reading bool }
 
@@ -316,6 +327,9 @@ func (RecentLoaded) isEvent()         {}
 func (NotRemembered) isEvent()        {}
 func (SchemaLoaded) isEvent()         {}
 func (EditorReading) isEvent()        {}
+func (EditorSilent) isEvent()         {}
+func (EditorAnswered) isEvent()       {}
+func (Terminated) isEvent()           {}
 func (DefinitionClosed) isEvent()     {}
 func (SchemaFailed) isEvent()         {}
 func (Inspected) isEvent()            {}

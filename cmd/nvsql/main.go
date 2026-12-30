@@ -286,8 +286,9 @@ func startTUI(state app.State, editor []string) error {
 	if tool := clipboard.Find(os.Getenv, exec.LookPath); tool != nil {
 		settings.Clipboard = tool
 	}
-	// Closing the terminal window has to end the setup commands too.
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGTERM)
+	// Closing the terminal window has to end the setup commands too. That takes a moment, and
+	// a ctrl+c must not cut it short.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	err = tui.Run(ctx, state, settings)
 	logger.Info("stopped", "error", err)

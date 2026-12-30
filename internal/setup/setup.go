@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -30,6 +31,7 @@ type Process struct {
 	output  *tail
 	ended   chan struct{}
 	err     error // how it ended; only valid after that
+	stop    sync.Once
 }
 
 // Start runs a command line in a shell. The address is where the database will
@@ -46,13 +48,40 @@ func Start(command, address string) (*Process, error) {
 	if err := p.command.Start(); err != nil {
 		return nil, fmt.Errorf("setup command: %w", err)
 	}
+	release, err := guard(p.command.Process.Pid)
+	if err != nil {
+		_ = syscall.Kill(-p.command.Process.Pid, syscall.SIGKILL)
+		_ = p.command.Wait()
+		return nil, fmt.Errorf("setup command: %w", err)
+	}
 	go func() {
 		if err := p.command.Wait(); !errors.Is(err, exec.ErrWaitDelay) {
 			p.err = err
 		}
+		release()
 		close(p.ended)
 	}()
 	return p, nil
+}
+
+// guard stops a group of processes if nvsql ends without doing so itself, for example
+// because it was killed. A shell waits for that: its input ends when we do.
+func guard(group int) (release func(), err error) {
+	const wait = `read -r _; kill -TERM "-$1"; sleep 1; kill -KILL "-$1"`
+	shell := exec.Command("sh", "-c", wait, "sh", strconv.Itoa(group))
+	shell.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // closing the window must not end it first
+	input, err := shell.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := shell.Start(); err != nil {
+		return nil, err
+	}
+	return func() {
+		_ = shell.Process.Kill() // before its input ends
+		_ = shell.Wait()
+		_ = input.Close()
+	}, nil
 }
 
 // Ready waits until the database can be reached: until something answers at the
@@ -113,9 +142,11 @@ func (p *Process) hasEnded() bool {
 // Output returns the last lines the command wrote.
 func (p *Process) Output() string { return p.output.String() }
 
-// Stop ends the command and all that it started, and waits for that. What a
-// finished command left behind is not ours to stop.
-func (p *Process) Stop() {
+// Stop ends the command and all that it started, and waits for that, also if somebody else
+// is stopping it already. What a finished command left behind is not ours to stop.
+func (p *Process) Stop() { p.stop.Do(p.end) }
+
+func (p *Process) end() {
 	if p.hasEnded() {
 		return
 	}

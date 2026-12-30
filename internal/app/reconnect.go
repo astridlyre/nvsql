@@ -174,7 +174,7 @@ func giveUp(state State) (State, []Effect) {
 	}
 	stopped := Connection{ID: c.ID, Profile: c.Profile}
 	if c.Reopening || c.Status == Dropped {
-		stopped.Status, stopped.Problem = Dropped, c.Problem
+		stopped.Status, stopped.Problem, stopped.Lost = Dropped, c.Problem, c.Lost
 	}
 	state.Connection = stopped
 	state.Notice = "Stopped connecting."

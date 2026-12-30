@@ -97,11 +97,14 @@ func (s *setups) all() map[int]*setup.Process {
 func (s *setups) stop(id int) {
 	s.mu.Lock()
 	process := s.running[id]
-	delete(s.running, id)
 	s.mu.Unlock()
-	if process != nil {
-		process.Stop()
+	if process == nil {
+		return
 	}
+	process.Stop()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.running, id) // not before it is gone, or close wouldn't wait for it
 }
 
 // explain says why a connection is gone, if its command knows.

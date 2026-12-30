@@ -33,6 +33,7 @@ type session struct {
 	palette bool
 	reading bool
 	closed  int
+	silent  bool
 	queries string // that came with the last request
 }
 
@@ -76,6 +77,11 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.reading = reading
+		},
+		Silent: func(silent bool) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.silent = silent
 		},
 		Show: func(list string) { s.runs <- list },
 		Save: func(name string, r Request) {
@@ -300,7 +306,7 @@ func TestStartFailures(t *testing.T) {
 }
 
 // Neovim leaves by itself even from an endless loop, so this uses a program
-// that ignores its input to check the use of force.
+// that ignores its input to check the use of force. It neither saves nor leaves.
 func TestCloseKillsWhatDoesNotLeave(t *testing.T) {
 	exited := make(chan error, 1)
 	editor, err := Start([]string{"sleep", "30"}, Setup{Width: 60, Height: 12}, Handlers{Exit: func(err error) { exited <- err }}, slog.New(slog.DiscardHandler))
@@ -309,8 +315,8 @@ func TestCloseKillsWhatDoesNotLeave(t *testing.T) {
 	}
 	begin := time.Now()
 	editor.Close()
-	if took := time.Since(begin); took < closeTimeout || took > closeTimeout+time.Second {
-		t.Errorf("Close took %v, want a little over %v", took, closeTimeout)
+	if took := time.Since(begin); took < 2*closeTimeout || took > 3*closeTimeout {
+		t.Errorf("Close took %v, want a little over %v", took, 2*closeTimeout)
 	}
 	if err := <-exited; err == nil || !strings.Contains(err.Error(), "killed") {
 		t.Errorf("exit error = %v, want killed", err)

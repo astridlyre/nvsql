@@ -83,6 +83,8 @@ Create a package only when a test needs it.
 ### Neovim
 - Effects start in order, directly from Bubble Tea's `Update`. Never send input through a `tea.Cmd`: those run concurrently and would scramble the keys.
 - Never wait for Neovim to answer on the UI goroutine. At a "Press ENTER" prompt it answers nothing but key presses.
+- Neovim has a session of its own, or a closing window would end it before it can save. `Close` calls `keep`, which saves what is there, and what can't be saved as a copy. If nvsql is killed, `UILeave` does it: by `VimLeavePre` the text is gone. A signal to Neovim itself leaves no time at all, hence the save every second.
+- Every key makes `watch` ask whether Neovim answers. One that waits for the user does, one that is stuck doesn't (`Editor.Silent`, context `Stuck`). Then quitting goes without it, and other keys still go there: `ctrl+c` ends a loop.
 - Neovim reports its splits, so `app.Update` can decide by itself whether `ctrl+w h` moves inside Neovim or to the next pane.
 
 - A message in Neovim must fit on one line (`warn` in `queries.lua`). After a longer one Neovim waits for Enter and does nothing else.
@@ -133,6 +135,8 @@ Create a package only when a test needs it.
 - Where statements end has a referee: `TestStatementsEndWhereSQLiteSays` asks SQLite's own parser. `BEGIN` and `END` can be names, so `names` looks at the word before.
 - An `expr` mapping that does its work by itself returns `<Ignore>`. After an empty string Neovim waits for more keys and draws nothing.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
+- `save` always makes a backup (`safely`), whatever the config says: with a full disk Neovim would leave half a file. It never fails silently.
+- `files` in `queries.lua` says whose queries a buffer has. Old ones that can't be saved stay open, but don't run on the new connection.
 - Each connection has a file of queries that saves itself. Switching closes the old file in every window, or its statements would run on the new connection; what can't be saved goes to a copy next to it. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
 
 ### Several statements
@@ -154,7 +158,7 @@ Create a package only when a test needs it.
 - It is the only place where SQL goes to disk without the user writing it there. `sqltext.Secret` decides what is left out, by the words in `Syntax.Secret`; when in doubt it is left out, and so is the message of its failure.
 - A batch keeps its statements together (`Entry.Batch`), also those that never ran. Two nvsqls may write at once, so its entries need not be next to each other in the file.
 - `enter` only puts text into the editor (`PutText`). It never runs anything.
-- The shell writes in order and in the background, and finishes before nvsql quits.
+- The shell writes in order and in the background, and finishes before nvsql quits. When the terminal goes, `end` plays a last `Terminated`, so what runs is kept too.
 
 ### Keys
 - `keymap.Change` puts the user's keys (`[keys]` in the config) in place of the default ones. Ask `app.Bindings(state)` for the keys, never `keymap.Default`, and `keymap.First` or `keymap.Short` for a key in a message.
@@ -261,7 +265,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - `Dropped` means that a connection worked and is gone. The tree stays, and anything that needs the database connects again (`reopenFor`). `auto_reconnect` does so at once, with the pauses in `retries`. Never retry a rejected password by ourselves.
 - A new session lacks the old one's transaction, temporary tables and current database. So `Next` holds only statements that change nothing. Others are dropped with a message.
 - An idle connection is checked every `heartbeat`. The chain of `CheckDue` events ends with its connection ID. While something uses the session there is no check: it finds out by itself.
-- `setup` is a command that lives as long as its connection. `setups` in `internal/tui` guarantees that none outlives nvsql. It stops after the session has closed, and the next one starts once it is gone, because both may want the same port. If the port was taken beforehand, only a command that has finished is trusted.
+- `setup` is a command that lives as long as its connection. `setups` in `internal/tui` guarantees that none outlives nvsql, and `guard` in `internal/setup` that this holds even if nvsql is killed: a shell whose input ends with us. It stops after the session has closed, and the next one starts once it is gone, because both may want the same port. If the port was taken beforehand, only a command that has finished is trusted.
 - `Preparing` lasts until `SetupReady`. That event only changes what we say: the connection may be there before it arrives.
 - What a setup command writes may be secret: show it, but never log it, nor the command.
 - Passwords travel as `db.Secret`, which prints as `[hidden]`. Call `Reveal` only where the text is really needed.

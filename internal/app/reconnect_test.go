@@ -212,6 +212,21 @@ func TestGivingUp(t *testing.T) {
 	if _, effects = update(state, RetryDue{ID: 2}); effects != nil {
 		t.Errorf("paused: %#v", effects)
 	}
+	// What the connection took with it is still news when the next one opens.
+	for name, given := range map[string][]Event{"trying": nil, "paused": {ConnectionRefused{ID: 2, Problem: "x"}}} {
+		lost, _ := play(changing(), []Event{Resized{Width: 100, Height: 30}})
+		lost.Profiles[0].AutoReconnect, lost.Profiles[0].Syntax.Reading = true, map[string][]string{"select": nil}
+		lost, _ = update(lost, ConnectionChecked{ID: 1, Problem: "gone"})
+		lost, _ = update(inSidebar(lost), append(given, keys("ctrl+c")...)...)
+		if lost.Connection.Attempt != 0 {
+			t.Fatalf("%s: %+v", name, lost.Connection)
+		}
+		again, _ := update(lost, keys("ctrl+w l")...)
+		again, _ = update(again, reads("select 1"))
+		if again, _ = update(again, ConnectionOpened{ID: again.Connection.ID}); !strings.Contains(again.Notice, "transaction was lost") {
+			t.Errorf("%s: %q", name, again.Notice)
+		}
+	}
 	// The first attempt can take long too.
 	first := inSidebar(steady(false))
 	first, _ = update(first, append(keys("- j enter"), keys("ctrl+c")...)...)

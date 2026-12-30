@@ -30,6 +30,8 @@ var splitDirections = map[keymap.Action]string{
 // starting up, which a big config can make slow.
 var commandModes = []string{"", "normal", "visual"}
 
+const silentNotice = "Neovim doesn't answer. ctrl+q quits without it."
+
 // openCommandLine works from any mode: it returns to normal mode first.
 const openCommandLine = `<C-\><C-n>:`
 
@@ -41,6 +43,7 @@ func Update(before State, event Event) (State, []Effect) {
 	remembered := remember(before, state, exiting)
 	state = noteTables(before, state, remembered)
 	effects = append(remembered, effects...)
+	state.Exited = state.Exited || exiting
 	if state.Search.Open && state.Focus != state.Search.Pane {
 		state.Search.Open = false // it has nothing to move any more
 	}
@@ -51,6 +54,9 @@ func Update(before State, event Event) (State, []Effect) {
 }
 
 func handle(state State, event Event) (State, []Effect) {
+	if state.Exited {
+		return state, nil
+	}
 	switch event := event.(type) {
 	case Resized:
 		state.Width, state.Height = event.Width, event.Height
@@ -172,7 +178,19 @@ func handle(state State, event Event) (State, []Effect) {
 		return queryFinished(state, event)
 	case QueryFailed:
 		return queryFailed(state, event)
+	case Terminated:
+		return state, []Effect{Exit{}}
+	case EditorSilent:
+		if state.Editor.Status == EditorRunning {
+			state.Editor.Silent, state.Notice = true, silentNotice
+		}
+	case EditorAnswered:
+		state.Editor.Silent = false
+		if state.Notice == silentNotice {
+			state.Notice = ""
+		}
 	case EditorExited:
+		state.Editor.Silent = false
 		if event.Problem == "" {
 			state.Editor.Status, state.Editor.Problem = EditorStopped, ""
 			return leave(state, Quitting)
@@ -253,7 +271,7 @@ func pressKey(state State, event KeyPressed) (State, []Effect) {
 func forEditor(state State, action keymap.Action) bool {
 	return action == "" ||
 		action == keymap.CancelQuery && !stoppable(state) && !trying(state.Connection) ||
-		slices.Contains(state.Editor.Splits, splitDirections[action])
+		!state.Editor.Silent && slices.Contains(state.Editor.Splits, splitDirections[action])
 }
 
 // sendKeys passes keys on to Neovim, leaving out any it has no name for.
@@ -324,6 +342,8 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Grid
 	case state.Editor.Status != EditorRunning:
 		return keymap.Stopped
+	case state.Editor.Silent:
+		return keymap.Stuck
 	case slices.Contains(commandModes, state.Editor.Screen.Mode) && state.Editor.Reading:
 		return keymap.Reading
 	case slices.Contains(commandModes, state.Editor.Screen.Mode):

@@ -37,6 +37,16 @@ config can rely on, and says so here. A patch (0.1.1) never does.
   plan. In MySQL that cost the connection.
 - PostgreSQL: `PGSERVICE` and other variables of the environment kept nvsql from connecting.
   Names load behind PgBouncer too.
+- Closing the window while typing lost the text since the last `esc`, and what was still
+  running didn't get into the history. Queries are now also saved every second while you type.
+- Queries that can't be saved, for example in a read-only folder, were lost without a word.
+  Now nvsql says so. A full disk no longer empties the file, and a read-only file is only
+  replaced after `:w!`.
+- If Neovim hangs, for example in an endless loop, there was no way to quit. After two seconds
+  nvsql says so, and `ctrl+q` and `ctrl+w` work.
+- A setup command could keep running if nvsql was killed, or if you pressed `ctrl+c` while it
+  was quitting.
+- After you had stopped a reconnect, nvsql no longer said that the open transaction was lost.
 
 ### Security
 

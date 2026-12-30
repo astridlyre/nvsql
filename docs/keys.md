@@ -33,7 +33,8 @@ The most useful ones:
 |                   | `e j` `e v`                  | export all rows as JSON or CSV                       |
 | Outside the query | `ctrl+q`                     | quit                                                 |
 
-Neovim's own keys work in the query pane, so `:qa` quits as well.
+Neovim's own keys work in the query pane, so `:qa` quits as well. If Neovim hangs, nvsql
+says so after two seconds. Then `ctrl+q` works there too, and quits without it.
 
 ## Your own keys
 

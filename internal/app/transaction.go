@@ -51,7 +51,7 @@ func left(state State, leaving Leaving) (State, []Effect) {
 		return disconnect(state)
 	case Quitting:
 	}
-	if state.Editor.Status == EditorRunning {
+	if state.Editor.Status == EditorRunning && !state.Editor.Silent {
 		// Neovim quits, and we follow, unless there is unsaved text.
 		return focus(state, Query), []Effect{SendKeys{Keys: openCommandLine + "qa<CR>"}}
 	}

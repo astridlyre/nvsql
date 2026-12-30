@@ -4,6 +4,7 @@ local keys = ...
 local channel = vim.api.nvim_list_uis()[1].chan
 local group = vim.api.nvim_create_augroup('nvsql_queries', {})
 local stamps = {} -- by buffer: the state of the file when we last touched it
+local files = {} -- by buffer: the file we were told to open. Neovim may call it something else
 local places = {} -- by path: where the cursor was when we closed the file
 local queries -- the file of the current connection
 local opening = false -- what we close ourselves doesn't count
@@ -19,6 +20,12 @@ local function warn(text)
     end
     vim.notify(text, vim.log.levels.WARN)
   end)
+end
+
+-- The queries that a request is from. Old ones that could not be closed are still those of
+-- the connection before.
+local function origin()
+  return files[vim.api.nvim_get_current_buf()] or queries or ''
 end
 
 -- What is wrong with a statement: underlined, with the message behind the line.
@@ -164,7 +171,7 @@ for _, kind in ipairs({
       end
     end)
     local buffer = at and vim.api.nvim_get_current_buf() or 0
-    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, kind.purpose, buffer, at or 0, queries or '')
+    vim.rpcnotify(channel, 'nvsql_run', table.concat(lines, '\n'), cursor, selected, kind.purpose, buffer, at or 0, origin())
   end
 
   map('n', kind.action, kind.does .. ' the statement under the cursor', editing, function()
@@ -182,30 +189,76 @@ for _, kind in ipairs({
   end)
 end
 
+-- What Neovim says about a failure, without where in our code it was.
+local function reason(problem)
+  return (tostring(problem):gsub('^.*Vim%([^)]*%):', ''):gsub('%s+', ' '))
+end
+
 local function stamp(buffer)
   local file = vim.uv.fs_stat(vim.api.nvim_buf_get_name(buffer))
   return file and ('%d.%d:%d'):format(file.mtime.sec, file.mtime.nsec, file.size) or ''
 end
 
+-- Runs something that writes a file. If that fails, for example because the disk is
+-- full, a backup brings back what was there, so there has to be one.
+local function safely(write)
+  local writebackup, backupskip = vim.o.writebackup, vim.o.backupskip
+  vim.o.writebackup, vim.o.backupskip = true, ''
+  local ok, problem = pcall(write)
+  vim.o.writebackup, vim.o.backupskip = writebackup, backupskip
+  return ok, problem
+end
+
+local function read_only(buffer)
+  local name = vim.api.nvim_buf_get_name(buffer)
+  return vim.bo[buffer].readonly or vim.uv.fs_stat(name) and not vim.uv.fs_access(name, 'W')
+end
+
+-- Returns whether nothing is left to save.
 local function save(buffer)
   if not stamps[buffer] or not vim.bo[buffer].modified then
-    return
+    return true
   end
   if stamp(buffer) ~= stamps[buffer] then
     warn('Not saved: file changed. :w! yours, :e! theirs')
-    return
+    return false
   end
-  vim.api.nvim_buf_call(buffer, function()
-    vim.cmd('silent! noautocmd lockmarks write!')
+  if read_only(buffer) then
+    warn('Not saved: the file is read-only. :w! saves')
+    return false
+  end
+  local ok, problem = safely(function()
+    vim.api.nvim_buf_call(buffer, function() vim.cmd('silent noautocmd lockmarks write!') end)
   end)
-  if not vim.bo[buffer].modified then
-    stamps[buffer] = stamp(buffer)
+  if not ok or vim.bo[buffer].modified then
+    warn('Not saved: ' .. reason(problem))
+    return false
   end
+  stamps[buffer] = stamp(buffer)
+  return true
 end
 
 vim.api.nvim_create_autocmd({ 'InsertLeave', 'TextChanged', 'CursorHoldI' }, {
   group = group,
   callback = function(event) save(event.buf) end,
+})
+-- Neovim can be told to end in the middle of a word, for example when the computer shuts
+-- down. Then there is no time to save, so at most the last second is lost.
+local saving = {} -- by buffer: whether it will be saved soon
+vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
+  group = group,
+  callback = function(event)
+    if not stamps[event.buf] or saving[event.buf] then
+      return
+    end
+    saving[event.buf] = true
+    vim.defer_fn(function()
+      saving[event.buf] = nil
+      if vim.api.nvim_buf_is_loaded(event.buf) then
+        save(event.buf)
+      end
+    end, 1000)
+  end,
 })
 vim.api.nvim_create_autocmd({ 'BufWritePost', 'BufReadPost' }, {
   group = group,
@@ -217,7 +270,7 @@ vim.api.nvim_create_autocmd({ 'BufWritePost', 'BufReadPost' }, {
 })
 vim.api.nvim_create_autocmd('BufWipeout', {
   group = group,
-  callback = function(event) stamps[event.buf] = nil end,
+  callback = function(event) stamps[event.buf], files[event.buf] = nil, nil end,
 })
 
 -- Neovim would ask what to do about a file that changed elsewhere. We know: take
@@ -236,7 +289,9 @@ vim.api.nvim_create_autocmd('FileChangedShell', {
 local function saveCopy(buffer)
   local copy = vim.api.nvim_buf_get_name(buffer):gsub('%.sql$', '') .. os.date('.unsaved-%Y%m%d-%H%M%S.sql')
   local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, true)
-  if vim.fn.writefile(lines, copy) ~= 0 then
+  local ok, result = pcall(vim.fn.writefile, lines, copy)
+  if not ok or result ~= 0 then
+    vim.fn.delete(copy) -- there may be half of it
     return false
   end
   warn('Kept as ' .. vim.fs.basename(copy))
@@ -248,10 +303,7 @@ end
 local function closeOld(current)
   for buffer in pairs(vim.deepcopy(stamps)) do
     if buffer ~= current and vim.api.nvim_buf_is_valid(buffer) then
-      if vim.bo[buffer].modified and stamp(buffer) == stamps[buffer] then
-        save(buffer)
-      end
-      if not vim.bo[buffer].modified or saveCopy(buffer) then
+      if save(buffer) or saveCopy(buffer) then
         vim.api.nvim_buf_delete(buffer, { force = true })
       end
     end
@@ -269,7 +321,7 @@ local function edit(path)
   if buffer ~= old and places[path] then
     pcall(vim.api.nvim_win_set_cursor, 0, places[path]) -- the file may be shorter now
   end
-  stamps[buffer] = stamps[buffer] or stamp(buffer)
+  stamps[buffer], files[buffer] = stamps[buffer] or stamp(buffer), path
   if vim.bo[buffer].filetype == '' then
     vim.bo[buffer].filetype = 'sql'
   end
@@ -317,11 +369,32 @@ local function open(path, adapter)
   vim.g.nvsql_adapter = adapter or vim.g.nvsql_adapter -- for FileType autocommands
   queries, opening = path, true
   local ok, problem = pcall(show, path)
-  opening = false
   if not ok then
-    error(problem, 0)
+    pcall(closeOld)
+    warn('Not saved from here on: ' .. reason(problem))
+  end
+  opening = false
+end
+
+-- Whatever can't be asked about any more, because nvsql ends.
+local function keep()
+  for buffer in pairs(vim.deepcopy(stamps)) do
+    if vim.api.nvim_buf_is_loaded(buffer) and not save(buffer) and saveCopy(buffer) then
+      vim.bo[buffer].modified = false -- once is enough
+    end
   end
 end
+
+-- The screen goes first when nvsql is gone; by VimLeavePre the text would be too. If the
+-- user quits with :qa!, it was their choice.
+vim.api.nvim_create_autocmd('UILeave', {
+  group = group,
+  callback = function()
+    if vim.v.exiting ~= 0 then
+      keep()
+    end
+  end,
+})
 
 -- Closing the last buffer leaves an empty one without a name, which nobody saves.
 -- Show the queries again instead, unless they are still in sight. Buffers the
@@ -382,7 +455,7 @@ vim.api.nvim_create_user_command('NvsqlSave', function(command)
   local first, last = selected and command.line1 - 1 or 0, selected and command.line2 or -1
   local lines = vim.api.nvim_buf_get_lines(0, first, last, true)
   local cursor = selected and 0 or vim.api.nvim_buf_get_offset(0, row - 1) + column
-  vim.rpcnotify(channel, 'nvsql_save', table.concat(lines, '\n'), cursor, selected, command.args, queries or '')
+  vim.rpcnotify(channel, 'nvsql_save', table.concat(lines, '\n'), cursor, selected, command.args, origin())
 end, { nargs = '*', range = true, desc = 'Save the statement under the cursor, or the selected lines' })
 
 local function writable()
@@ -420,4 +493,4 @@ local function put(path, adapter, text)
   save(buffer)
 end
 
-package.loaded['nvsql'] = { open = open, mark = mark, note = note, put = put }
+package.loaded['nvsql'] = { open = open, mark = mark, note = note, put = put, keep = keep }
