@@ -3,11 +3,13 @@
 package complete
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/grid"
+	"flat9.dev/nvsql/internal/match"
 	"flat9.dev/nvsql/internal/sqltext"
 )
 
@@ -82,6 +84,10 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 		upper:    len(first.parts) > 0 && first.parts[0] != "" && first.parts[0] == strings.ToUpper(first.parts[0]),
 		sameLine: !strings.HasSuffix(strings.TrimRight(before, " \t\r"), "\n"),
 		closed:   typed.open && isClosed(text[cursor:], before[typed.lastStart], syntax),
+		pattern:  match.Parse(strings.ToLower(typed.last())),
+	}
+	if statement.position == expression && len(typed.parts) == 1 && endsValue(left, syntax) {
+		s.pattern = match.Pattern{} // more likely an operator or a clause
 	}
 	// What is on the next lines may be another statement, still without its
 	// semicolon. But when the line goes on, the snippet is filled in already.
@@ -95,7 +101,7 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 	} else {
 		s.suggest()
 	}
-	return Completions{Replace: len(before) - typed.lastStart, Items: s.items}
+	return Completions{Replace: len(before) - typed.lastStart, Items: s.best()}
 }
 
 // isClosed says whether the quote around the cursor has its end already.
@@ -114,11 +120,42 @@ type suggester struct {
 	syntax    sqltext.Syntax
 	schema    db.Schema
 	statement statement
-	typed     item // the name under the cursor, up to the cursor
-	upper     bool // the statement is written in capitals
-	sameLine  bool // as whatever comes before the cursor
-	closed    bool // the name under the cursor is in quotes, both of them
-	items     []Item
+	typed     item          // the name under the cursor, up to the cursor
+	upper     bool          // the statement is written in capitals
+	sameLine  bool          // as whatever comes before the cursor
+	closed    bool          // the name under the cursor is in quotes, both of them
+	pattern   match.Pattern // for names that only contain what is typed; empty if they don't belong here
+	items     []Item        // start with it
+	loose     []looseItem   // only contain it
+	finished  *Item         // is exactly that
+}
+
+// looseItem is a suggestion that doesn't start with what was typed.
+type looseItem struct {
+	Item
+	rank match.Rank
+}
+
+// maxLoose is how many of them we compare. It is more than we give, because the
+// best may be among the last.
+const maxLoose = 2000
+
+// looseFrom says how many letters it takes for each way to fit. The menu opens by
+// itself, so a few letters must not bring up half of the names.
+var looseFrom = map[match.Rank]int{match.Whole: 2, match.Start: 2, match.Part: 2, match.Initials: 2, match.Inside: 3}
+
+// best returns what starts with the typed letters, and then the rest. The first
+// one is selected. So if only the rest fits, a name that is finished comes before
+// it, or accepting that would put in another one.
+func (s *suggester) best() []Item {
+	if s.finished != nil && len(s.items) == 0 && len(s.loose) > 0 {
+		s.items = append(s.items, *s.finished)
+	}
+	slices.SortStableFunc(s.loose, func(a, b looseItem) int { return cmp.Compare(a.rank, b.rank) })
+	for _, item := range s.loose[:min(len(s.loose), MaxItems-len(s.items))] {
+		s.items = append(s.items, item.Item)
+	}
+	return s.items
 }
 
 func (s *suggester) suggest() {
@@ -273,7 +310,7 @@ func (s *suggester) anyColumn() {
 			continue
 		}
 		for _, column := range table.Columns {
-			if s.fits(column.Name) && !seen[column.Name] {
+			if !seen[column.Name] && s.may(column.Name) {
 				seen[column.Name] = true
 				s.name(Column, column.Name, detail(column, table.Name))
 			}
@@ -301,7 +338,7 @@ func shorten(text string, length int) string {
 
 // name suggests a name, in quotes if it needs them or has one already.
 func (s *suggester) name(kind Kind, name, detail string) {
-	if !s.fits(name) {
+	if !s.may(name) {
 		return
 	}
 	item := Item{Kind: kind, Label: grid.Clean(name), Match: name, Insert: s.quote(name), Detail: detail}
@@ -333,14 +370,42 @@ func (s *suggester) words(kind Kind, words []string) {
 // add leaves out what is there already: a menu with only that would be in the
 // way.
 func (s *suggester) add(item Item) {
-	typed := s.typed.parts[len(s.typed.parts)-1]
-	if len(s.items) < MaxItems && s.fits(strings.TrimPrefix(item.Match, s.typed.opening())) && item.Insert != typed {
-		s.items = append(s.items, item)
+	name := strings.TrimPrefix(item.Match, s.typed.opening())
+	if item.Insert == s.typed.last() {
+		s.finished = &item
+		return
+	}
+	if s.fits(name) {
+		if len(s.items) < MaxItems {
+			s.items = append(s.items, item)
+		}
+		return
+	}
+	if rank, ok := s.contains(name); ok {
+		s.loose = append(s.loose, looseItem{item, rank})
 	}
 }
 
+// may says whether a name is worth a suggestion, while there is room.
+func (s *suggester) may(name string) bool {
+	if s.fits(name) {
+		return true
+	}
+	_, ok := s.contains(name)
+	return ok
+}
+
+// contains says how well a name fits that doesn't start with what was typed.
+func (s *suggester) contains(name string) (match.Rank, bool) {
+	if s.pattern.Empty() || len(s.loose) >= maxLoose {
+		return 0, false
+	}
+	rank, ok := s.pattern.Rank(name)
+	return rank, ok && len(s.typed.last()) >= looseFrom[rank]
+}
+
 func (s *suggester) fits(name string) bool {
-	prefix := s.typed.parts[len(s.typed.parts)-1]
+	prefix := s.typed.last()
 	return name != "" && len(name) >= len(prefix) && strings.EqualFold(name[:len(prefix)], prefix)
 }
 

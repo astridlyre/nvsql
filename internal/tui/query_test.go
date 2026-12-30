@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"flat9.dev/nvsql/internal/app"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/history"
 )
 
 // ready is connected to "work", with the focus in Neovim.
@@ -119,6 +121,35 @@ func TestCompletionEndToEnd(t *testing.T) {
 	if strings.Contains(term.logs.String(), "customers") {
 		t.Errorf("the log contains what was typed:\n%s", term.logs)
 	}
+}
+
+// What was used in an earlier session comes first.
+func TestRecentTablesEndToEnd(t *testing.T) {
+	state := app.New(config.Profile{Name: "work", Adapter: "fake", History: true, Fields: map[string]string{"name": "work"}})
+	state.Passwords = map[string]db.Secret{"work": db.NewSecret("letmein")}
+	state.QueryDir, state.HistoryDir = t.TempDir(), t.TempDir()
+	past := []app.Entry{{Statement: "select * from locked", Database: "main"}, {Statement: "select 1", Database: "main"}}
+	if err := history.Append(filepath.Join(state.HistoryDir, "work.jsonl"), past); err != nil {
+		t.Fatal(err)
+	}
+	term := open(t, state, Config{Editor: append(slices.Clone(neovim), "-c", "lua require('nvsql.config')"), Adapters: []db.Adapter{&fakeDB{}}})
+	term.waitFor("enter connect")
+	term.typeKeys("\r")
+	term.waitForConnection("work")
+	term.typeKeys(ctrlW + "l")
+	term.waitFor("enter run")
+	term.typeKeys("iselect * from ")
+	term.wait("the recent one first", func(s string) bool {
+		recent, other := strings.Index(s, "locked    table"), strings.Index(s, "customers table")
+		return recent >= 0 && other > recent
+	})
+	// A few letters from the middle are enough.
+	term.typeKeys("stom")
+	term.wait("only the other one", func(s string) bool {
+		return strings.Contains(s, "customers table") && !strings.Contains(s, "locked    table")
+	})
+	term.typeKeys("\x19")
+	term.waitFor("from customers")
 }
 
 func TestBrowsingTables(t *testing.T) {

@@ -156,7 +156,8 @@ func TestItems(t *testing.T) {
 		{"select * from user_s|", Completions{6, []Item{{View, "user_stats", "user_stats", "user_stats", ""}}}},
 		{"use l|", Completions{1, []Item{{Namespace, "logs", "logs", "logs", ""}}}},
 		{"select id| from users u, orders", Completions{2, []Item{
-			{Column, "u.id", "id", "u.id", "int · users"}, {Column, "orders.id", "id", "orders.id", "int · orders"}}}},
+			{Column, "u.id", "id", "u.id", "int · users"}, {Column, "orders.id", "id", "orders.id", "int · orders"},
+			{Column, "user_id", "user_id", "user_id", "int · orders"}}}},
 	} {
 		if got := at(tt.text); got.Replace != tt.want.Replace || !slices.Equal(got.Items, tt.want.Items) {
 			t.Errorf("%s\ngot  %+v\nwant %+v", tt.text, got, tt.want)
@@ -190,9 +191,9 @@ func TestHugeSchemas(t *testing.T) {
 	}
 	filling := syntax
 	filling.Snippets = []sqltext.Snippet{{After: []string{"insert into <table>"}, Text: "<table> (<columns>) values (<values>)"}}
-	for _, text := range []string{"select c", "select * from t", "select c from table_1, table_4999", "insert into t"} {
+	for _, text := range []string{"select c", "select * from t", "select c from table_1, table_4999", "insert into t", "select umn_4999", "select * from ble_4999"} {
 		cursor := len("select c")
-		if strings.HasSuffix(text, " t") {
+		if !strings.HasPrefix(text, "select c") {
 			// Snippets cost more than names.
 			cursor = len(text)
 		}

@@ -14,6 +14,12 @@ config can rely on, and says so here. A patch (0.1.1) never does.
   key it goes to the row that the value refers to, whatever the column is called there.
 - `f` filters the history and the saved queries: type a few letters, and only the lines
   that fit stay, the best first.
+- Completion also finds names by a piece of them, such as `order_items` for `items` or
+  `oi`, below those that start with it. Tables you used recently come first among equals.
+
+### Fixed
+
+- The menu left out names in small letters when you typed in capitals.
 
 ## [0.2.1] - 2026-12-29
 

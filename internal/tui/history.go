@@ -53,6 +53,21 @@ func (s *shell) loadHistory(effect app.LoadHistory) tea.Cmd {
 	}
 }
 
+// loadRecent fails without a word but in the log: it only decides about an order.
+func (s *shell) loadRecent(effect app.LoadRecent) tea.Cmd {
+	before := s.remembering
+	return func() tea.Msg {
+		if before != nil {
+			<-before
+		}
+		entries, err := history.Load(effect.Path)
+		if err != nil {
+			s.config.Logger.Warn("no recent tables", "problem", err)
+		}
+		return app.RecentLoaded{Connection: effect.Connection, Entries: entries}
+	}
+}
+
 func (s *shell) finishHistory() {
 	if s.remembering == nil {
 		return

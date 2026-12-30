@@ -174,7 +174,8 @@ func connectionOpened(state State, event ConnectionOpened) (State, []Effect) {
 	state, effects := loadSchema(state)
 	effects = append(effects, beat(c.ID))
 	if !c.Reopening {
-		return state, effects
+		state, recent := loadRecent(state)
+		return state, append(effects, recent...)
 	}
 	state, more := reopened(state, c.Next)
 	return state, append(effects, more...)

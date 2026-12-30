@@ -38,7 +38,9 @@ const openCommandLine = `<C-\><C-n>:`
 func Update(before State, event Event) (State, []Effect) {
 	state, effects := handle(before, event)
 	exiting := slices.ContainsFunc(effects, func(e Effect) bool { return e == Effect(Exit{}) })
-	effects = append(remember(before, state, exiting), effects...)
+	remembered := remember(before, state, exiting)
+	state = noteTables(before, state, remembered)
+	effects = append(remembered, effects...)
 	if state.Search.Open && state.Focus != state.Search.Pane {
 		state.Search.Open = false // it has nothing to move any more
 	}
@@ -84,6 +86,8 @@ func handle(state State, event Event) (State, []Effect) {
 		return querySaved(state, event)
 	case QueryDeleted:
 		return queryDeleted(state, event), nil
+	case RecentLoaded:
+		return recentLoaded(state, event), nil
 	case HistoryLoaded:
 		return historyLoaded(state, event), nil
 	case NotRemembered:

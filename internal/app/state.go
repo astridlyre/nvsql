@@ -3,6 +3,7 @@
 package app
 
 import (
+	"flat9.dev/nvsql/internal/complete"
 	"flat9.dev/nvsql/internal/config"
 	"flat9.dev/nvsql/internal/db"
 	"flat9.dev/nvsql/internal/keymap"
@@ -46,8 +47,9 @@ type State struct {
 	Connection Connection
 	Passwords  map[string]db.Secret // typed in this session, by profile name
 
-	Schema  db.Schema // of the current connection; empty until it is loaded
-	Listing bool      // it is being loaded
+	Schema  db.Schema       // of the current connection; empty until it is loaded
+	Listing bool            // it is being loaded
+	Recent  []complete.Name // the tables used last on this connection, the latest first
 
 	QueryDir   string // where each connection's queries are kept
 	HistoryDir string // and what ran on it

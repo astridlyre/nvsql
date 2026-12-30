@@ -3,6 +3,7 @@ package nvim
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -125,6 +126,124 @@ func TestMenuKeepsUpWithTyping(t *testing.T) {
 	s.sees("full name column")
 	s.Input("<C-y>")
 	s.hasText("select `full name`")
+}
+
+// Names that only contain what was typed are in the menu too, below the others, and
+// stay there while the user goes on typing, however fast.
+func TestNamesThatContainIt(t *testing.T) {
+	all := []string{"items", "order_items", "old_items_2"}
+	answer := func(text string) (int, []Suggestion) {
+		before, _, _ := strings.Cut(text, "|")
+		word := before[strings.LastIndexAny(before, " \n")+1:]
+		var found []Suggestion
+		for _, name := range all {
+			if len(word) > 1 && name != word && strings.Contains(name, strings.ToLower(strings.Trim(word, "`"))) {
+				found = append(found, Suggestion{Label: name, Match: name, Insert: name, Kind: "table"})
+			}
+		}
+		return len(word), found
+	}
+	for name, pause := range map[string]time.Duration{"at once": 0, "at a human pace": 80 * time.Millisecond} {
+		t.Run(name, func(t *testing.T) {
+			s := typing(t, builtIn, answer)
+			typed := func(text string) {
+				for _, key := range strings.Split(text, "") {
+					s.Input(strings.ReplaceAll(key, " ", "<Space>"))
+					time.Sleep(pause)
+				}
+			}
+			typed("from it")
+			s.sees("items       table")
+			s.sees("order_items table")
+			typed("ems")
+			s.sees("order_items table")
+			s.sees("old_items_2 table")
+			s.Input("<BS>")
+			time.Sleep(100 * time.Millisecond) // until then there is no menu, whatever is in it
+			s.sees("order_items table")
+			s.Input("<C-n><C-y>")
+			s.hasText("from order_items")
+			s.seesNoMenu()
+			typed(" ITE")
+			s.sees("order_items table")
+			s.Input("<C-n><C-n><C-y>")
+			s.hasText("from order_items old_items_2")
+			s.seesNoMenu()
+			// Enter stays a new line, also in this menu.
+			typed(" der_")
+			s.sees("order_items table")
+			s.Input("<CR>")
+			s.hasText("from order_items old_items_2 der_\n")
+		})
+	}
+}
+
+// Keys can overtake the answers. The menu has to be about what is there by then, and
+// Neovim 0.12 doesn't always ask again.
+func TestKeysOvertakeAnswers(t *testing.T) {
+	slow := func(text string) (int, []Suggestion) {
+		before, _, _ := strings.Cut(text, "|")
+		word := before[strings.LastIndexAny(before, " \n")+1:]
+		if word != "" {
+			time.Sleep(15 * time.Millisecond)
+		}
+		if len(word) == 1 || len(word) == 2 || !strings.Contains("customers", word) {
+			return len(word), nil
+		}
+		return len(word), []Suggestion{{Label: "customers", Match: "customers", Insert: "customers", Kind: "table"}}
+	}
+	s := typing(t, builtIn, slow)
+	for i, pause := range []time.Duration{2, 5, 8, 11, 14, 17, 20, 23} {
+		word := []string{"stom", "cust"}[i%2]
+		s.Input("<Esc>ccfrom ")
+		s.hasText("from ")
+		s.sees("customers table")
+		for _, key := range strings.Split(word, "") {
+			s.Input(key)
+			time.Sleep(pause * time.Millisecond)
+		}
+		s.hasText("from " + word)
+		time.Sleep(100 * time.Millisecond) // so that the menu of before is gone
+		s.sees("customers table")
+		s.Input("<C-y>")
+		s.hasText("from customers")
+		time.Sleep(60 * time.Millisecond) // a name that was chosen brings up no other
+		s.mu.Lock()
+		if strings.Contains(strings.Join(rows(s.screen), "\n"), "customers table") {
+			t.Error("the menu is back")
+		}
+		s.mu.Unlock()
+	}
+}
+
+// A completion plugin ranks by itself, and needs the names for that. Neovim's own
+// menu shows what it gets.
+func TestPluginsGetTheNames(t *testing.T) {
+	s := typing(t, append(slices.Clone(builtIn), "-c", "lua package.loaded['blink.cmp'] = {}"), func(text string) (int, []Suggestion) {
+		return 2, []Suggestion{{Label: "items_of", Match: "items_of", Insert: "items_of", Kind: "table"}, {Label: "order_items", Match: "order_items", Insert: "order_items", Kind: "table"}}
+	})
+	s.Input("it")
+	s.sees("items_of table")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if strings.Contains(strings.Join(rows(s.screen), "\n"), "order_items") {
+		t.Error("it got the typed letters in place of the name")
+	}
+}
+
+// The order stays ours with fuzzy matching.
+func TestNamesThatContainItWithFuzzy(t *testing.T) {
+	s := typing(t, append(slices.Clone(builtIn), "-c", "set completeopt+=fuzzy"), func(text string) (int, []Suggestion) {
+		if !strings.Contains(text, "it|") {
+			return 0, nil
+		}
+		return 2, []Suggestion{{Label: "items_of", Match: "items_of", Insert: "items_of", Kind: "table"}, {Label: "order_items", Match: "order_items", Insert: "order_items", Kind: "table"}}
+	})
+	s.Input("from it")
+	s.sees("order_items table")
+	s.sees("items_of    table")
+	s.Input("<C-n><C-y>")
+	s.hasText("from order_items")
 }
 
 // The order is ours: the most likely ones come first.

@@ -102,6 +102,12 @@ type LoadHistory struct {
 	Path string
 }
 
+// LoadRecent answers with RecentLoaded.
+type LoadRecent struct {
+	Connection int
+	Path       string // of the history
+}
+
 // LoadQueries answers with QueriesLoaded: those in a folder.
 type LoadQueries struct {
 	ID     int
@@ -248,6 +254,7 @@ func (MarkMistake) isEffect()      {}
 func (NoteOutcome) isEffect()      {}
 func (Remember) isEffect()         {}
 func (LoadHistory) isEffect()      {}
+func (LoadRecent) isEffect()       {}
 func (LoadQueries) isEffect()      {}
 func (SaveQuery) isEffect()        {}
 func (DeleteQuery) isEffect()      {}

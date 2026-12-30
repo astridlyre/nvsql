@@ -23,6 +23,9 @@ own.
 
 - The menu offers what can follow: tables, columns, and the words of statements
   such as `show create table`. `ctrl+y` accepts the selected one.
+- A piece of a name is enough: `items` also finds `order_items`, and so does `oi`. Names
+  that start with what you typed stay on top. Among names that fit equally well, the
+  tables you used last come first, as your [history](#history) knows them.
 - After `insert into`, `update`, `delete from` and `create table` it also offers a
   snippet, above the names and again after a space. `ctrl+j` goes to the next
   field and `ctrl+k` back, as do `Tab` and `shift+Tab`. A field you leave empty,

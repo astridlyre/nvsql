@@ -47,6 +47,7 @@ func reshapes(statement string, syntax sqltext.Syntax) bool {
 // offerCompletions always answers, if only with nothing, because Neovim waits.
 func offerCompletions(state State, event CompletionRequested) []Effect {
 	syntax, schema := names(state)
+	schema = complete.RecentFirst(schema, state.Recent)
 	return []Effect{OfferCompletions{ID: event.ID, Completions: complete.At(event.Text, event.Cursor, syntax, schema)}}
 }
 

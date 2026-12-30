@@ -188,6 +188,12 @@ type HistoryLoaded struct {
 	Problem string
 }
 
+// RecentLoaded tells what ran on a connection in earlier sessions, oldest first.
+type RecentLoaded struct {
+	Connection int
+	Entries    []Entry
+}
+
 // NotRemembered reports that the history can't be written.
 type NotRemembered struct{ Problem string }
 
@@ -302,6 +308,7 @@ func (QueriesLoaded) isEvent()        {}
 func (QuerySaved) isEvent()           {}
 func (QueryDeleted) isEvent()         {}
 func (HistoryLoaded) isEvent()        {}
+func (RecentLoaded) isEvent()         {}
 func (NotRemembered) isEvent()        {}
 func (SchemaLoaded) isEvent()         {}
 func (EditorReading) isEvent()        {}

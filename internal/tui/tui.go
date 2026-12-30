@@ -193,6 +193,9 @@ func (s *shell) perform(effect app.Effect) tea.Cmd {
 	case app.LoadHistory:
 		s.log(effect)
 		return s.loadHistory(effect)
+	case app.LoadRecent:
+		s.log(effect)
+		return s.loadRecent(effect)
 	case app.LoadQueries:
 		s.log(effect)
 		return loadQueries(effect)

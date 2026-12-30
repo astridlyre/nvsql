@@ -19,11 +19,11 @@ type Rank int
 // These are for one word of a pattern. A name is made of letters, digits and _,
 // and has parts, such as "order" and "items" in order_items or orderItems.
 const (
-	whole    Rank = iota // it is a name
-	start                // a name starts with it
-	part                 // a part of a name does
-	inside               // it is anywhere else
-	initials             // its letters start parts of a name, or follow such letters
+	Whole    Rank = iota // it is a name
+	Start                // a name starts with it
+	Part                 // a part of a name does
+	Inside               // it is anywhere else
+	Initials             // its letters start parts of a name, or follow such letters
 	missing
 )
 
@@ -99,7 +99,7 @@ const mostRanked = 32
 
 func rankOf(text, piece string) Rank {
 	best := missing
-	for from, ranked := 0, 0; best > whole && ranked < mostRanked; ranked++ {
+	for from, ranked := 0, 0; best > Whole && ranked < mostRanked; ranked++ {
 		begin, end := find(text, piece, from)
 		if begin < 0 {
 			break
@@ -109,7 +109,7 @@ func rankOf(text, piece string) Rank {
 		from = begin + size
 	}
 	if best == missing && findInitials(text, piece) != nil {
-		return initials
+		return Initials
 	}
 	return best
 }
@@ -122,13 +122,13 @@ func rankAt(text string, begin, end int) Rank {
 	begins := begin == 0 || !inName(before) || !inName(first)
 	switch {
 	case begins && (end == len(text) || !inName(last) || !inName(after)):
-		return whole
+		return Whole
 	case begins:
-		return start
+		return Start
 	case startsPart(before, first):
-		return part
+		return Part
 	}
-	return inside
+	return Inside
 }
 
 func inName(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }

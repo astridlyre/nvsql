@@ -3,6 +3,7 @@
 -- on to nvsql.
 local channel = vim.api.nvim_list_uis()[1].chan
 local pending, last = {}, 0
+local asked = nil -- where the menu was last asked for
 local filetypes = { 'sql', 'mysql' }
 
 -- A statement rarely reaches further than this from the cursor.
@@ -23,14 +24,27 @@ local function ask(event, nothing)
     for i = 1, row - first do
       cursor = cursor + #lines[i] + 1
     end
+    local before = (lines[row - first + 1] or ''):sub(1, column)
+    if event == 'nvsql_complete' then
+      asked = { buffer = buffer, row = row, before = before }
+    end
     local text = table.concat(lines, '\n')
     if #text > max_bytes then
       callback(nil, nothing)
       return
     end
-    pending[id] = { callback = callback, done = done, row = row, column = column }
+    pending[id] = { callback = callback, done = done, row = row, column = column, before = before }
     vim.rpcnotify(channel, event, id, text, cursor)
   end
+end
+
+-- Neovim shows only what starts with exactly the typed letters, capitals and all. But nvsql has chosen already, so what fits in another way gets the letters
+-- themselves to go by. Plugins need the name.
+local function filter_text(match, typed)
+  if package.loaded['blink.cmp'] or package.loaded['cmp'] or vim.startswith(match, typed) then
+    return match
+  end
+  return typed
 end
 
 local function answer(id, replace, suggestions)
@@ -39,6 +53,7 @@ local function answer(id, replace, suggestions)
   if not question then
     return
   end
+  local typed = question.before:sub(question.column - replace + 1)
   local range = {
     start = { line = question.row, character = question.column - replace },
     ['end'] = { line = question.row, character = question.column },
@@ -47,7 +62,7 @@ local function answer(id, replace, suggestions)
   for i, s in ipairs(suggestions) do
     items[i] = {
       label = s.label,
-      filterText = s.match,
+      filterText = filter_text(s.match, typed),
       sortText = ('%05d'):format(i),
       textEdit = { newText = s.insert, range = range },
       kind = kinds[s.kind],
@@ -140,6 +155,40 @@ vim.api.nvim_create_autocmd('LspAttach', {
     })
   end,
 })
+
+-- Once a letter has closed the menu, because nothing in it starts that way, Neovim
+-- 0.12 forgets to ask for the next ones. So we do, if nobody asked about the word.
+local function ask_again()
+  local row, column = unpack(vim.api.nvim_win_get_cursor(0))
+  if not asked or asked.buffer ~= vim.api.nvim_get_current_buf() or asked.row ~= row - 1
+    or not vim.startswith(vim.api.nvim_get_mode().mode, 'i') or vim.fn.pumvisible() == 1 then
+    return
+  end
+  local before = vim.api.nvim_get_current_line():sub(1, column)
+  if vim.startswith(before, asked.before) and before:sub(#asked.before + 1):find('^[%w_$]+$') then
+    vim.lsp.completion.get()
+  end
+end
+
+if vim.fn.has('nvim-0.13') == 0 and vim.fn.exists('+autocomplete') == 1 then
+  vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChangedP' }, {
+    group = group,
+    callback = function(event)
+      if vim.o.autocomplete and vim.tbl_contains(filetypes, vim.bo[event.buf].filetype) then
+        vim.defer_fn(ask_again, 10) -- Neovim goes first
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd('CompleteDone', {
+    group = group,
+    callback = function()
+      if vim.v.event.reason == 'accept' then
+        asked = nil -- the word is finished, and nobody typed it
+      end
+    end,
+  })
+end
+
 vim.api.nvim_create_autocmd('FileType', {
   group = group,
   pattern = filetypes,

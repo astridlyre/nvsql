@@ -29,6 +29,9 @@ func (i item) word() string {
 	return ""
 }
 
+// last is the part after the last dot, which gets replaced.
+func (i item) last() string { return i.parts[len(i.parts)-1] }
+
 func (i item) opening() string {
 	if i.quoted {
 		return string(i.quote.Open)
@@ -163,6 +166,11 @@ type statement struct {
 	sources  []source
 	withs    []source
 	joining  []source // right after ON: the tables it can be about, the joined one last
+}
+
+// isWith says whether a name is one that WITH gives.
+func (s statement) isWith(path []string) bool {
+	return len(path) == 1 && slices.ContainsFunc(s.withs, func(with source) bool { return strings.EqualFold(with.alias, path[0]) })
 }
 
 // follows says what comes after a word, as far as that differs from an
