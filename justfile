@@ -57,9 +57,9 @@ test-db-stop:
 	-docker stop nvsql-test-mysql
 	-docker stop nvsql-test-postgres
 
-# try nvsql on an invented bookshop, apart from your own settings; needs test-db
-demo theme="dark":
-	./scripts/demo.sh {{theme}}
+# try nvsql on an invented bookshop, apart from your own settings; needs test-db: just demo light postgres
+demo theme="dark" database="mysql":
+	./scripts/demo.sh {{theme}} {{database}}
 
 # take the README's pictures on Hyprland; --annotate opens them in satty
 screenshots *args:

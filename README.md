@@ -5,8 +5,8 @@ Neovim, next to a tree of your tables and a pane with the results.
 
 ![A tree of tables on the left, a query in Neovim on the right, and its result below](docs/images/main-dark.png)
 
-nvsql is young. MySQL 8 and later works well, and SQLite has the basics. PostgreSQL 15
-and later is new.
+nvsql is young. It works with MySQL 8 and later, and with PostgreSQL 15 and later,
+which is new. SQLite has the basics. [What works with which](docs/connections.md#databases)
 
 ## Requirements
 
@@ -156,7 +156,7 @@ The [guide](docs/guide.md) has more pictures, next to what they show.
 just run         # run it from the source
 just test        # skips the database tests if there are no test databases
 just test-db     # start throwaway databases in Docker, on ports 3398 and 3399
-just demo light  # try nvsql on an invented bookshop in MySQL, or: just demo dark
+just demo light  # try nvsql on an invented bookshop, or: just demo dark postgres
 just test-all    # all tests; needs those databases
 just test-race   # the same with the race detector; needs a C compiler
 just lint        # needs golangci-lint

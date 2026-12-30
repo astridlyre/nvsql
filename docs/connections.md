@@ -33,6 +33,19 @@ asks each time you start it.
 There is one connection at a time. `-` in the sidebar leads to the list to choose
 another, and the open one stays open until you do. `X` disconnects.
 
+## Databases
+
+Nearly everything works with each of them. These are the differences:
+
+| | MySQL 8 | PostgreSQL 15 | SQLite |
+| --- | --- | --- | --- |
+| `g K` shows the plan of a statement | yes | yes | yes, without numbers |
+| `g enter` runs it and measures the steps | from 8.0.18 | yes | no |
+| `g d` goes to the row a value refers to, in the rows of a table | yes | yes | yes |
+| `g d` in the results of your own queries | yes | yes | no |
+| `s` shows how a table was created | in its own words | written by nvsql | in its own words |
+| Colours in the query editor | Vim's | nvsql's own | Vim's |
+
 ## Encryption
 
 `tls` says how to talk to MySQL and PostgreSQL:
