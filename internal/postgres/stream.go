@@ -1,0 +1,170 @@
+// Package postgres is the database adapter for PostgreSQL 15 and later.
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgproto3"
+
+	"flat9.dev/nvsql/internal/db"
+)
+
+// cancelTimeout is how long a cancel request gets, and how long the statement gets to
+// stop, before we give up on the connection.
+const cancelTimeout = 5 * time.Second
+
+// session speaks the protocol of PostgreSQL itself, because the driver can't stop in the
+// middle of a result without harm.
+type session struct{ conn *pgconn.PgConn }
+
+// There are two ways to stop once the sink has had enough:
+//
+//   - Asking for so many rows at a time, and then for no more. That is no error, so what the
+//     statement did stays, and so does the transaction. But PostgreSQL uses only one core.
+//   - Asking for allRows, and cancelling. That is quicker, but an error: it spoils an open
+//     transaction, and undoes a statement such as INSERT … RETURNING.
+const (
+	allRows  uint32 = 0
+	someRows uint32 = 1024
+)
+
+// stream runs a statement and hands over its rows.
+func (s *session) stream(ctx context.Context, statement string, batch uint32, sink db.Sink) (pgconn.CommandTag, error) {
+	if err := ctx.Err(); err != nil {
+		return pgconn.CommandTag{}, err
+	}
+	release := s.cancelWith(ctx)
+	defer release()
+
+	server := s.conn.Frontend()
+	server.SendParse(&pgproto3.Parse{Query: statement})
+	server.SendBind(&pgproto3.Bind{})
+	server.SendDescribe(&pgproto3.Describe{ObjectType: 'P'})
+	server.SendExecute(&pgproto3.Execute{MaxRows: batch})
+	server.Send(&pgproto3.Flush{})
+	if err := server.Flush(); err != nil {
+		return pgconn.CommandTag{}, lost(err)
+	}
+
+	var tag pgconn.CommandTag
+	var fields []uint32 // the types of the columns
+	var problem error   // the first one, whether the server's or the sink's
+	for {
+		// The context would close the connection, so it isn't given.
+		message, err := s.conn.ReceiveMessage(context.Background())
+		if err != nil {
+			return tag, lost(err)
+		}
+		enough, over := problem != nil, false
+		switch message := message.(type) {
+		case *pgproto3.RowDescription:
+			names := make([]string, len(message.Fields))
+			fields = make([]uint32, len(message.Fields))
+			for i, field := range message.Fields {
+				names[i], fields[i] = string(field.Name), field.DataTypeOID
+			}
+			problem = sink.Columns(names)
+		case *pgproto3.DataRow:
+			if problem == nil {
+				problem = ctx.Err()
+			}
+			if problem == nil {
+				problem = sink.Row(readRow(message.Values, fields))
+			}
+		case *pgproto3.PortalSuspended:
+			if over = problem != nil; !over {
+				server.SendExecute(&pgproto3.Execute{MaxRows: batch})
+				server.Send(&pgproto3.Flush{})
+				if err := server.Flush(); err != nil {
+					return tag, lost(err)
+				}
+			}
+		case *pgproto3.CopyInResponse: // we have nothing to send
+			server.Send(&pgproto3.CopyFail{Message: "nvsql has no input to send"})
+			if err := server.Flush(); err != nil {
+				return tag, lost(err)
+			}
+		case *pgproto3.CommandComplete:
+			tag, over = pgconn.NewCommandTag(string(message.CommandTag)), true
+		case *pgproto3.EmptyQueryResponse:
+			problem, over = errors.New("no statement"), true
+		case *pgproto3.ErrorResponse:
+			if problem == nil {
+				problem = pgconn.ErrorResponseToPgError(message)
+			}
+			over = true
+		case *pgproto3.ReadyForQuery:
+			if ctx.Err() != nil && problem != nil {
+				problem = ctx.Err()
+			}
+			return tag, problem
+		}
+		if batch == allRows && problem != nil && !enough && !over {
+			s.cancel() // and skip what is still on its way
+		}
+		if over { // the server waits for this before it is ready again
+			server.SendSync(&pgproto3.Sync{})
+			if err := server.Flush(); err != nil {
+				return tag, lost(err)
+			}
+		}
+	}
+}
+
+// cancelWith asks the server to stop the statement when ctx ends, until release is
+// called. After that no request is under way any more.
+func (s *session) cancelWith(ctx context.Context) (release func()) {
+	finished, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-finished:
+			return
+		case <-ctx.Done():
+		}
+		if s.cancel() {
+			select {
+			case <-finished:
+				return
+			case <-time.After(cancelTimeout):
+			}
+		}
+		_ = s.conn.Conn().SetDeadline(time.Now()) // it doesn't answer any more
+	}()
+	return func() {
+		close(finished)
+		<-done
+	}
+}
+
+// cancel asks the server to stop the statement. Once it returns, the request can't hit a
+// later one.
+func (s *session) cancel() (asked bool) {
+	ctx, stop := context.WithTimeout(context.Background(), cancelTimeout)
+	defer stop()
+	return s.conn.CancelRequest(ctx) == nil
+}
+
+func lost(err error) error { return errors.Join(fmt.Errorf("connection: %w", err), db.ErrSessionLost) }
+
+// numbers are the types whose text is a number: int8, int2, int4, oid, float4, float8
+// and numeric.
+var numbers = map[uint32]bool{20: true, 21: true, 23: true, 26: true, 700: true, 701: true, 1700: true}
+
+func readRow(values [][]byte, types []uint32) []db.Value {
+	row := make([]db.Value, len(values))
+	for i, value := range values {
+		switch {
+		case value == nil:
+		case numbers[types[i]]:
+			row[i] = db.Value{Kind: db.Number, Text: string(value)}
+		default:
+			row[i] = db.Value{Kind: db.Text, Text: string(value)}
+		}
+	}
+	return row
+}

@@ -54,6 +54,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/tui` | shell | Turns Bubble Tea messages into events, runs effects |
 | `internal/nvim` | shell | Runs Neovim and talks to it over RPC |
 | `internal/mysql` | shell | Database adapter for MySQL |
+| `internal/postgres` | shell | Database adapter for PostgreSQL; not wired in yet |
 | `internal/setup` | shell | Runs the command that makes a database reachable |
 | `internal/sqlite` | shell | Database adapter for SQLite; thin for now |
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
@@ -223,6 +224,10 @@ Create a package only when a test needs it.
 - An adapter returns `db.About` as data, and `sections` in `app/about.go` makes the rows. `Detail.Links` says what each row leads to; a row with a link has the keys of `keymap.Linked`. Only what is unusual is in `Details`, such as `on delete cascade`.
 - `Question.From` says where a definition was asked for. It takes the focus only if the user is still at that line there, and closing it leads back there (`state.Reader`).
 
+### PostgreSQL
+- To PostgreSQL a cancel is an error: it spoils an open transaction, and undoes what the statement did. So `stream` can stop in two ways. It asks for `someRows` at a time, and then for no more, or it asks for `allRows` and cancels. The first is always safe, but uses only one core: a big scan took more than twice as long. So `allRows` is only for a statement that reads, outside a transaction.
+- We speak the protocol ourselves, on the connection that `pgconn` opens (`stream.go`), because the driver can't ask for some rows.
+
 ### Database adapters
 Assume nothing about how a database behaves. Required operations stay minimal; everything else is an optional interface or data the adapter provides. No driver types leave an adapter, and every adapter passes one shared contract test suite.
 
@@ -261,9 +266,10 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - Rules that must hold everywhere, such as "panes never overlap", are tested across many inputs, not a few examples.
 - `ui`: golden files in `testdata/`. After an intended change run `go test ./internal/ui -update` and review the diff.
 - Shell: a few integration tests against the real thing. `nvim` tests compare our grid with what Neovim says is on its screen; `tui` tests run the whole app in a terminal emulator. Both need `nvim` installed.
-- Database tests use a throwaway MySQL: start it with `just test-db`. Without it `just test` skips them; `just test-all` fails instead. Never test against another database.
+- Database tests use a throwaway MySQL and PostgreSQL: start them with `just test-db`. Without them `just test` skips them; `just test-all` fails instead. Never test against another database.
 - CI's tests should take less than two minutes. `scripts/test.sh` uses the race detector only for the packages it lists, those that do several things at once: add a new shell package there.
 - A test that measures time compares two measurements if it can, such as a short history and a long one. A fixed limit fails on a slower machine.
+- A query can outlive the program that asked for it. An experiment on a test database gets a time limit on the server, or it locks tables for hours.
 - When breaking code on purpose, start from a green suite. Otherwise "caught" means nothing.
 - Speed: a key should reach the screen well within 16 ms. Check with `go test ./internal/ui -bench .` on an otherwise idle machine.
 - Don't test getters or the standard library.

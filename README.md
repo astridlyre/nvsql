@@ -154,10 +154,10 @@ The [guide](docs/guide.md) has more pictures, next to what they show.
 
 ```sh
 just run         # run it from the source
-just test        # skips the MySQL tests if there is no test database
-just test-db     # start a throwaway MySQL in Docker, on port 3399
-just demo light  # try nvsql on an invented bookshop in it, or: just demo dark
-just test-all    # all tests; needs that database
+just test        # skips the database tests if there are no test databases
+just test-db     # start throwaway databases in Docker, on ports 3398 and 3399
+just demo light  # try nvsql on an invented bookshop in MySQL, or: just demo dark
+just test-all    # all tests; needs those databases
 just test-race   # the same with the race detector; needs a C compiler
 just lint        # needs golangci-lint
 ```

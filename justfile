@@ -39,16 +39,23 @@ lint:
 fix:
 	go fix ./...
 
-# start a throwaway MySQL for the tests on port 3399; its data lives in memory
+# start a throwaway MySQL on port 3399 and PostgreSQL on 3398 for the tests; their data
+# lives in memory. For another version: just postgres=15 test-db
+postgres := "19"
 test-db:
 	docker run --rm --detach --name nvsql-test-mysql \
 		--publish 127.0.0.1:3399:3306 --tmpfs /var/lib/mysql \
 		--env MYSQL_ROOT_PASSWORD=nvsql-test --env MYSQL_DATABASE=nvsql_test \
 		mysql:8.0
+	docker run --rm --detach --name nvsql-test-postgres \
+		--publish 127.0.0.1:3398:5432 --tmpfs /pgdata --env PGDATA=/pgdata \
+		--env POSTGRES_PASSWORD=nvsql-test --env POSTGRES_DB=nvsql_test \
+		postgres:{{postgres}}
 
-# stop the throwaway MySQL and forget its data
+# stop them and forget their data; it doesn't matter if one isn't there
 test-db-stop:
-	docker stop nvsql-test-mysql
+	-docker stop nvsql-test-mysql
+	-docker stop nvsql-test-postgres
 
 # try nvsql on an invented bookshop, apart from your own settings; needs test-db
 demo theme="dark":

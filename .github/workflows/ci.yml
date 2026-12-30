@@ -33,17 +33,19 @@ jobs:
           version: v2.16.0
 
   test:
-    name: test (Neovim ${{ matrix.neovim.version }})
+    name: test (Neovim ${{ matrix.neovim.version }}, PostgreSQL ${{ matrix.neovim.postgres }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         neovim:
-          # The oldest one that the docs promise, and a current one.
+          # The oldest ones that the docs promise, and current ones.
           - version: v0.12.0
+            postgres: "15"
             sha256: 160b69125defb16e60b283b69be112fd4850d67ac8f9a752328c20ad43ec34af
           - version: v0.13.0
+            postgres: "19"
             sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
     services:
       mysql: # the same as "just test-db"
@@ -56,6 +58,20 @@ jobs:
         options: >-
           --tmpfs /var/lib/mysql
           --health-cmd "mysqladmin ping --protocol=tcp --user=root --password=nvsql-test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 60
+      postgres:
+        image: postgres:${{ matrix.neovim.postgres }}
+        env:
+          PGDATA: /pgdata
+          POSTGRES_PASSWORD: nvsql-test
+          POSTGRES_DB: nvsql_test
+        ports:
+          - 127.0.0.1:3398:5432
+        options: >-
+          --tmpfs /pgdata
+          --health-cmd "pg_isready --host=127.0.0.1 --username=postgres"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 60
