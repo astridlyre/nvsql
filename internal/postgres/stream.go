@@ -21,6 +21,9 @@ import (
 // stop, before we give up on the connection.
 const cancelTimeout = 5 * time.Second
 
+// cancelPause is how long we wait before we ask again. It doubles each time.
+const cancelPause = 50 * time.Millisecond
+
 // session speaks the protocol of PostgreSQL itself, because the driver can't stop in the
 // middle of a result without harm.
 type session struct {
@@ -144,18 +147,32 @@ func (s *session) cancelWith(ctx context.Context) (release func()) {
 			return
 		case <-ctx.Done():
 		}
-		if s.cancel() {
-			select {
-			case <-finished:
-				return
-			case <-time.After(cancelTimeout):
-			}
+		if !s.insist(finished) {
+			_ = s.conn.Conn().SetDeadline(time.Now()) // it doesn't answer any more
 		}
-		_ = s.conn.Conn().SetDeadline(time.Now()) // it doesn't answer any more
 	}()
 	return func() {
 		close(finished)
 		<-done
+	}
+}
+
+// insist asks the server to stop the statement until it has. Once is not enough: the
+// server ignores a request that overtakes the statement.
+func (s *session) insist(finished <-chan struct{}) (stopped bool) {
+	if !s.cancel() {
+		return false
+	}
+	patience := time.After(cancelTimeout)
+	for pause := cancelPause; ; pause *= 2 {
+		select {
+		case <-finished:
+			return true
+		case <-patience:
+			return false
+		case <-time.After(pause):
+			s.cancel()
+		}
 	}
 }
 

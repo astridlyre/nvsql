@@ -20,6 +20,9 @@ import (
 // stop, before we give up on the connection.
 const killTimeout = 5 * time.Second
 
+// killPause is how long we wait before we ask again. It doubles each time.
+const killPause = 50 * time.Millisecond
+
 // counted are the statements that change rows and return none. The driver
 // tells the number only when asked to run them that way, and asking the server
 // afterwards would wipe its warnings.
@@ -88,18 +91,32 @@ func (s *session) killWhenCancelled(ctx context.Context, abandon func()) (releas
 			return
 		case <-ctx.Done():
 		}
-		if s.kill() == nil {
-			select {
-			case <-finished:
-				return
-			case <-time.After(killTimeout):
-			}
+		if !s.insist(finished) {
+			abandon()
 		}
-		abandon()
 	})
 	return func() {
 		close(finished)
 		watcher.Wait()
+	}
+}
+
+// insist kills the running statement until it has stopped. Once is not enough: MySQL
+// forgets a KILL that overtakes the statement.
+func (s *session) insist(finished <-chan struct{}) (stopped bool) {
+	if s.kill() != nil {
+		return false
+	}
+	patience := time.After(killTimeout)
+	for pause := killPause; ; pause *= 2 {
+		select {
+		case <-finished:
+			return true
+		case <-patience:
+			return false
+		case <-time.After(pause):
+			_ = s.kill() // the first one may still work
+		}
 	}
 }
 

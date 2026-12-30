@@ -22,6 +22,11 @@ config can rely on, and says so here. A patch (0.1.1) never does.
   `commit` that PostgreSQL answers with a rollback shows as a failure.
 - A package for Arch Linux, to build with `makepkg`. It isn't in the AUR yet.
 
+### Fixed
+
+- Stopping a query right after starting it could go unnoticed by MySQL. After 5 seconds the
+  connection was closed, and an open transaction with it.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added
