@@ -53,6 +53,9 @@ type fact struct {
 	loops    float64
 	rows     float64 // in all loops
 	known    bool    // whether we know the rows
+	read     float64 // like rows, but before it filters them
+	readable bool    // whether we know that
+	rereads  bool    // rows may count several times
 }
 
 func facts(steps []db.Step) []fact {
@@ -70,13 +73,20 @@ func facts(steps []db.Step) []fact {
 			f.early = slices.Contains(work, db.StopsEarly) ||
 				slices.Contains(work, db.FindsFirst) && !first ||
 				found[f.parent].early && !gathers
+			f.rereads = slices.Contains(work, db.Rereads) && !first
 		}
 		above = append(above, i)
 
 		f.rows, f.known = amount(step.Rows)
+		f.read, f.readable = amount(step.Read)
 		if loops, ok := amount(step.Measured.Loops); ok {
 			rows, known := amount(step.Measured.Rows)
 			f.measured, f.loops, f.rows, f.known = true, loops, rows*loops, known || loops == 0
+			read, known := amount(step.Measured.Read)
+			f.read, f.readable = read*loops, known
+		}
+		if !f.readable {
+			f.read, f.readable = f.rows, f.known
 		}
 		found[i] = f
 	}
@@ -106,25 +116,28 @@ func notes(steps []db.Step) []string {
 func workNotes(steps []db.Step, all []fact, i int) []string {
 	var found []string
 	own := all[i]
-	from := own
+	from := fact{} // what it gets, or if we don't know, what it makes of that
 	for _, below := range all[i+1:] {
 		if below.parent == i && below.known {
 			from.rows, from.known = max(from.rows, below.rows), true
 		}
 	}
+	if !from.known {
+		from = own
+	}
 	for _, cause := range causes {
 		f := from
 		if cause.reads {
-			f = own
+			f.rows, f.known = own.read, own.readable
 		}
 		many := f.known && f.rows >= cause.least || !f.known && cause.unknown
-		stops := cause.reads && f.early && !f.measured
+		stops := cause.reads && own.early && !own.measured
 		if !slices.Contains(steps[i].Does, cause.work) || !many || stops {
 			continue
 		}
 		note := cause.note
-		if cause.reads && f.measured && f.loops >= 2 {
-			note += ", " + times(f.loops) + " times"
+		if cause.reads && own.measured && own.loops >= 2 && !slices.Contains(steps[i].Does, db.Shares) {
+			note += ", " + times(own.loops) + " times"
 		}
 		found = append(found, note)
 	}
@@ -144,7 +157,7 @@ func estimateNotes(steps []db.Step, all []fact) map[int]string {
 			switch {
 			case over >= farOff && !all[i].early:
 				found[i] = "expected " + times(over) + "× too many"
-			case under >= farOff:
+			case under >= farOff && !all[i].rereads:
 				found[i] = "expected " + times(under) + "× too few"
 			}
 		}
@@ -156,25 +169,28 @@ func estimateNotes(steps []db.Step, all []fact) map[int]string {
 }
 
 // timeNote finds the step that takes most of the time by itself, without the
-// steps below it.
+// steps below it. If those took longer than the step itself, some time counts twice, and
+// nobody knows whose it is.
 func timeNote(steps []db.Step, all []fact) (index int, note string) {
 	below := make([]float64, len(steps)) // the time of the steps right below
-	total, most := 0.0, 0.0
+	total, most, twice := 0.0, 0.0, 0.0
 	for i := len(steps) - 1; i >= 0; i-- {
 		millis, known := amount(steps[i].Measured.Millis)
 		if !known {
 			millis = below[i]
 		}
-		if own := millis - below[i]; own > most {
+		own := millis - below[i]
+		if own > most {
 			index, most = i, own
 		}
+		twice = max(twice, -own)
 		if all[i].parent >= 0 {
 			below[all[i].parent] += millis
 		} else {
 			total += millis
 		}
 	}
-	if total < slow || total > math.MaxFloat64 || most < muchTime*total {
+	if total < slow || total > math.MaxFloat64 || most < muchTime*total || twice > muchTime*total {
 		return 0, ""
 	}
 	return index, fmt.Sprintf("%.0f%% of the time", 100*min(most/total, 1))

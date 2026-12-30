@@ -144,12 +144,20 @@ there every scan of one gets a note.
 Nothing is changed. But to make a plan, MySQL may already work out small
 subqueries, so it can take a moment.
 
+PostgreSQL names its steps as `psql` does. `rows` is what a step's filter leaves, while the
+notes count what it had to read. That comes from the table's statistics, so after loading
+a lot of rows, run `analyze`.
+
 `g enter` does run the statement, but shows how each step went instead of the
 rows. This takes as long as running it. Compare `expected` with `rows`: where they
 are far apart, the database planned with wrong numbers. Both are for one loop,
 while `ms` is the time of all loops, with that of the steps below. The time in the
 heading is that of the whole statement. Statements that may change something are
 refused, and SQLite can't do this.
+
+In PostgreSQL several processes can share a step: each counts as a loop, and `ms` is about
+the time that passed, not the sum. Functions may only read there, and what they do to
+temporary tables is undone.
 
 ## History
 

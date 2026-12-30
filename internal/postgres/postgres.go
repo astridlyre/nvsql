@@ -36,6 +36,8 @@ var syntax = sqltext.Syntax{
 	Familiar:       familiar,
 	Reshaping:      reshaping,
 	Reading:        reading,
+	Explained:      explained,
+	Measured:       measured,
 	Traced:         traced,
 	TracesUnrun:    true,
 	Secret:         []string{"password", "passwd", "pwd", "secret", "crypt", "conninfo", "dblink", "subscription"},

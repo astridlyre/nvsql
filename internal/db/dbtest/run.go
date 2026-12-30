@@ -368,6 +368,15 @@ func (s Subject) measures(t *testing.T) {
 	if got := steps[0].Measured; got.Rows.Text != "2" || got.Loops.Text != "1" || got.Millis.Kind != db.Number {
 		t.Errorf("first step: %+v", steps[0])
 	}
+	if !slices.ContainsFunc(steps, func(step db.Step) bool { // two of three rows, but it had to read them all
+		read := step.Measured.Read
+		if read.Kind == db.Null {
+			read = step.Measured.Rows
+		}
+		return slices.Contains(step.Does, db.ReadsTable) && read.Text == "3"
+	}) {
+		t.Errorf("no step has read the whole table: %+v", steps)
+	}
 	for _, change := range []string{"delete from nvsql_measured", "update nvsql_measured set n = 0", "with x as (select 1) delete from nvsql_measured"} {
 		if _, err := measurer.Measure(timeout(t), change); err == nil {
 			t.Errorf("accepted %q", change)

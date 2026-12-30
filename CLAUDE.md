@@ -54,7 +54,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/tui` | shell | Turns Bubble Tea messages into events, runs effects |
 | `internal/nvim` | shell | Runs Neovim and talks to it over RPC |
 | `internal/mysql` | shell | Database adapter for MySQL |
-| `internal/postgres` | shell | Database adapter for PostgreSQL; plans are to come |
+| `internal/postgres` | shell | Database adapter for PostgreSQL |
 | `internal/setup` | shell | Runs the command that makes a database reachable |
 | `internal/sqlite` | shell | Database adapter for SQLite; thin for now |
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
@@ -173,7 +173,7 @@ Create a package only when a test needs it.
 - `db.Explainer` is optional and uses the session, so that temporary tables count. MySQL works out some subqueries while it plans: a plan can be slow, can be cancelled, and keeps the session busy (`state.Planning`) until the answer comes, also after the user has closed it.
 - An adapter returns `db.Step`s, never the database's own text. `Syntax.Explained` lists what has a plan.
 - `g Enter` (`db.Measurer`) runs the statement, so it refuses whatever `sqltext.Changes` says may change something, whatever `prompt_for_mutations` is. Only the purpose `ToRun` runs a statement as it is: a new purpose must not fall through to running.
-- An adapter says what a step does (`Step.Does`), and `app/notes.go` decides whether that is worth a note. Below a `LIMIT` a scan gets none, unless it was measured. A wrong estimate spoils those above it, so only the deepest one gets a note. Better no note than a wrong one.
+- An adapter says what a step does (`Step.Does`), and `app/notes.go` decides whether that is worth a note. Below a `LIMIT` a scan gets none, unless it was measured. A wrong estimate spoils those above it, so only the deepest one gets a note. Where steps took longer than the one above them, time counts twice, and none gets it. Better no note than a wrong one.
 - MySQL has a tree for reading, but not for most changes; those use the older table.
 
 ### Loading
@@ -238,6 +238,8 @@ Create a package only when a test needs it.
 - `definition.go` writes tables from the catalog. `TestDefinitionsMakeTheSameAgain` runs the result in an empty schema and compares the catalogs: add to `everything` what a table can have.
 - `Trace` lets PostgreSQL describe a statement, which runs nothing (`TracesUnrun`), and does the same with the definition of a view to get to the table below. Two uses of one table look the same there, so a `Source` is only given if `once` is sure that there is one use.
 - Vim's SQL files misread PostgreSQL (`#>>`, `$$`), so `internal/nvim/postgres.vim` is ours. `TestColouredWordsAreReal` compares its words with the server's; leave out words that people name columns after.
+- `explain.go` turns plans into what `notes` expects. A scan says only what its filter leaves, so `Step.Read` has the size of the table from the catalog. Loops can be processes (`db.Shares`), and `ms` is spread over them. `withCTEs` moves a CTE below the step that reads it, because its time is a part of that step's.
+- `Measure` runs in a read-only transaction, or in a savepoint that only reads, and rolls back: a function doesn't say that it changes something.
 - We speak the protocol ourselves, on the connection that `pgconn` opens (`stream.go`), because the driver can't ask for some rows.
 
 ### Database adapters

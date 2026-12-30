@@ -5,9 +5,8 @@ Neovim, next to a tree of your tables and a pane with the results.
 
 ![A tree of tables on the left, a query in Neovim on the right, and its result below](docs/images/main-dark.png)
 
-nvsql is young. MySQL 8 and later works well, and SQLite has the basics. PostgreSQL is new:
-it runs queries and shows what is in the database. Query
-plans are still to come.
+nvsql is young. MySQL 8 and later works well, and SQLite has the basics. PostgreSQL 15
+and later is new.
 
 ## Requirements
 

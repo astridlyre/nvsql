@@ -101,6 +101,8 @@ type Step struct {
 	// Rows and Cost are estimates, for one time that the step is carried out.
 	// They are numbers, or null if the database doesn't tell.
 	Rows, Cost Value
+	// Read is how many rows it looks at to find those, if the database tells that apart.
+	Read Value
 	// Measured has what really happened, if the statement ran.
 	Measured Measured
 }
@@ -120,12 +122,18 @@ const (
 	// Gathers needs all rows from below before it gives any, like Sorts and
 	// Stores, but is not worth a note.
 	Gathers Work = "gathers"
+	// Shares means that its loops are processes that each do a part.
+	Shares Work = "shares"
+	// Rereads means that the second step below may give the same rows several times, and
+	// counts them each time.
+	Rereads Work = "rereads"
 )
 
 // Measured is how a step went. All are numbers, or null if there is nothing to
 // tell.
 type Measured struct {
 	Rows   Value // each time, on average
+	Read   Value // the same for Step.Read
 	Loops  Value // how often it was carried out; 0 if never
 	Millis Value // the time for all loops, with that of the steps below
 }

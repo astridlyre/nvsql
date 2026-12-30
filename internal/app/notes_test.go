@@ -24,6 +24,16 @@ func went(step db.Step, rows, loops, millis string) db.Step {
 	return step
 }
 
+func looksAt(step db.Step, expected, measured string) db.Step {
+	if expected != "" {
+		step.Read = number(expected)
+	}
+	if measured != "" {
+		step.Measured.Read = number(measured)
+	}
+	return step
+}
+
 func TestNotes(t *testing.T) {
 	never := does(1, "50000", db.ReadsTable)
 	never.Measured.Loops = number("0")
@@ -57,6 +67,16 @@ func TestNotes(t *testing.T) {
 		{"again and again", []db.Step{went(does(0, "300", db.ReadsTable), "300", "4000", "1")}, []string{"whole table, 4,000 times"}},
 		{"never carried out", []db.Step{does(0, "1"), never}, []string{"", ""}},
 
+		{"few rows of many", []db.Step{looksAt(does(0, "7", db.ReadsTable), "50000", "")}, []string{"whole table"}},
+		{"few of many, as it went", []db.Step{looksAt(went(does(0, "7", db.ReadsTable), "7", "1", "1"), "", "50000")}, []string{"whole table"}},
+		{"few of few, but often", []db.Step{looksAt(went(does(0, "1", db.ReadsTable), "1", "4000", "1"), "", "300")}, []string{"whole table, 4,000 times"}},
+		{"not as many as expected", []db.Step{looksAt(went(does(0, "7", db.ReadsTable), "7", "1", "1"), "50000", "70")}, []string{""}},
+		{"what it reads is no wrong estimate", []db.Step{looksAt(went(does(0, "200"), "200", "1", "1"), "9", "50000")}, []string{""}},
+		{"what it reads is not what is sorted", []db.Step{does(0, "7", db.Sorts), looksAt(does(1, "7"), "50000", "")}, []string{"", ""}},
+		{"processes share it", []db.Step{went(does(0, "9000", db.ReadsTable, db.Shares), "9000", "3", "1")}, []string{"whole table"}},
+		{"rows that are sorted once", []db.Step{does(0, "9", db.Rereads), went(does(1, "99"), "99", "1", "1"), went(does(1, "99", db.Sorts), "50000", "1", "1"), went(does(2, "99"), "99", "1", "1")}, []string{"", "", "", ""}},
+		{"but not too few of the first", []db.Step{does(0, "9", db.Rereads), went(does(1, "99"), "50000", "1", "1")}, []string{"", "expected 505× too few"}},
+
 		{"too many expected", []db.Step{went(does(0, "811"), "1", "1", "1")}, []string{"expected 811× too many"}},
 		{"none at all", []db.Step{went(does(0, "2000"), "0", "1", "1")}, []string{"expected 2,000× too many"}},
 		{"too few expected", []db.Step{went(does(0, "5"), "5000", "1", "1")}, []string{"expected 1,000× too few"}},
@@ -71,6 +91,7 @@ func TestNotes(t *testing.T) {
 		{"where the time goes", []db.Step{went(does(0, ""), "1", "1", "100"), went(does(1, ""), "1", "1", "95"), went(does(2, ""), "1", "1", "10"), went(does(2, ""), "1", "1", "5")},
 			[]string{"", "80% of the time", "", ""}},
 		{"a step without a time", []db.Step{went(does(0, ""), "1", "1", "100"), does(1, ""), went(does(2, ""), "1", "1", "90")}, []string{"", "", "90% of the time"}},
+		{"time that counts twice", []db.Step{went(does(0, ""), "1", "1", "100"), went(does(1, ""), "1", "1", "95"), went(does(1, ""), "1", "1", "90")}, []string{"", "", ""}},
 		{"it was quick", []db.Step{went(does(0, ""), "1", "1", "9.9")}, []string{""}},
 		{"evenly spread", []db.Step{went(does(0, ""), "1", "1", "90"), went(does(1, ""), "1", "1", "60"), went(does(2, ""), "1", "1", "30")}, []string{"", "", ""}},
 		{"several trees", []db.Step{went(does(0, ""), "1", "1", "20"), does(0, ""), went(does(1, ""), "1", "1", "80")}, []string{"", "", "80% of the time"}},
@@ -88,11 +109,11 @@ func TestNotesOnAnyPlan(t *testing.T) {
 	value := func() db.Value {
 		return []db.Value{{}, number("0"), number("7"), number("1e300"), number("-5"), number("NaN"), number("x"), number(strconv.Itoa(random.IntN(100000)))}[random.IntN(8)]
 	}
-	works := []db.Work{db.ReadsTable, db.ReadsIndex, db.Sorts, db.Stores, db.StopsEarly, db.FindsFirst, db.Gathers}
+	works := []db.Work{db.ReadsTable, db.ReadsIndex, db.Sorts, db.Stores, db.StopsEarly, db.FindsFirst, db.Gathers, db.Shares, db.Rereads}
 	for range 5000 {
 		plan := make([]db.Step, random.IntN(12))
 		for i := range plan {
-			plan[i] = db.Step{Depth: random.IntN(5), Rows: value(), Does: works[random.IntN(len(works)):][:1], Measured: db.Measured{Rows: value(), Loops: value(), Millis: value()}}
+			plan[i] = db.Step{Depth: random.IntN(5), Rows: value(), Read: value(), Does: works[random.IntN(len(works)):][:1], Measured: db.Measured{Rows: value(), Read: value(), Loops: value(), Millis: value()}}
 		}
 		got := notes(plan)
 		times := 0
