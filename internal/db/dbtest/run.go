@@ -20,7 +20,8 @@ var plenty = db.Limit{Rows: 1000, Bytes: 1 << 20}
 // tester runs statements in one session.
 type tester struct {
 	*testing.T
-	db db.Session
+	db     db.Session
+	syntax sqltext.Syntax
 }
 
 func (s Subject) session(t *testing.T) tester {
@@ -30,7 +31,7 @@ func (s Subject) session(t *testing.T) tester {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	return tester{t, session}
+	return tester{t, session, s.Adapter.Describe().Syntax}
 }
 
 func (t tester) must(statement string, limit db.Limit) db.Result {
@@ -40,6 +41,14 @@ func (t tester) must(statement string, limit db.Limit) db.Result {
 		t.Fatalf("%s: %v", statement, err)
 	}
 	return result
+}
+
+// all runs every statement of a text.
+func (t tester) all(text string) {
+	t.Helper()
+	for _, piece := range sqltext.Pieces(text, t.syntax) {
+		t.must(piece.Text, plenty)
+	}
 }
 
 // numbers creates a temporary table, which lives as long as the session.
@@ -171,8 +180,9 @@ func (s Subject) listsSchema(t *testing.T) {
 	// Other test runs may share the database.
 	name := fmt.Sprintf("Contract %d", time.Now().UnixNano())
 	view := strings.ReplaceAll(name, " ", "_") + "_view"
-	quoted := "`" + name + "`"
-	session.must("create table "+quoted+" (id int, `odd ``name` varchar(20))", plenty)
+	syntax := s.Adapter.Describe().Syntax
+	quoted := syntax.Quoted(name)
+	session.must("create table "+quoted+" (id int, "+syntax.Quoted("odd `\"name")+" varchar(20))", plenty)
 	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop table "+quoted, plenty) })
 	session.must("create view "+view+" as select id from "+quoted, plenty)
 	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop view "+view, plenty) })
@@ -224,7 +234,7 @@ func (s Subject) listsSchema(t *testing.T) {
 			t.Errorf("%q: %+v, %v", statement, result, err)
 		}
 	}
-	if table.View || !reflect.DeepEqual(columns, []string{"id", "odd `name"}) {
+	if table.View || !reflect.DeepEqual(columns, []string{"id", "odd `\"name"}) {
 		t.Errorf("table: %+v", table)
 	}
 	if got := found[strings.ToLower(view)]; !got.View || len(got.Columns) != 1 {
@@ -388,7 +398,7 @@ func (s Subject) inspectsTables(t *testing.T) {
 		t.Fatal("nobody can ask about tables without knowing them")
 	}
 	name := fmt.Sprintf("odd `'\" name %d", time.Now().UnixNano())
-	quoted := "`" + strings.ReplaceAll(name, "`", "``") + "`"
+	quoted := s.Adapter.Describe().Syntax.Quoted(name)
 	view := fmt.Sprintf("inspected_%d", time.Now().UnixNano())
 	session.must("create table "+quoted+" (id integer not null primary key, a varchar(20), b integer, c varchar(30) unique)", plenty)
 	t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop table if exists "+quoted, plenty) })
@@ -458,7 +468,7 @@ func (s Subject) inspectsTables(t *testing.T) {
 	if _, err := inspector.Definition(timeout(t), table.Object()); err == nil {
 		t.Error("a table that is gone has a definition")
 	}
-	session.must(definition, plenty)
+	session.all(definition)
 	if again := find(name); !reflect.DeepEqual(again.Columns, before) {
 		t.Errorf("made %+v out of %+v with\n%s", again.Columns, before, definition)
 	}
@@ -470,6 +480,14 @@ func (s Subject) inspectsTables(t *testing.T) {
 	if _, err := inspector.About(cancelled, table.Object()); err == nil {
 		t.Error("About ignores a cancelled context")
 	}
+}
+
+// routine names a function or a procedure as a list does.
+func (s Subject) routine(object db.Object) db.Object {
+	if object.Kind == db.Function || object.Kind == db.Procedure {
+		object.Name += s.Arguments
+	}
+	return object
 }
 
 // findsObjects applies to databases with more than tables.
@@ -498,13 +516,13 @@ func (s Subject) findsObjects(t *testing.T) {
 	}
 	// All of them have one name, so mixing up the kinds would show.
 	name := fmt.Sprintf("odd `'\" name %d", time.Now().UnixNano())
-	quoted := "`" + strings.ReplaceAll(name, "`", "``") + "`"
+	quoted := s.Adapter.Describe().Syntax.Quoted(name)
 	syntax := s.Adapter.Describe().Syntax
 	for kind, create := range s.Objects {
 		t.Cleanup(func() {
 			_, _ = session.db.Run(context.Background(), "drop "+string(kind)+" if exists "+quoted, plenty)
 		})
-		object := db.Object{Namespace: schema.Current, Kind: kind, Name: name}
+		object := s.routine(db.Object{Namespace: schema.Current, Kind: kind, Name: name})
 		statement := fmt.Sprintf(create, quoted)
 		if !slices.Contains(syntax.Reshaping, sqltext.FirstWord(statement, syntax)) {
 			t.Errorf("%s: creating one isn't listed as a change", kind)
@@ -518,7 +536,7 @@ func (s Subject) findsObjects(t *testing.T) {
 		}
 	}
 	for kind := range s.Objects {
-		object := db.Object{Namespace: schema.Current, Kind: kind, Name: name}
+		object := s.routine(db.Object{Namespace: schema.Current, Kind: kind, Name: name})
 		definition, err := inspector.Definition(timeout(t), object)
 		if err != nil {
 			t.Errorf("%s: %v", kind, err)
@@ -528,7 +546,7 @@ func (s Subject) findsObjects(t *testing.T) {
 		if _, err := inspector.Definition(timeout(t), object); err == nil || listed(object) {
 			t.Errorf("%s: still there after dropping it", kind)
 		}
-		session.must(definition, plenty) // which proves it
+		session.all(definition) // which proves it
 		if again, err := inspector.Definition(timeout(t), object); err != nil || again != definition {
 			t.Errorf("%s: made\n%s\nout of\n%s\n%v", kind, again, definition, err)
 		}

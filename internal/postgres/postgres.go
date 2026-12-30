@@ -28,6 +28,8 @@ var syntax = sqltext.Syntax{
 	Familiar:       familiar,
 	Reshaping:      reshaping,
 	Reading:        reading,
+	Traced:         traced,
+	TracesUnrun:    true,
 	Secret:         []string{"password", "passwd", "pwd", "secret", "crypt", "conninfo", "dblink", "subscription"},
 	Browse:         "select * from <table>",
 	Bytes:          `'\x<hex>'::bytea`,
@@ -67,7 +69,9 @@ func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
 	if err != nil {
 		return nil, refused(err)
 	}
-	return &session{conn: conn}, nil
+	s := &session{conn: conn, names: newNames(settings)}
+	s.searchPath() // while it is not busy yet
+	return s, nil
 }
 
 // settingsFor says where to go and how to get in. The driver would also look into the
@@ -111,10 +115,17 @@ func settingsFor(target db.Target) (*pgconn.Config, error) {
 }
 
 // Ping implements db.Session. It works in a transaction that failed too.
-func (s *session) Ping(ctx context.Context) error { return s.conn.Ping(ctx) }
+func (s *session) Ping(ctx context.Context) error {
+	s.busy.Lock()
+	defer s.busy.Unlock()
+	return s.conn.Ping(ctx)
+}
 
 // Close implements db.Session.
 func (s *session) Close() error {
+	if s.names != nil {
+		s.names.close()
+	}
 	if s.conn.IsClosed() {
 		return nil
 	}

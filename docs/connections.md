@@ -53,6 +53,13 @@ nvsql needs PostgreSQL 15 or later.
 - To use a socket on the same machine, set `host` to its folder, such as
   `"/run/postgresql"`. There, `tls` changes nothing.
 - nvsql doesn't look at `~/.pgpass` or at variables such as `PGHOST` and `PGPASSWORD`.
+- The sidebar shows the first schema of your `search_path`, and the rest under "Other
+  schemas". Partitions are left out, as their table is there, and so are the functions of
+  extensions. What you create in a transaction shows up after the `commit`.
+- PostgreSQL keeps no `create table` statement. `s` writes one from what the catalog says,
+  and a comment at its top names what is left out.
+- To look things up while a query runs, nvsql opens a second connection, called
+  `nvsql names` in `pg_stat_activity`.
 - `COPY … FROM stdin` and `COPY … TO stdout` need `psql`. To write a result to a file,
   [export it](guide.md).
 

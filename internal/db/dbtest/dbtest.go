@@ -24,6 +24,13 @@ type Subject struct {
 	// Objects says how to create a thing of each kind the database has besides
 	// tables and views; %s stands for its name. May be empty.
 	Objects map[db.ObjectKind]string
+	// Arguments is what follows the name of a routine in a list, if anything.
+	Arguments string
+	// Trigger creates a trigger, and Untrigger drops it, with <name>, <table> and the
+	// name of an <other> table. They are written as in MySQL if left empty.
+	Trigger, Untrigger string
+	// Vague says that two rows of one table in a statement can't be told apart.
+	Vague bool
 	// Values are queries for a single value, and what they must give.
 	Values map[string]db.Value
 	// Filled is what follows the name in CREATE TABLE. The database gives a value

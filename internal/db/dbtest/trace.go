@@ -29,7 +29,7 @@ func (s Subject) traces(t *testing.T) {
 	}
 	child := fmt.Sprintf("traced_%d", time.Now().UnixNano())
 	parent := child + "_p"
-	for _, drop := range []string{"view " + child + "_v", "view " + child + "_u", "table " + child, "table " + parent} {
+	for _, drop := range []string{"table " + parent, "table " + child, "view " + child + "_u", "view " + child + "_v"} { // the last goes first
 		t.Cleanup(func() { _, _ = session.db.Run(context.Background(), "drop "+drop, plenty) })
 	}
 	session.must("create table "+parent+" (id int primary key, owner int)", plenty)
@@ -64,7 +64,8 @@ func (s Subject) traces(t *testing.T) {
 		}
 		return fmt.Sprintf("%+v", o)
 	}
-	names := strings.NewReplacer("$v", child+"_v", "$u", child+"_u", "$c", child, "$p", parent)
+	syntax := s.Adapter.Describe().Syntax
+	names := strings.NewReplacer("`a``, b`", syntax.Quoted("a`, b"), "$v", child+"_v", "$u", child+"_u", "$c", child, "$p", parent)
 
 	// What must be known, and what must not be claimed.
 	for statement, want := range map[string]string{
@@ -110,7 +111,25 @@ func (s Subject) traces(t *testing.T) {
 		statement = names.Replace(statement)
 		got := trace(statement, 2)
 		same := got[0].Source != "" && got[0].Source == got[1].Source
-		if got[0].Table != child || got[1].Table != child || same != together {
+		if got[0].Table != child || got[1].Table != child || same && !together || !same && together && !s.Vague {
+			t.Errorf("%s: %+v", statement, got)
+		}
+	}
+
+	// In the usual case there is only one row it can be. That has to be known.
+	for statement, together := range map[string]bool{
+		"select id, owner from $c": true, "select c.owner, p.id, c.id from $c c join $p p on p.id = c.owner": true,
+		"select owner, id from $v": true, "select x.id, 1, x.owner from (select * from $c limit 2) x": true,
+		"with x as (select id, owner from $c) select a.id, 1, b.owner from x a join x b on a.id = b.owner": false,
+		"select a.id, 1, b.owner from $v a join $v b on a.id = b.owner":                                    false,
+	} {
+		statement = names.Replace(statement)
+		columns := 3
+		if !strings.Contains(statement, "1, ") && !strings.Contains(statement, "p.id") {
+			columns = 2
+		}
+		got := trace(statement, columns)
+		if a, b := got[0], got[columns-1]; a.Table != child || b.Table != child || (a.Source != "" && a.Source == b.Source) != together {
 			t.Errorf("%s: %+v", statement, got)
 		}
 	}

@@ -272,3 +272,24 @@ func TestSidebarContexts(t *testing.T) {
 		t.Errorf("effects %#v", effects)
 	}
 }
+
+// Every kind of thing a database may list has a place in the tree, and its rows can be
+// looked into if it has any.
+func TestEveryKindHasAGroup(t *testing.T) {
+	schema := db.Schema{Current: "shop", Tables: []db.Table{
+		{Namespace: "shop", Name: "t"}, {Namespace: "shop", Name: "v", View: true}, {Namespace: "shop", Name: "m", View: true, Stored: true},
+	}}
+	for _, kind := range []db.ObjectKind{db.Function, db.Procedure, db.Event} {
+		schema.Objects = append(schema.Objects, db.Object{Namespace: "shop", Kind: kind, Name: string(kind)})
+	}
+	want := map[db.ObjectKind]string{db.BaseTable: "t", db.View: "v", db.MaterializedView: "m", db.Function: "function", db.Procedure: "procedure", db.Event: "event"}
+	if len(want) != len(groups) {
+		t.Errorf("%d groups, %d kinds", len(groups), len(want))
+	}
+	for _, group := range groups {
+		things := contents(schema, "shop", group.kind)
+		if len(things) != 1 || things[0].Name != want[group.kind] {
+			t.Errorf("%s: %+v", group.title, things)
+		}
+	}
+}

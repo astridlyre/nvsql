@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -22,7 +23,14 @@ const cancelTimeout = 5 * time.Second
 
 // session speaks the protocol of PostgreSQL itself, because the driver can't stop in the
 // middle of a result without harm.
-type session struct{ conn *pgconn.PgConn }
+type session struct {
+	conn  *pgconn.PgConn
+	busy  sync.Mutex // held for as long as conn is in use
+	names *names
+
+	pathLock sync.Mutex
+	path     string // the search path, as it was when we last asked
+}
 
 // There are two ways to stop once the sink has had enough:
 //
@@ -37,6 +45,13 @@ const (
 
 // stream runs a statement and hands over its rows.
 func (s *session) stream(ctx context.Context, statement string, batch uint32, sink db.Sink) (pgconn.CommandTag, error) {
+	s.busy.Lock()
+	defer s.busy.Unlock()
+	return s.exchange(ctx, statement, batch, sink)
+}
+
+// exchange is stream for whoever holds the connection.
+func (s *session) exchange(ctx context.Context, statement string, batch uint32, sink db.Sink) (pgconn.CommandTag, error) {
 	if err := ctx.Err(); err != nil {
 		return pgconn.CommandTag{}, err
 	}

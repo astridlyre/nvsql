@@ -53,6 +53,8 @@ type Syntax struct {
 	Measured []string
 	// Traced are those whose columns can be followed back to a table.
 	Traced []string
+	// TracesUnrun says that the database does so without working out any part of them.
+	TracesUnrun bool
 	// Familiar are the other functions that change nothing, and words that can
 	// stand before a bracket. They are not suggested.
 	Familiar []string

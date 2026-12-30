@@ -338,3 +338,21 @@ func TestTracingHoldsTogether(t *testing.T) {
 		t.Errorf("only %d jumps", jumps)
 	}
 }
+
+// A database that only reads a statement to say where its columns are from may be asked
+// about any of them.
+func TestTracingWithoutRunning(t *testing.T) {
+	for _, statement := range []string{"select my_own(shop) from orders", "insert into orders values (1) returning *"} {
+		for _, unrun := range []bool{false, true} {
+			state := traceable()
+			state.Profiles = slices.Clone(state.Profiles)
+			state.Profiles[0].Syntax.Traced = []string{"select", "insert"}
+			state.Profiles[0].Syntax.TracesUnrun = unrun
+			state.Run.Statement = statement
+			state, effects := play(state, keys("g d"))
+			if asked := len(only[Trace](effects)) == 1; asked != unrun || !asked && state.Notice == "" {
+				t.Errorf("%s: asked %v, notice %q", statement, asked, state.Notice)
+			}
+		}
+	}
+}

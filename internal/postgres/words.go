@@ -63,9 +63,12 @@ var (
 		obj_description col_description shobj_description format_type to_regclass to_regtype to_regproc
 		generate_subscripts currval lastval`)
 
-	reshaping = []string{"create", "alter", "drop"}
-	writing   = []string{"insert", "update", "delete", "merge", "into"}
-	reading   = map[string][]string{
+	reshaping = strings.Fields(`
+		create alter drop import
+		commit end rollback abort
+		set reset discard`)
+	writing = []string{"insert", "update", "delete", "merge", "into"}
+	reading = map[string][]string{
 		"select": {"into"}, "with": writing, "table": nil, "values": nil, "show": nil,
 		"explain": {"analyze"}, "explain analyze": append([]string{"create", "execute", "declare", "refresh"}, writing...),
 		"set": nil, "reset": nil, // these end with the session

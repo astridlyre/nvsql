@@ -43,6 +43,8 @@ type group struct {
 var groups = []group{
 	{title: "Tables", kind: db.BaseTable, keys: keymap.Table, always: true, open: true},
 	{title: "Views", kind: db.View, keys: keymap.Table},
+	{title: "Materialized views", kind: db.MaterializedView, keys: keymap.Table},
+	{title: "Functions", kind: db.Function, keys: keymap.Routine},
 	{title: "Procedures", kind: db.Procedure, keys: keymap.Routine},
 	{title: "Events", kind: db.Event, keys: keymap.Routine},
 }

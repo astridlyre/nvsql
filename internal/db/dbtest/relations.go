@@ -1,10 +1,12 @@
 package dbtest
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,7 +32,10 @@ func (s Subject) knowsRelations(t *testing.T) {
 	trigger := parent + "_log"
 	session.must("create table "+parent+" (a int, b int, up_a int, up_b int, primary key (b, a), foreign key (up_b, up_a) references "+parent+" (b, a))", plenty)
 	session.must("create table "+child+" (id int primary key, x int, y int, foreign key (x, y) references "+parent+" (b, a) on delete cascade on update set null)", plenty)
-	session.must("create trigger "+trigger+" after insert on "+parent+" for each row begin delete from "+child+" where 1 = 0; end", plenty)
+	create := cmp.Or(s.Trigger, "create trigger <name> after insert on <table> for each row begin delete from <other> where 1 = 0; end")
+	drop := cmp.Or(s.Untrigger, "drop trigger <name>")
+	fill := strings.NewReplacer("<name>", trigger, "<table>", parent, "<other>", child)
+	session.must(fill.Replace(create), plenty)
 
 	object := func(kind db.ObjectKind, name string) db.Object {
 		return db.Object{Namespace: schema.Current, Kind: kind, Name: name}
@@ -43,6 +48,7 @@ func (s Subject) knowsRelations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var ours db.Object // the trigger, as it is listed
 	for name, want := range map[string]db.About{
 		parent: {RefersTo: []db.Reference{itself}, ReferredBy: []db.Reference{itself, fromChild}, Triggers: []db.TableTrigger{{Object: object(db.Trigger, trigger), When: "after insert"}}},
 		child:  {RefersTo: []db.Reference{toParent}},
@@ -52,6 +58,9 @@ func (s Subject) knowsRelations(t *testing.T) {
 			t.Fatalf("About: %v", err)
 		}
 		got.Indexes = nil
+		for i := range got.Triggers {
+			ours, got.Triggers[i].Object.Of = got.Triggers[i].Object, ""
+		}
 		at := slices.IndexFunc(listed.Tables, func(t db.Table) bool { return t.Object() == object(db.BaseTable, name) })
 		if at < 0 {
 			t.Fatalf("%s isn't listed", name)
@@ -66,12 +75,12 @@ func (s Subject) knowsRelations(t *testing.T) {
 		}
 	}
 
-	definition, err := inspector.Definition(timeout(t), object(db.Trigger, trigger))
+	definition, err := inspector.Definition(timeout(t), ours)
 	if err != nil {
 		t.Fatalf("Definition: %v", err)
 	}
-	session.must("drop trigger "+trigger, plenty)
-	session.must(definition, plenty) // the proof is that it makes the same again
+	session.must(fill.Replace(drop), plenty)
+	session.all(definition) // the proof is that it makes the same again
 }
 
 // unnamed leaves out the names: the database made them up, or has none.

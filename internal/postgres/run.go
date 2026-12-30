@@ -52,7 +52,7 @@ func (s *session) run(ctx context.Context, statement string, sink db.Sink) (pgco
 	if copies(statement) {
 		return pgconn.CommandTag{}, errors.New("COPY from stdin and to stdout needs psql; nvsql can export a result as a file")
 	}
-	tag, err := s.stream(ctx, statement, batchFor(statement, s.conn.TxStatus()), sink)
+	tag, err := s.stream(ctx, statement, batchFor(statement, s.status()), sink)
 	if err == nil && tag.String() == "ROLLBACK" && !slices.Contains([]string{"rollback", "abort"}, sqltext.FirstWord(statement, syntax)) {
 		return tag, errRolledBack
 	}

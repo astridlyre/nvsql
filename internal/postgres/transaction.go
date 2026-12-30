@@ -23,10 +23,19 @@ var transactions = map[byte]db.Transaction{idling: db.NoTransaction, inside: db.
 
 // Transaction implements db.Transactor. There is no need to ask the server.
 func (s *session) Transaction(context.Context) (db.Transaction, error) {
-	if s.conn.IsClosed() {
+	s.busy.Lock()
+	closed := s.conn.IsClosed()
+	s.busy.Unlock()
+	if closed {
 		return db.UnknownTransaction, db.ErrSessionLost
 	}
-	return transactions[s.conn.TxStatus()], nil
+	return transactions[s.status()], nil
+}
+
+func (s *session) status() byte {
+	s.busy.Lock()
+	defer s.busy.Unlock()
+	return s.conn.TxStatus()
 }
 
 // ours is a savepoint that nobody else is likely to have.
@@ -35,7 +44,7 @@ const ours = "nvsql_guard"
 // Guard implements db.Guard. An error fails the whole transaction, so within one the work
 // gets a savepoint to go back to.
 func (s *session) Guard(ctx context.Context, work func() error) error {
-	if s.conn.TxStatus() != inside {
+	if s.status() != inside {
 		return work()
 	}
 	if err := ctx.Err(); err != nil {
@@ -48,7 +57,7 @@ func (s *session) Guard(ctx context.Context, work func() error) error {
 	if errors.Is(err, db.ErrSessionLost) {
 		return err
 	}
-	if s.conn.TxStatus() == failed {
+	if s.status() == failed {
 		if problem := s.command("rollback to savepoint " + ours); problem != nil {
 			return errors.Join(err, problem)
 		}

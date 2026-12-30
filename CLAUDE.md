@@ -54,7 +54,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/tui` | shell | Turns Bubble Tea messages into events, runs effects |
 | `internal/nvim` | shell | Runs Neovim and talks to it over RPC |
 | `internal/mysql` | shell | Database adapter for MySQL |
-| `internal/postgres` | shell | Database adapter for PostgreSQL; runs queries, the rest is to come |
+| `internal/postgres` | shell | Database adapter for PostgreSQL; plans are to come |
 | `internal/setup` | shell | Runs the command that makes a database reachable |
 | `internal/sqlite` | shell | Database adapter for SQLite; thin for now |
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
@@ -229,6 +229,12 @@ Create a package only when a test needs it.
 - To PostgreSQL a cancel is an error: it spoils an open transaction, and undoes what the statement did. So `stream` can stop in two ways. It asks for `someRows` at a time, and then for no more, or it asks for `allRows` and cancels. The first is always safe, but uses only one core: a big scan took more than twice as long. So `allRows` is only for a statement that reads, outside a transaction (`batchFor`).
 - For the same reason nothing that nvsql runs by itself may fail in the user's transaction. `Guard` gives that a savepoint, and what would need `psql` (`copies`) is never sent.
 - The driver reads `~/.pgpass`, `PGPASSWORD` and more by itself. `settingsFor` overrules all of it: only the config and the keyring count.
+- `names` is a second connection for all that must not wait for a query. It opens when needed and again when it has died, only reads, and gives up on locks, because the user's own transaction may hold them. Its `search_path` is empty, so that definitions name every schema; `within` leaves out the one we are in.
+- `searchPath` asks the user's session with `SHOW`, which takes no snapshot: after a `select`, `set transaction` would no longer work. While the session is busy the last answer counts. So `set` and `rollback` are in `reshaping`, and so is `commit`, because the second connection sees only what is committed.
+- Whoever uses `session.conn` holds `busy`. Ask `status()` for the state of the transaction, not the driver.
+- Several functions can share a name, so the types of the arguments are part of `Object.Name`; `routineName` writes them for the list and for finding it again. A trigger's name only counts for its table: `Object.Of`.
+- `definition.go` writes tables from the catalog. `TestDefinitionsMakeTheSameAgain` runs the result in an empty schema and compares the catalogs: add to `everything` what a table can have.
+- `Trace` lets PostgreSQL describe a statement, which runs nothing (`TracesUnrun`), and does the same with the definition of a view to get to the table below. Two uses of one table look the same there, so a `Source` is only given if `once` is sure that there is one use.
 - We speak the protocol ourselves, on the connection that `pgconn` opens (`stream.go`), because the driver can't ask for some rows.
 
 ### Database adapters

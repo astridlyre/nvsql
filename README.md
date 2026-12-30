@@ -6,7 +6,8 @@ Neovim, next to a tree of your tables and a pane with the results.
 ![A tree of tables on the left, a query in Neovim on the right, and its result below](docs/images/main-dark.png)
 
 nvsql is young. MySQL 8 and later works well, and SQLite has the basics. PostgreSQL is new:
-it runs queries, but the tree of tables, completion and plans are still to come.
+it runs queries and shows what is in the database. Completion doesn't know its SQL yet, and
+plans are still to come.
 
 ## Requirements
 
@@ -108,8 +109,8 @@ The line at the bottom shows what is useful now, and `ctrl+w ?` shows every key.
   Each connection's queries are saved for you.
 - **Complete** tables, columns, and whole joins from the foreign keys.
 - **See mistakes** [in the statement](docs/guide.md#mistakes), where the database found them.
-- **Look around:** tables, views, procedures and events, with their columns, indexes,
-  relations and definitions.
+- **Look around:** tables, views, functions, procedures and events, with their columns,
+  indexes, relations and definitions.
 - **Follow a foreign key** from a value to the row it refers to.
 - **Understand slow queries:** [plans](docs/guide.md#query-plans) say where to look first.
 - **Copy** a value, a row or all rows, as JSON, CSV or Markdown, and **export** whole

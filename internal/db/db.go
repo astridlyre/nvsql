@@ -233,16 +233,20 @@ type ObjectKind string
 const (
 	BaseTable ObjectKind = "table"
 	View      ObjectKind = "view"
-	Procedure ObjectKind = "procedure"
-	Event     ObjectKind = "event"
-	Trigger   ObjectKind = "trigger"
+	// MaterializedView keeps its rows, and can have indexes.
+	MaterializedView ObjectKind = "materialized view"
+	Function         ObjectKind = "function"
+	Procedure        ObjectKind = "procedure"
+	Event            ObjectKind = "event"
+	Trigger          ObjectKind = "trigger"
 )
 
 // Object names one thing in a namespace.
 type Object struct {
 	Namespace string
 	Kind      ObjectKind
-	Name      string
+	Name      string // of a routine, with the types of its arguments if others can share the name
+	Of        string // the table of a trigger, if others can share the name
 }
 
 // Table is anything with rows that a query can name.
@@ -250,6 +254,7 @@ type Table struct {
 	Namespace string // the database or schema it is in
 	Name      string
 	View      bool
+	Stored    bool // a view that keeps its rows
 	Columns   []Column
 	RefersTo  []Reference // its foreign keys
 }
@@ -259,6 +264,9 @@ func (t Table) Object() Object {
 	kind := BaseTable
 	if t.View {
 		kind = View
+	}
+	if t.View && t.Stored {
+		kind = MaterializedView
 	}
 	return Object{Namespace: t.Namespace, Kind: kind, Name: t.Name}
 }

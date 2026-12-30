@@ -99,16 +99,20 @@ table, opened with `p`, and in the results of your own queries. From there you c
 and each `esc` leads one step back. The status line shows `g d` where it leads somewhere;
 in your own results that is a guess by name until you press it.
 
-In your own results, nvsql asks MySQL which table a column is really from, so joins,
-`group by` and other names are no problem. MySQL may work out parts of the query to
-answer, but nvsql doesn't run it again. When it can't be sure, it says so and goes nowhere:
+In your own results, nvsql asks the database which table a column is really from, so joins,
+`group by` and other names are no problem. The query doesn't run again for that, though
+MySQL may work out parts of it to answer. When it can't be sure, it says so and goes nowhere:
 
 - The value was worked out, such as a sum, or is from a `union`.
 - The key has several columns, and not all of them are in the result.
-- The query calls a function that nvsql doesn't know, which may change something.
-- You have used `create`, `alter`, `drop`, `rename` or `use` since. Run the query again first.
+- The query calls a function that nvsql doesn't know, which may change something
+  (MySQL).
+- You have used `create`, `alter`, `drop`, `rename` or `use` since; in PostgreSQL also `set`
+  or the end of a transaction. Run the query again first.
 
-SQLite can't tell yet, so there `g d` only works in the rows of a table.
+SQLite can't tell yet, so there `g d` only works in the rows of a table. PostgreSQL doesn't
+tell two uses of a table in one statement apart, so a key of several columns leads nowhere
+then.
 
 ## Query plans
 
@@ -189,8 +193,8 @@ everything again, with the same line selected.
 ## Large servers
 
 On a server with more than 200,000 columns not all tables are listed, and the
-sidebar says so. Your current database comes first: `use` another one and press
-`ctrl+l` in the sidebar to see its tables.
+sidebar says so. Your current database or schema comes first: choose another one with
+`use`, or `set search_path` in PostgreSQL, to see its tables.
 
 ## Files
 
