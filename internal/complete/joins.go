@@ -21,24 +21,32 @@ func (s *suggester) joins() {
 			continue // nothing tells them apart
 		}
 		with := s.resolved(other)
-		for _, key := range keys(table, with) {
+		for _, key := range keys(table, with, s.syntax.SmallNames) {
 			s.condition(joined, key.From, other, key.To)
 		}
-		for _, key := range keys(with, table) {
+		for _, key := range keys(with, table, s.syntax.SmallNames) {
 			s.condition(joined, key.To, other, key.From)
 		}
 	}
 }
 
 // keys returns the foreign keys that lead from one table to another.
-func keys(from, to db.Table) []db.Reference {
+func keys(from, to db.Table, exact bool) []db.Reference {
 	var found []db.Reference
 	for _, key := range from.RefersTo {
-		if key.Complete() && strings.EqualFold(key.Other.Name, to.Name) && strings.EqualFold(key.Other.Namespace, to.Namespace) {
+		if key.Complete() && sameTable(key.Other, to, exact) {
 			found = append(found, key)
 		}
 	}
 	return found
+}
+
+// sameTable compares names, for which capitals count only in some databases.
+func sameTable(a db.Object, b db.Table, exact bool) bool {
+	if exact {
+		return a.Name == b.Name && a.Namespace == b.Namespace
+	}
+	return strings.EqualFold(a.Name, b.Name) && strings.EqualFold(a.Namespace, b.Namespace)
 }
 
 // condition suggests that columns of two tables are the same. It starts with the

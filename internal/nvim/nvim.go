@@ -73,6 +73,9 @@ var builtInConfig string
 //go:embed theme.lua
 var applyTheme string
 
+//go:embed postgres.vim
+var postgresColours string
+
 //go:embed setup.lua
 var prepare string
 
@@ -158,7 +161,7 @@ func Start(command []string, setup Setup, handlers Handlers, logger *slog.Logger
 		keys = map[string][]string{}
 	}
 	// Neovim reads its config once a screen is attached, so this comes first.
-	e.notify("nvim_exec_lua", prepare, []any{builtInConfig, applyTheme, groups})
+	e.notify("nvim_exec_lua", prepare, []any{builtInConfig, applyTheme, groups, map[string]string{"postgres": postgresColours}})
 	e.notify("nvim_ui_attach", setup.Width, setup.Height, map[string]any{"rgb": true, "ext_linegrid": true})
 	e.notify("nvim_exec_lua", reportSplits, []any{})
 	e.notify("nvim_exec_lua", runQueries, []any{keys})

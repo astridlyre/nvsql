@@ -46,7 +46,8 @@ func Phrases(t *testing.T, syntax sqltext.Syntax, parse func(sql string) error) 
 
 // samples are what a user could fill in.
 var samples = strings.NewReplacer("<table>", "nvsql_nothing", "<new>", "nvsql_nothing", "<columns>", "a, b", "<values>", "1, 2",
-	"<column>", "c", "<value>", "1", "<condition>", "1 = 1", "<type>", "int")
+	"<column>", "c", "<value>", "1", "<condition>", "1 = 1", "<type>", "int",
+	"<arguments>", "a int", "<body>", "select 1")
 
 // Snippets checks that each one is SQL once it is filled in, and that the
 // database refuses it before that: an empty field must not become data.

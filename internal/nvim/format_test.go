@@ -69,6 +69,7 @@ func TestFormatting(t *testing.T) {
 	s := start(t, builtIn)
 	tests := []struct{ name, adapter, text, keys, want, message string }{
 		{"a paragraph", "mysql", "select 1\n\nselect 2;\n\nselect 3", "3Ggqip", "select 1\n\n-- -l mysql\nselect\n2;\n\nselect 3", ""},
+		{"a third one", "postgres", "select 1", "gqip", "-- -l postgresql\nselect\n1", ""},
 		{"another database", "sqlite", "select 1", "gqip", "-- -l sqlite\nselect\n1", ""},
 		{"one we don't know", "other", "select 1", "gqip", "-- -l sql\nselect\n1", ""},
 		{"a selection", "mysql", "a b\nc d\ne f", "ggVjgq", "-- -l mysql\na\nb\nc\nd\ne f", ""},

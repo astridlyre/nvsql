@@ -71,13 +71,15 @@ var kinds = map[string]struct {
 	kind   Kind
 }{
 	"<view>":      {db.View, View},
+	"<matview>":   {db.MaterializedView, View},
+	"<function>":  {db.Function, Function},
 	"<procedure>": {db.Procedure, Procedure},
 	"<event>":     {db.Event, Event},
 }
 
 // phrase suggests what follows in a phrase: names first, then words.
 func (s *suggester) phrase(next []string) {
-	path := s.typed.parts[:len(s.typed.parts)-1]
+	path := s.typed.meant[:len(s.typed.meant)-1]
 	var words []string
 	for _, word := range next {
 		switch word {
@@ -88,9 +90,11 @@ func (s *suggester) phrase(next []string) {
 		case "<database>":
 			s.statement.position = namespaces
 			s.suggest()
-		case "<view>", "<procedure>", "<event>":
-			s.things(word, path)
 		default:
+			if _, ok := kinds[word]; ok {
+				s.things(word, path)
+				continue
+			}
 			words = append(words, word)
 		}
 	}
@@ -113,8 +117,13 @@ func (s *suggester) things(slot string, path []string) {
 	for _, table := range s.schema.Tables {
 		suggest(table.Object())
 	}
-	for _, object := range s.schema.Objects {
-		suggest(object)
+	if wanted.object == db.Function || wanted.object == db.Procedure {
+		// To call one takes values, not types.
+		s.routines(wanted.kind, wanted.object, namespace, s.syntax.Overloading && !s.statement.calls)
+	} else {
+		for _, object := range s.schema.Objects {
+			suggest(object)
+		}
 	}
 	if len(path) == 0 {
 		s.namespaces(s.schema.Current)

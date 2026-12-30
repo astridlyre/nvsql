@@ -26,8 +26,21 @@ type Syntax struct {
 	// ends a statement.
 	DelimiterCommand bool
 
-	Keywords  []string // suggested, and quoted when used as a name
-	Functions []string // suggested
+	Keywords []string // suggested
+	// Reserved are the words that need quotes as a name. Without any, all Keywords do.
+	Reserved []string
+	// SmallNames says that names without quotes are read in small letters, so that one
+	// with capitals needs them.
+	SmallNames bool
+	Types      []string // suggested after ::
+	Functions  []string // suggested
+	// Overloading says that several routines can share a name. Lists then have the types
+	// of the arguments behind it.
+	Overloading bool
+	// Implicit are namespaces whose tables need no prefix, besides the current one.
+	Implicit []string
+	// Namespace is what those are called, if not "database".
+	Namespace string
 	// Phrases are the words that follow each other, such as "show create table
 	// <table>". The names in Slots stand for what the user has to name. A phrase
 	// that starts with "..." can be anywhere in a statement, others only at its
@@ -72,7 +85,7 @@ type Snippet struct {
 
 // Slots are what a phrase can have in the place of a name. <new> is for a name
 // that doesn't exist yet.
-var Slots = []string{"<table>", "<view>", "<procedure>", "<event>", "<database>", "<new>"}
+var Slots = []string{"<table>", "<view>", "<matview>", "<function>", "<procedure>", "<event>", "<database>", "<new>"}
 
 // Quote is a pair of characters around a text or a name.
 type Quote struct {

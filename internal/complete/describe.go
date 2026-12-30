@@ -18,6 +18,7 @@ const maxDescribed = 60
 // Describe tells about the table or column under the cursor, a byte offset in
 // text. It returns "" for anything else.
 func Describe(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) string {
+	text, cursor = innermost(text, min(max(cursor, 0), len(text)), syntax)
 	end := endOfName(text, cursor, syntax)
 	if end < 0 {
 		return ""
@@ -56,9 +57,9 @@ func endOfName(text string, cursor int, syntax sqltext.Syntax) int {
 }
 
 func (s *suggester) describe() string {
-	name, path := s.typed.parts[len(s.typed.parts)-1], s.typed.parts[:len(s.typed.parts)-1]
+	name, path := s.typed.meant[len(s.typed.meant)-1], s.typed.meant[:len(s.typed.meant)-1]
 	if s.statement.position == tables {
-		return s.describeTable(source{path: s.typed.parts})
+		return s.describeTable(source{path: s.typed.meant})
 	}
 	if len(path) > 0 {
 		return s.describeColumn(name, s.owners(path))
@@ -77,6 +78,9 @@ func (s *suggester) owners(path []string) []source {
 		if strings.EqualFold(known.name(), path[len(path)-1]) {
 			return []source{known}
 		}
+	}
+	if len(s.statement.refused) > 0 && strings.EqualFold(path[len(path)-1], excluded) {
+		return s.statement.refused
 	}
 	return []source{{path: path}}
 }

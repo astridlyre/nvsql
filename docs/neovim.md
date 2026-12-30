@@ -111,6 +111,21 @@ If you use a status line plugin, such as lualine, don't load it when
 `formatprg` works too, but when the program fails, Neovim replaces your query with
 the error message. `nvsql_format` in the config below prevents that.
 
+### Colours for PostgreSQL
+
+Vim has no colours for PostgreSQL's SQL, so nvsql brings some. They have to come after
+Vim's own:
+
+```lua
+vim.cmd.syntax('enable')
+vim.api.nvim_create_autocmd('Syntax', {
+  pattern = 'sql',
+  callback = function() require('nvsql.syntax').apply() end,
+})
+```
+
+For other databases this changes nothing.
+
 ### Everything from the built-in config
 
 To start from nvsql's config and add to it:
@@ -233,6 +248,13 @@ end
 -- with ctrl+c, which would make it slow to leave insert mode.
 vim.g.sql_type_default = 'mysql'
 vim.g.omni_sql_no_default_maps = 1
+-- Vim has no colours for PostgreSQL, so nvsql brings its own. Vim's have to be there
+-- first, or they would replace them.
+vim.cmd.syntax('enable')
+vim.api.nvim_create_autocmd('Syntax', {
+  pattern = 'sql',
+  callback = function() require('nvsql.syntax').apply() end,
+})
 
 -- SQL habits: two spaces, and -- for comments.
 o.expandtab = true

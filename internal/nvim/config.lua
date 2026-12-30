@@ -107,6 +107,13 @@ end
 -- with ctrl+c, which would make it slow to leave insert mode.
 vim.g.sql_type_default = 'mysql'
 vim.g.omni_sql_no_default_maps = 1
+-- Vim has no colours for PostgreSQL, so nvsql brings its own. Vim's have to be there
+-- first, or they would replace them.
+vim.cmd.syntax('enable')
+vim.api.nvim_create_autocmd('Syntax', {
+  pattern = 'sql',
+  callback = function() require('nvsql.syntax').apply() end,
+})
 
 -- SQL habits: two spaces, and -- for comments.
 o.expandtab = true

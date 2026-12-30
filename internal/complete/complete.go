@@ -52,13 +52,13 @@ const maxType = 30
 
 // At returns the suggestions for the cursor, a byte offset in text.
 func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Completions {
-	cursor = min(max(cursor, 0), len(text))
+	text, cursor = innermost(text, min(max(cursor, 0), len(text)), syntax)
 	before, after := sqltext.Around(text, cursor, syntax)
 	left, inText := read(before, syntax)
 	if inText {
 		return Completions{}
 	}
-	typed := item{parts: []string{""}, lastStart: len(before), end: len(before)}
+	typed := item{parts: []string{""}, meant: []string{""}, lastStart: len(before), end: len(before)}
 	if n := len(left); n > 0 && left[n-1].end == len(before) && left[n-1].parts != nil {
 		typed, left = left[n-1], left[:n-1]
 	}
@@ -89,6 +89,12 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 	if statement.position == expression && len(typed.parts) == 1 && endsValue(left, syntax) {
 		s.pattern = match.Pattern{} // more likely an operator or a clause
 	}
+	if casts(left) {
+		if len(typed.parts) == 1 {
+			s.words(Keyword, syntax.Types)
+		}
+		return Completions{Replace: len(before) - typed.lastStart, Items: s.best()}
+	}
 	// What is on the next lines may be another statement, still without its
 	// semicolon. But when the line goes on, the snippet is filled in already.
 	line, _, _ := strings.Cut(after, "\n")
@@ -102,6 +108,38 @@ func At(text string, cursor int, syntax sqltext.Syntax, schema db.Schema) Comple
 		s.suggest()
 	}
 	return Completions{Replace: len(before) - typed.lastStart, Items: s.best()}
+}
+
+// casts says whether a type comes next: after "::".
+func casts(left []item) bool {
+	n := len(left)
+	return n > 1 && left[n-1].symbol == ":" && left[n-2].symbol == ":"
+}
+
+// innermost returns the text that the cursor is in, which may be a function written between
+// dollars.
+func innermost(text string, cursor int, syntax sqltext.Syntax) (string, int) {
+	if !syntax.DollarQuotes {
+		return text, cursor
+	}
+	for _, token := range sqltext.Tokens(text, syntax) {
+		if token.End < cursor || token.Kind != sqltext.Quoted || text[token.Start] != '$' {
+			continue
+		}
+		piece := text[token.Start:token.End]
+		tag := 2 + strings.IndexByte(piece[1:], '$')
+		end := len(piece)
+		if !token.Open {
+			end -= tag
+		}
+		before, _ := sqltext.Around(text, token.Start, syntax)
+		at := cursor - token.Start
+		if at < tag || at > end || !slices.Contains([]string{"create", "do"}, sqltext.FirstWord(before, syntax)) {
+			break
+		}
+		return innermost(piece[tag:end], at-tag, syntax)
+	}
+	return text, cursor
 }
 
 // isClosed says whether the quote around the cursor has its end already.
@@ -163,7 +201,7 @@ func (s *suggester) suggest() {
 	switch {
 	case s.statement.position == nowhere:
 	case len(path) > 0:
-		s.within(path)
+		s.within(s.typed.meant[:len(path)])
 	case s.statement.position == namespaces:
 		s.namespaces("")
 	case s.statement.position == tables:
@@ -171,13 +209,18 @@ func (s *suggester) suggest() {
 			s.name(Alias, source.alias, "")
 		}
 		s.tables(s.schema.Current)
+		s.implicit()
 		s.namespaces(s.schema.Current)
 	case s.statement.position == expression:
 		s.columns(prefix)
 		for _, source := range s.statement.sources {
 			s.name(Alias, source.name(), "")
 		}
+		if len(s.statement.refused) > 0 && s.fits(excluded) {
+			s.words(Alias, []string{excluded})
+		}
 		if prefix != "" {
+			s.routines(Function, db.Function, s.schema.Current, false)
 			s.words(Function, s.syntax.Functions)
 			s.words(Keyword, s.syntax.Keywords)
 		}
@@ -197,6 +240,10 @@ func (s *suggester) within(path []string) {
 			}
 		}
 	}
+	if len(path) == 1 && len(s.statement.refused) > 0 && strings.EqualFold(last, excluded) {
+		s.columnsOf(s.statement.refused[0])
+		return
+	}
 	namespace := s.schema.Current
 	if len(path) > 1 {
 		namespace = path[len(path)-2]
@@ -212,23 +259,85 @@ func (s *suggester) within(path []string) {
 	}
 }
 
+// excluded is what a statement calls the row that it could not add.
+const excluded = "excluded"
+
+// find looks for a table with exactly that name first, as another may differ only in its
+// capitals. Whatever is not in the current namespace may be in one that needs no mention.
 func (s *suggester) find(namespace, name string) (db.Table, bool) {
+	var similar, implicit db.Table
 	for _, table := range s.schema.Tables {
-		if strings.EqualFold(table.Name, name) && strings.EqualFold(table.Namespace, namespace) {
+		switch {
+		case !strings.EqualFold(table.Name, name):
+		case table.Namespace == namespace && table.Name == name:
 			return table, true
+		case strings.EqualFold(table.Namespace, namespace):
+			if similar.Name == "" {
+				similar = table
+			}
+		case namespace == s.schema.Current && slices.Contains(s.syntax.Implicit, table.Namespace):
+			implicit = table
 		}
 	}
-	return db.Table{}, false
+	found := similar
+	if found.Name == "" {
+		found = implicit
+	}
+	return found, found.Name != ""
+}
+
+// minImplicit is how many letters it takes for the tables of implicit namespaces, as there
+// are many, and few people want them.
+const minImplicit = 3
+
+func (s *suggester) implicit() {
+	if len(s.typed.last()) < minImplicit {
+		return
+	}
+	for _, table := range s.schema.Tables {
+		if slices.Contains(s.syntax.Implicit, table.Namespace) && table.Namespace != s.schema.Current && s.fits(table.Name) {
+			s.name(tableKind(table), table.Name, table.Namespace)
+		}
+	}
+}
+
+func tableKind(table db.Table) Kind {
+	if table.View {
+		return View
+	}
+	return Table
+}
+
+// routines suggests functions or procedures. Several can share a name: with their arguments
+// each is another one, without them they are all the same.
+func (s *suggester) routines(kind Kind, wanted db.ObjectKind, namespace string, arguments bool) {
+	seen := map[string]bool{}
+	for _, object := range s.schema.Objects {
+		if object.Kind != wanted || !strings.EqualFold(object.Namespace, namespace) {
+			continue
+		}
+		name, types := object.Name, ""
+		if at := strings.LastIndexByte(name, '('); s.syntax.Overloading && at > 0 {
+			name, types = name[:at], name[at:]
+		}
+		if !arguments {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			s.name(kind, name, "")
+			continue
+		}
+		if s.may(name) && !s.typed.quoted {
+			s.add(Item{Kind: kind, Label: grid.Clean(name + types), Match: name, Insert: s.quote(name) + types})
+		}
+	}
 }
 
 func (s *suggester) tables(namespace string) {
 	for _, table := range s.schema.Tables {
-		kind := Table
-		if table.View {
-			kind = View
-		}
 		if strings.EqualFold(table.Namespace, namespace) {
-			s.name(kind, table.Name, "")
+			s.name(tableKind(table), table.Name, "")
 		}
 	}
 }
@@ -238,7 +347,7 @@ func (s *suggester) namespaces(except string) {
 	for _, table := range s.schema.Tables {
 		if !seen[table.Namespace] {
 			seen[table.Namespace] = true
-			s.name(Namespace, table.Namespace, "")
+			s.name(Kind(cmp.Or(s.syntax.Namespace, string(Namespace))), table.Namespace, "")
 		}
 	}
 }
@@ -361,7 +470,7 @@ func (s *suggester) words(kind Kind, words []string) {
 		if s.upper {
 			word = strings.ToUpper(word)
 		}
-		if s.fits(word) {
+		if s.fits(word) && !slices.ContainsFunc(s.items, func(i Item) bool { return i.Insert == word }) { // or a column is called so
 			s.add(Item{Kind: kind, Label: word, Match: word, Insert: word})
 		}
 	}
@@ -410,7 +519,12 @@ func (s *suggester) fits(name string) bool {
 }
 
 func (s *suggester) quote(name string) string {
-	if isPlain(name) && !slices.Contains(s.syntax.Keywords, strings.ToLower(name)) {
+	reserved := s.syntax.Reserved
+	if len(reserved) == 0 {
+		reserved = s.syntax.Keywords
+	}
+	small := strings.ToLower(name)
+	if isPlain(name) && !slices.Contains(reserved, small) && (name == small || !s.syntax.SmallNames) {
 		return name
 	}
 	return s.syntax.Quoted(name)

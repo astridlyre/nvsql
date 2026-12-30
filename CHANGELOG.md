@@ -13,7 +13,8 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 - PostgreSQL 15 and later: set `adapter = "postgres"` for a connection. So far it runs
   queries, stops them, marks mistakes, and copies and exports results. The sidebar shows
   schemas with their tables, views, materialized views, functions and procedures, and `i`,
-  `p`, `s` and `g d` work there and in results.
+  `p`, `s` and `g d` work there and in results. Completion knows its words and puts quotes
+  around names that need them, such as `"Order"`.
 - The status line says when a transaction has failed and needs a rollback (PostgreSQL). A
   `commit` that PostgreSQL answers with a rollback shows as a failure.
 - A package for Arch Linux, to build with `makepkg`. It isn't in the AUR yet.

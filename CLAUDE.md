@@ -89,7 +89,7 @@ Create a package only when a test needs it.
 - `queries.lua` decides what Enter means: only Neovim knows whether it is in the command-line window. It sends the text; `app` picks the statement and runs it.
 - Keys overtake other requests. Send a request that later keys depend on with `finish`, not `notify`.
 
-- `setup.lua` runs before Neovim reads any config, so that a config can use `vim.g.nvsql`, `require('nvsql.theme')` and `require('nvsql.config')`. These are public, like `vim.g.nvsql_adapter`, which `queries.lua` sets: `docs/neovim.md` promises them.
+- `setup.lua` runs before Neovim reads any config, so that a config can use `vim.g.nvsql`, `require('nvsql.theme')`, `require('nvsql.syntax')` and `require('nvsql.config')`. These are public, like `vim.g.nvsql_adapter`, which `queries.lua` sets: `docs/neovim.md` promises them.
 - Neovim reports each style twice, exact and for a palette. `nvsql_colors` says which one to draw.
 
 ### Completion
@@ -97,6 +97,8 @@ Create a package only when a test needs it.
 - Every request gets an answer, if only an empty one, because Neovim waits for it.
 - `Syntax.Phrases` lists which words follow each other, with slots such as `<table>` for names. While a phrase fits, only its words and names are offered. A test gives each phrase to the database's own parser.
 - `Syntax.Snippets` are pieces to fill in. A field left empty stays `<like this>`, which no database runs; a test checks that, and that a filled one is SQL. They come first in the menu, so `ctrl+y` accepts them; `maxSnippets` leaves room for the plain names below. `Column.Filled` columns are left out.
+- What completion puts in, the database must take for exactly that name: the contract suite tries odd ones. `Syntax.Reserved` has the words that need quotes; without it all `Keywords` do. With `Syntax.SmallNames` capitals need them too, and `item.meant` has what the database makes of a name: use that to look for tables, and `item.parts` for what is replaced. `Order` and `order` can be two tables, so `find` takes the exact one first.
+- `innermost` treats a function between dollars like a text of its own, but only after `create` and `do`.
 - After `on`, `complete/joins.go` offers whole conditions from `Table.RefersTo`, which `Schema` loads for all tables at once. Only tables of the same `SELECT` count (`statement.joining`), and a key we don't fully know gives nothing: a wrong join returns wrong rows without a word.
 - What starts with the typed letters comes first, in the order we suggest it. Below come the names that `match` finds in another way (`loose`), but only names, not keywords, functions, joins or snippets, and none right after a value, where an operator is more likely.
 - Neovim drops what doesn't start with the typed letters. So `filter_text` in `complete.lua` gives it those letters instead of the name, except to plugins that rank by themselves.
@@ -235,6 +237,7 @@ Create a package only when a test needs it.
 - Several functions can share a name, so the types of the arguments are part of `Object.Name`; `routineName` writes them for the list and for finding it again. A trigger's name only counts for its table: `Object.Of`.
 - `definition.go` writes tables from the catalog. `TestDefinitionsMakeTheSameAgain` runs the result in an empty schema and compares the catalogs: add to `everything` what a table can have.
 - `Trace` lets PostgreSQL describe a statement, which runs nothing (`TracesUnrun`), and does the same with the definition of a view to get to the table below. Two uses of one table look the same there, so a `Source` is only given if `once` is sure that there is one use.
+- Vim's SQL files misread PostgreSQL (`#>>`, `$$`), so `internal/nvim/postgres.vim` is ours. `TestColouredWordsAreReal` compares its words with the server's; leave out words that people name columns after.
 - We speak the protocol ourselves, on the connection that `pgconn` opens (`stream.go`), because the driver can't ask for some rows.
 
 ### Database adapters

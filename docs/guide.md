@@ -37,6 +37,9 @@ own.
   snippet, above the names and again after a space. `ctrl+j` goes to the next
   field and `ctrl+k` back, as do `Tab` and `shift+Tab`. A field you leave empty,
   like `<email>`, makes the database refuse the statement.
+- PostgreSQL reads names without quotes in small letters, so names with capitals get
+  quotes: `ord` becomes `"Order"`. After `on conflict` there is `excluded.`, after `::` come
+  the types, and names complete inside `$$ … $$` of a function too.
 - Brackets and quotes come in pairs. Typing the closing one goes over it,
   backspace removes an empty pair, and Enter between brackets opens a line. After
   a letter, before a word or inside a string you get only what you type.

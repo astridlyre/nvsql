@@ -1,20 +1,43 @@
 package postgres
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // These are the ones people type often, not all there are.
 var (
-	keywords = strings.Fields(`
+	keywords = slices.Concat(strings.Fields(`
 		select from where and or not in is null like ilike similar between exists any some as distinct
-		join left right inner full cross natural lateral on using group by having order asc desc nulls limit offset fetch first
-		union intersect except all with recursive materialized case when then else end over partition window filter within
+		join left right inner full outer cross natural lateral on using group by having order asc desc nulls limit offset fetch first last
+		union intersect except all with recursive ordinality materialized case when then else end over partition window filter within
 		insert into values update set delete merge matched returning conflict do nothing default truncate
 		create alter drop rename table view index sequence schema type extension database role policy function procedure trigger
-		add modify column primary foreign key references unique constraint check generated always identity cascade restrict
-		int integer bigint smallint numeric decimal real double precision char varchar character text bytea date time timestamp
-		timestamptz interval boolean uuid json jsonb inet serial bigserial array row
-		begin commit rollback start transaction savepoint release show explain analyze call execute prepare
-		grant revoke vacuum refresh reindex copy lock true false for if extract overlaps collate`)
+		add column primary foreign key references unique constraint check generated always identity cascade restrict
+		array row begin commit rollback start transaction savepoint release show reset explain analyze call execute prepare
+		grant revoke vacuum refresh reindex copy lock comment temporary unlogged concurrently
+		true false for of only if extract overlaps collate`), dataTypes)
+
+	// dataTypes can follow ::.
+	dataTypes = strings.Fields(`
+		int integer bigint smallint numeric decimal real double char varchar character text bytea date time timestamp
+		timestamptz timetz interval boolean bool uuid json jsonb jsonpath xml inet cidr macaddr bit varbit money name oid
+		point box circle polygon tsvector tsquery int4range int8range numrange daterange tsrange tstzrange
+		regclass regtype regproc regrole regnamespace
+		serial bigserial`)
+
+	// pseudoTypes stand for a type and a sequence, and only in a table.
+	pseudoTypes = []string{"serial", "bigserial"}
+
+	// reserved are the words that can't be a name without quotes, in any version from 15.
+	reserved = strings.Fields(`
+		all analyse analyze and any array as asc asymmetric both case cast check collate column constraint create current_catalog
+		current_date current_role current_time current_timestamp current_user default deferrable desc distinct do else end except
+		false fetch for foreign from grant group having in initially intersect into lateral leading limit localtime localtimestamp
+		not null offset on only or order placing primary references returning select session_user some symmetric system_user table
+		then to trailing true union unique user using variadic when where window with
+		authorization binary collation concurrently cross current_schema freeze full ilike inner is isnull join left like natural
+		notnull outer overlaps right similar tablesample verbose`)
 
 	// functions leaves out those that are written like one, such as COALESCE, only in
 	// grammatical.

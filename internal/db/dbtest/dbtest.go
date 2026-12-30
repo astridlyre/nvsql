@@ -69,6 +69,7 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("measuring", subject.measures)
 	t.Run("tracing", subject.traces)
 	t.Run("objects", subject.findsObjects)
+	t.Run("completing", subject.completes)
 	t.Run("reshaping", subject.knowsWhatChangesSchema)
 	t.Run("changes", subject.knowsWhatChanges)
 }

@@ -10,7 +10,8 @@ import (
 
 // item is a name, with its parts between the dots, or a symbol.
 type item struct {
-	parts  []string
+	parts  []string // as they are written
+	meant  []string // what the database makes of them
 	symbol string
 	end    int // where it ends in the text
 
@@ -60,12 +61,12 @@ func read(text string, syntax sqltext.Syntax) (items []item, inText bool) {
 			last := joinable(items, token.Start)
 			switch {
 			case last == nil:
-				items = append(items, item{parts: []string{name}, lastStart: token.Start})
+				items = append(items, item{parts: []string{name}, meant: []string{name}, lastStart: token.Start})
 				last = &items[len(items)-1]
 			case last.quoted: // a doubled quote stands for one
-				last.parts[len(last.parts)-1] += string(quote.Close) + name
+				last.extend(string(quote.Close)+name, string(quote.Close)+name)
 			default:
-				last.parts[len(last.parts)-1] += name
+				last.extend(name, name)
 				last.lastStart = token.Start
 			}
 			last.quoted, last.open, last.quote, last.end = true, token.Open, quote, token.End
@@ -81,13 +82,17 @@ func read(text string, syntax sqltext.Syntax) (items []item, inText bool) {
 			}
 		case token.Kind == sqltext.Word:
 			parts := strings.Split(piece, ".")
+			meant := parts
+			if syntax.SmallNames {
+				meant = strings.Split(strings.ToLower(piece), ".")
+			}
 			last := joinable(items, token.Start)
 			if last == nil {
-				items = append(items, item{parts: parts})
+				items = append(items, item{parts: parts, meant: slices.Clone(meant)})
 				last = &items[len(items)-1]
 			} else {
-				last.parts[len(last.parts)-1] += parts[0]
-				last.parts = append(last.parts, parts[1:]...)
+				last.extend(parts[0], meant[0])
+				last.parts, last.meant = append(last.parts, parts[1:]...), append(last.meant, meant[1:]...)
 			}
 			last.quoted, last.open, last.end = false, false, token.End
 			last.lastStart = token.End - len(parts[len(parts)-1])
@@ -96,6 +101,12 @@ func read(text string, syntax sqltext.Syntax) (items []item, inText bool) {
 		}
 	}
 	return items, false
+}
+
+// extend adds to the last part.
+func (i *item) extend(written, meant string) {
+	i.parts[len(i.parts)-1] += written
+	i.meant[len(i.meant)-1] += meant
 }
 
 // joinable returns the last item if it is a name that goes on at a position.
@@ -163,8 +174,10 @@ func (s source) name() string {
 // statement is what we make of the text around the cursor.
 type statement struct {
 	position position
+	calls    bool // it begins with CALL
 	sources  []source
 	withs    []source
+	refused  []source // the table that EXCLUDED has the columns of, after ON CONFLICT
 	joining  []source // right after ON: the tables it can be about, the joined one last
 }
 
@@ -205,7 +218,7 @@ type place struct {
 
 // scan reads a statement and finds out about the position before items[at].
 func scan(items []item, at int) statement {
-	found := statement{withs: findWiths(items)}
+	found := statement{withs: findWiths(items), calls: len(items) > 0 && items[0].word() == "call"}
 	now := place{position: keywords}
 	var outer []place
 	previous := ""
@@ -227,6 +240,12 @@ func scan(items []item, at int) statement {
 		}
 		if word == "update" && slices.Contains([]string{"key", "for", "on"}, previous) {
 			next = expression // ON DUPLICATE KEY UPDATE and the like
+		}
+		if word == "using" && slices.Contains([]string{"merge", "delete"}, items[0].word()) && len(outer) == 0 && len(found.sources) == 1 {
+			next, special = tables, true
+		}
+		if word == "conflict" && previous == "on" && len(found.sources) > 0 {
+			found.refused = found.sources[:1:1]
 		}
 		switch {
 		case it.symbol == "(":
@@ -260,10 +279,10 @@ func scan(items []item, at int) statement {
 			}
 		case now.position == tables:
 			now.sources = append(now.sources, len(found.sources))
-			found.sources = append(found.sources, source{path: it.parts})
+			found.sources = append(found.sources, source{path: it.meant})
 			now.position, now.named = keywords, true
 		case now.named:
-			found.sources[len(found.sources)-1].alias = it.parts[len(it.parts)-1]
+			found.sources[len(found.sources)-1].alias = it.meant[len(it.meant)-1]
 			now.position, now.named = keywords, false
 		default:
 			now.position = expression
@@ -301,13 +320,13 @@ func findWiths(items []item) []source {
 			}
 			for _, column := range rest[1:end] {
 				if column.parts != nil {
-					columns = append(columns, db.Column{Name: column.parts[0]})
+					columns = append(columns, db.Column{Name: column.meant[0]})
 				}
 			}
 			rest = rest[end+1:]
 		}
 		if len(rest) > 1 && rest[0].word() == "as" && rest[1].symbol == "(" {
-			found = append(found, source{alias: it.parts[len(it.parts)-1], columns: columns})
+			found = append(found, source{alias: it.meant[len(it.meant)-1], columns: columns})
 		}
 	}
 	return found
