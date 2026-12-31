@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -15,7 +16,7 @@ import (
 // However nvsql is told to go, what was typed is in its file, and the setup command is gone.
 // This is the real program, with real signals in a real terminal.
 func TestSignals(t *testing.T) {
-	for _, program := range []string{"script", "nvim"} {
+	for _, program := range []string{"script", "nvim", "pgrep"} {
 		if _, err := exec.LookPath(program); err != nil {
 			if os.Getenv("NVSQL_REQUIRE_SHELLS") != "" {
 				t.Fatal(err)
@@ -28,7 +29,7 @@ func TestSignals(t *testing.T) {
 	}
 	for name, end := range map[string]func(nvsql int, terminal *exec.Cmd) error{
 		"terminated": signalled(syscall.SIGTERM), "interrupted": signalled(syscall.SIGINT), "hung up": signalled(syscall.SIGHUP),
-		"killed":        signalled(syscall.SIGKILL), // then Neovim and a guard do it
+		"killed":        signalled(syscall.SIGKILL), // then a guard stops the setup command
 		"terminal gone": func(_ int, terminal *exec.Cmd) error { return terminal.Process.Kill() },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -94,14 +95,27 @@ func TestSignals(t *testing.T) {
 			if nvsql <= 0 || setup <= 0 || syscall.Kill(setup, 0) != nil {
 				t.Fatalf("nvsql is process %d, its setup command %d", nvsql, setup)
 			}
+			started := childrenOf(t, nvsql)
+			if len(started) < 2 { // Neovim and the setup command
+				t.Fatalf("nvsql has only started %v", started)
+			}
+			saved := func() bool {
+				text, err := os.ReadFile(filepath.Join(dir, "data/nvsql/queries/s.sql"))
+				return err == nil && strings.TrimSpace(string(text)) == "select 8675309"
+			}
+			if name == "killed" { // nobody can ask Neovim to save then, so only what it saves every second is sure
+				until(t, shown, "the text in its file", saved)
+			}
 			if err := end(nvsql, terminal); err != nil {
 				t.Fatal(err)
 			}
-			until(t, shown, "the end", func() bool { return syscall.Kill(nvsql, 0) != nil && syscall.Kill(setup, 0) != nil })
-			until(t, shown, "the text in its file", func() bool {
-				text, err := os.ReadFile(filepath.Join(dir, "data/nvsql/queries/s.sql"))
-				return err == nil && strings.TrimSpace(string(text)) == "select 8675309"
+			// Neovim may outlive nvsql for a moment, to save the text.
+			until(t, shown, "the end of all", func() bool {
+				return !slices.ContainsFunc(append(started, nvsql, setup), func(pid int) bool { return syscall.Kill(pid, 0) == nil })
 			})
+			if !saved() {
+				t.Error("the text is gone")
+			}
 		})
 	}
 }
@@ -111,4 +125,22 @@ func processIn(dir, file string) int {
 	text, _ := os.ReadFile(filepath.Join(dir, file))
 	pid, _ := strconv.Atoi(strings.TrimSpace(string(text)))
 	return pid
+}
+
+// childrenOf returns the processes that another one has started.
+func childrenOf(t *testing.T, parent int) []int {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "pgrep", "-P", strconv.Itoa(parent)).Output() //nolint:gosec // only a number
+	if err != nil {
+		t.Fatal(err)
+	}
+	var children []int
+	for text := range strings.FieldsSeq(string(out)) {
+		pid, err := strconv.Atoi(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		children = append(children, pid)
+	}
+	return children
 }

@@ -86,7 +86,7 @@ Create a package only when a test needs it.
 ### Neovim
 - Effects start in order, directly from Bubble Tea's `Update`. Never send input through a `tea.Cmd`: those run concurrently and would scramble the keys.
 - Never wait for Neovim to answer on the UI goroutine. At a "Press ENTER" prompt it answers nothing but key presses.
-- Neovim has a session of its own, or a closing window would end it before it can save. `Close` calls `keep`, which saves what is there, and what can't be saved as a copy. If nvsql is killed, `UILeave` does it: by `VimLeavePre` the text is gone. A signal to Neovim itself leaves no time at all, hence the save every second.
+- Neovim has a session of its own, or a closing window would end it before it can save. `Close` calls `keep`, which saves what is there, and what can't be saved as a copy. If nvsql is killed, `UILeave` does it: by `VimLeavePre` the text is gone. But Neovim skips `UILeave` if that happens inside another autocommand. A signal to Neovim itself leaves no time at all. Hence the save every second: that is all we promise after a `kill -9`.
 - Every key makes `watch` ask whether Neovim answers. One that waits for the user does, one that is stuck doesn't (`Editor.Silent`, context `Stuck`). Then quitting goes without it, and other keys still go there: `ctrl+c` ends a loop.
 - Neovim reports its splits, so `app.Update` can decide by itself whether `ctrl+w h` moves inside Neovim or to the next pane.
 
