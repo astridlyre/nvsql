@@ -6,13 +6,13 @@ What changes for people who use nvsql, newest first, in the form of
 (0.2.0) may change the config file, the keys, the command line or what a Neovim
 config can rely on, and says so here. A patch (0.1.1) never does.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-31
 
 ### Changed
 
 - **A server on another machine has to encrypt the connection.** `tls = "false"` works only for
   one on this machine, and `"preferred"` no longer goes without encryption elsewhere. If your
-  server can't encrypt, connect [through a tunnel](docs/connections.md#through-a-tunnel).
+  server can't encrypt, connect [through a tunnel](https://github.com/astridlyre/nvsql/blob/v0.5.0/docs/connections.md#through-a-tunnel).
 - PostgreSQL: with `tls = "true"`, `~/.postgresql/root.crt` and `PGSSLROOTCERT` no longer
   count. Name the file in `tls_ca`.
 - Two connections whose names differ only in capitals are an error. On a Mac they shared
@@ -26,7 +26,7 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 ### Added
 
 - MySQL: if a procedure gives more than one result, nvsql says how many it doesn't show.
-- You can [check a download](SECURITY.md#checking-a-download): GitHub signs which commit an
+- You can [check a download](https://github.com/astridlyre/nvsql/blob/v0.5.0/SECURITY.md#checking-a-download): GitHub signs which commit an
   archive was built from, and whoever builds that commit gets the same archive.
 - `tls_ca` and `tls_server_name`, for servers whose certificate isn't signed by somebody your
   system trusts, or has another name.
@@ -208,6 +208,7 @@ The first release. MySQL 8 and later works well, SQLite has the basics.
 - Light and dark themes, the terminal's own colours, or a theme file.
 - Completion for bash, zsh and fish, and a manual page.
 
+[0.5.0]: https://github.com/astridlyre/nvsql/releases/tag/v0.5.0
 [0.4.1]: https://github.com/astridlyre/nvsql/releases/tag/v0.4.1
 [0.4.0]: https://github.com/astridlyre/nvsql/releases/tag/v0.4.0
 [0.3.0]: https://github.com/astridlyre/nvsql/releases/tag/v0.3.0
