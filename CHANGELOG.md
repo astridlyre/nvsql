@@ -26,6 +26,8 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 ### Added
 
 - MySQL: if a procedure gives more than one result, nvsql says how many it doesn't show.
+- You can [check a download](SECURITY.md#checking-a-download): GitHub signs which commit an
+  archive was built from, and whoever builds that commit gets the same archive.
 - `tls_ca` and `tls_server_name`, for servers whose certificate isn't signed by somebody your
   system trusts, or has another name.
 - The sidebar says "Server not verified" if nobody has checked that a server on another

@@ -40,6 +40,10 @@ lint:
 	go vet ./...
 	golangci-lint run
 
+# known vulnerabilities in what we use; CI looks every day
+vulnerabilities:
+	./scripts/vulnerabilities.sh
+
 fix:
 	go fix ./...
 

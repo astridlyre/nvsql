@@ -1,0 +1,27 @@
+# Proposes updates once a week, as one pull request for each kind, which CI then tests.
+# Whoever takes over a package publishes a bad version soon, and it is mostly found within
+# days: hence the wait. Updates that fix a known vulnerability come at once.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      go:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(ci)"

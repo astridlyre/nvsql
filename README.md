@@ -54,7 +54,7 @@ These are optional, and nvsql uses them if they are there:
 ## Install
 
 Download nvsql from the [releases](https://github.com/astridlyre/nvsql/releases), unpack
-it, and put `nvsql` somewhere in your `PATH`.
+it, and put `nvsql` somewhere in your `PATH`. [How to check a download](SECURITY.md#checking-a-download).
 
 On Arch Linux, `makepkg` makes a package of the last release, with the manual page and shell
 completion in their places. It isn't in the AUR yet, so get the recipe from here:
