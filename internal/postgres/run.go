@@ -88,7 +88,7 @@ func (s *session) Count(ctx context.Context, statement string, _ int) (int, erro
 	err := s.Guard(ctx, func() error {
 		var err error
 		result, err = db.Collect(db.Limit{Rows: 1, Bytes: 100}, func(sink db.Sink) error {
-			_, err := s.stream(ctx, statement, allRows, sink)
+			_, err := s.stream(ctx, statement, allRows, expecting(1, sink))
 			return err
 		})
 		return err

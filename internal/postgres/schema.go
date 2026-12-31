@@ -35,6 +35,7 @@ const (
 	join pg_attribute a on a.attrelid = c.oid and a.attnum = k.here
 	join pg_attribute b on b.attrelid = d.oid and b.attnum = k.there
 	where x.contype = 'f' and x.conparentid = 0` // those of partitions follow from the table's
+	keyColumns = 11 // that readKey needs
 	inKeyOrder = ` order by n.nspname, c.relname, x.conname, k.place`
 )
 
@@ -80,9 +81,12 @@ func (s *session) schema(ctx context.Context, columnLimit, objectLimit int) (db.
 	if err := ctx.Err(); err != nil {
 		return db.Schema{}, err
 	}
-	found, err := s.names.ask(ctx, query{setPath, []string{s.searchPath()}}, query{text: findCurrent})
+	found, err := s.names.ask(ctx, query{setPath, 1, []string{s.searchPath()}}, query{text: findCurrent, columns: 1})
 	if err != nil {
 		return db.Schema{}, err
+	}
+	if len(found[1]) != 1 {
+		return db.Schema{}, errGarbled
 	}
 	schema := db.Schema{Current: found[1][0][0], Others: "Other schemas"}
 	if schema.Current == "" {
@@ -90,9 +94,9 @@ func (s *session) schema(ctx context.Context, columnLimit, objectLimit int) (db.
 	}
 	// One more than we want tells whether there are more.
 	found, err = s.names.ask(ctx,
-		query{listColumns, []string{schema.Current, strconv.Itoa(columnLimit + 1)}},
-		query{listRoutines, []string{schema.Current, strconv.Itoa(objectLimit + 1)}},
-		query{text: listReferences + inKeyOrder},
+		query{listColumns, 6, []string{schema.Current, strconv.Itoa(columnLimit + 1)}},
+		query{listRoutines, 3, []string{schema.Current, strconv.Itoa(objectLimit + 1)}},
+		query{text: listReferences + inKeyOrder, columns: keyColumns},
 	)
 	if err != nil {
 		return db.Schema{}, err
@@ -121,10 +125,10 @@ func (s *session) searchPath() string {
 		// Not with the context of whoever asks: a cancel would spoil a transaction.
 		ctx, stop := context.WithTimeout(context.Background(), cancelTimeout)
 		defer stop()
-		_, err := s.exchange(ctx, "show search_path", someRows, db.Sink{
+		_, err := s.exchange(ctx, "show search_path", someRows, expecting(1, db.Sink{
 			Columns: func([]string) error { return nil },
 			Row:     func(row []db.Value) error { path, known = row[0].Text, true; return nil },
-		})
+		}))
 		known = known && err == nil
 	}
 	s.pathLock.Lock()

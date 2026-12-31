@@ -11,6 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export CGO_ENABLED=0 NVSQL_REQUIRE_DB=1
 long=${1:-5m} each=${2:-30s}
+echo "Random tests for $long, all at once and without a word, then each fuzz target for $each."
 
 failed=0
 mapfile -t random < <(grep -rl --include='*.go' 'testkit\.Seeds(' internal | xargs -n1 dirname | sort -u)

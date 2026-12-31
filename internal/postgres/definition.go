@@ -18,8 +18,8 @@ func (s *session) Definition(ctx context.Context, object db.Object) (string, err
 		return "", fmt.Errorf("there is no definition of a %s", object.Kind)
 	}
 	texts := make([]query, len(define.ask))
-	for i, text := range define.ask {
-		texts[i] = query{text: text, with: []string{object.Namespace, object.Name}}
+	for i, q := range define.ask {
+		texts[i] = query{q.text, q.columns, []string{object.Namespace, object.Name}}
 		if object.Of != "" {
 			texts[i].with = append(texts[i].with, object.Of)
 		}
@@ -37,17 +37,19 @@ func (s *session) Definition(ctx context.Context, object db.Object) (string, err
 // definitions says for each kind what to ask, which gives nothing first if there is no such
 // thing, and how to put the answers together.
 var definitions = map[db.ObjectKind]struct {
-	ask   []string
+	ask   []query
 	write func(found [][][]string) (string, error)
 }{
-	db.BaseTable: {[]string{
-		tableFacts + ` and c.relkind in ('r', 'p', 'f')`, columnFacts, constraintFacts, sequenceFacts, indexFacts, commentFacts, policyFacts, parentFacts, partitionFacts,
+	db.BaseTable: {[]query{
+		{text: tableFacts + ` and c.relkind in ('r', 'p', 'f')`, columns: 8}, {text: columnFacts, columns: 7}, {text: constraintFacts, columns: 3},
+		{text: sequenceFacts, columns: 14}, {text: indexFacts, columns: 1}, {text: commentFacts, columns: 2}, {text: policyFacts, columns: 6},
+		{text: parentFacts, columns: 1}, {text: partitionFacts, columns: 1},
 	}, writeTable},
-	db.View:             {[]string{viewFacts + ` and c.relkind = 'v'`, commentFacts, indexFacts}, writeView},
-	db.MaterializedView: {[]string{viewFacts + ` and c.relkind = 'm'`, commentFacts, indexFacts}, writeView},
-	db.Function:         {[]string{routineText + ` and p.prokind in ('f', 'w')`}, writeText},
-	db.Procedure:        {[]string{routineText + ` and p.prokind = 'p'`}, writeText},
-	db.Trigger:          {[]string{triggerText}, writeText},
+	db.View:             {[]query{{text: viewFacts + ` and c.relkind = 'v'`, columns: 5}, {text: commentFacts, columns: 2}, {text: indexFacts, columns: 1}}, writeView},
+	db.MaterializedView: {[]query{{text: viewFacts + ` and c.relkind = 'm'`, columns: 5}, {text: commentFacts, columns: 2}, {text: indexFacts, columns: 1}}, writeView},
+	db.Function:         {[]query{{text: routineText + ` and p.prokind in ('f', 'w')`, columns: 1}}, writeText},
+	db.Procedure:        {[]query{{text: routineText + ` and p.prokind = 'p'`, columns: 1}}, writeText},
+	db.Trigger:          {[]query{{text: triggerText, columns: 2}}, writeText},
 }
 
 const (

@@ -35,7 +35,9 @@ const (
 // About implements db.Inspector.
 func (s *session) About(ctx context.Context, table db.Object) (db.About, error) {
 	of := []string{table.Namespace, table.Name}
-	found, err := s.names.ask(ctx, query{listIndexes, of}, query{refersTo, of}, query{referredBy, of}, query{listTriggers, of})
+	found, err := s.names.ask(ctx,
+		query{listIndexes, 8, of}, query{refersTo, keyColumns, of}, query{referredBy, keyColumns, of}, query{listTriggers, 3, of},
+	)
 	if err != nil {
 		return db.About{}, err
 	}

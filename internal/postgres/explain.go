@@ -85,13 +85,13 @@ func (s *session) commands(statements []string) error {
 // plan asks for a plan, and for the sizes of the tables in it: PostgreSQL only says how
 // many rows are left after filtering.
 func (s *session) plan(ctx context.Context, before, statement string) ([]db.Step, error) {
-	ask := func(statement string) (db.Result, error) {
+	ask := func(statement string, columns int) (db.Result, error) {
 		return db.Collect(planLimit, func(sink db.Sink) error {
-			_, err := s.stream(ctx, statement, allRows, sink)
+			_, err := s.stream(ctx, statement, allRows, expecting(columns, sink))
 			return err
 		})
 	}
-	result, err := ask(before + sqltext.Bare(statement, syntax))
+	result, err := ask(before+sqltext.Bare(statement, syntax), 1)
 	if err != nil {
 		err = mistaken(err, before+statement)
 		var mistake *db.MistakeError
@@ -116,7 +116,7 @@ func (s *session) plan(ctx context.Context, before, statement string) ([]db.Step
 	}
 	catalog := map[relation]stored{}
 	if relations := relationsOf(nodes); len(relations) > 0 {
-		result, err := ask(sizes(relations))
+		result, err := ask(sizes(relations), 4)
 		if err != nil {
 			return nil, err
 		}

@@ -387,7 +387,10 @@ func TestSecondConnection(t *testing.T) {
 	// Closing must not wait for an answer that takes long.
 	pid = s.names.conn.PID()
 	slow := make(chan error, 1)
-	go func() { _, err := s.names.ask(context.Background(), query{text: "select pg_sleep(20)"}); slow <- err }()
+	go func() {
+		_, err := s.names.ask(context.Background(), query{text: "select pg_sleep(20)", columns: 1})
+		slow <- err
+	}()
 	time.Sleep(50 * time.Millisecond)
 	begin := time.Now()
 	if err := s.Close(); err != nil {

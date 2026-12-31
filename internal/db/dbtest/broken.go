@@ -2,6 +2,7 @@ package dbtest
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"maps"
 	"math/rand/v2"
@@ -95,11 +96,22 @@ func (s Subject) useBadLine(t *testing.T, line badLine) []called {
 	}
 	var lines sync.WaitGroup
 	lines.Go(func() { line.forward(listener, &lines) })
-	defer lines.Wait()
-	defer func() { _ = listener.Close() }()
+	calls := s.callAll(t, line, listener.Addr())
+	_ = listener.Close()
+	// Not deferred: it would hide a panic of the adapter. The driver of PostgreSQL takes up
+	// to 15 seconds to close what is broken.
+	watchdog := time.AfterFunc(2*slowest, func() {
+		stacks := make([]byte, 1<<20)
+		panic(fmt.Sprintf("seed %d: a connection is still open, %s at byte %d:\n%s", line.seed, line.harm, line.after, stacks[:runtime.Stack(stacks, true)])) // a failure would only be shown at the end, which may never come
+	})
+	lines.Wait()
+	watchdog.Stop()
+	return calls
+}
 
+func (s Subject) callAll(t *testing.T, line badLine, address net.Addr) []called {
 	description := s.Adapter.Describe()
-	_, port, _ := net.SplitHostPort(listener.Addr().String())
+	_, port, _ := net.SplitHostPort(address.String())
 	target := db.Target{Fields: maps.Clone(s.Good.Fields), Password: s.Good.Password}
 	target.Fields[description.Port] = port
 	if line.seed%4 > 0 { // encryption would notice all but the first bytes
@@ -111,7 +123,7 @@ func (s Subject) useBadLine(t *testing.T, line badLine) []called {
 		defer stop()
 		watchdog := time.AfterFunc(slowest, func() {
 			stacks := make([]byte, 1<<20)
-			t.Errorf("seed %d: %s hangs after %s at byte %d:\n%s", line.seed, name, line.harm, line.after, stacks[:runtime.Stack(stacks, true)])
+			panic(fmt.Sprintf("seed %d: %s hangs after %s at byte %d:\n%s", line.seed, name, line.harm, line.after, stacks[:runtime.Stack(stacks, true)]))
 		})
 		err := work(ctx)
 		watchdog.Stop()

@@ -82,7 +82,12 @@ func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
 	s.unverified = connector.elsewhere.Load() && !secure.Checked(target.Fields)
 	s.killer.SetMaxIdleConns(-1)
 	s.pool.SetConnMaxIdleTime(idleTime)
-	if err := conn.QueryRowContext(ctx, "select connection_id()").Scan(&s.id); err != nil {
+	release := s.line.endWith(ctx)
+	err = conn.QueryRowContext(ctx, "select connection_id()").Scan(&s.id)
+	if !release() && err == nil {
+		err = ctx.Err() // it came too late: the line is closed
+	}
+	if err != nil {
 		return nil, errors.Join(explain(err), s.Close())
 	}
 	return s, nil
@@ -119,7 +124,7 @@ func (s *session) aside(ctx context.Context) (conn *sql.Conn, release func(), er
 	if err != nil {
 		return nil, nil, errors.Join(err, conn.Close())
 	}
-	keep := context.AfterFunc(ctx, func() { _ = line.Close() })
+	keep := line.endWith(ctx)
 	return conn, func() {
 		keep()
 		_ = conn.Close() // it goes back to the pool

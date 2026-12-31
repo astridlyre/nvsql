@@ -1,6 +1,7 @@
 package mysql
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -185,5 +186,73 @@ func TestCancelWithoutAKill(t *testing.T) {
 				t.Fatal("still running")
 			}
 		})
+	}
+}
+
+// The driver waits for the end of an answer without looking at the time.
+func TestOpeningEndsInTime(t *testing.T) {
+	target := with(server(t), "tls", "false")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		client, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = client.Close() }()
+		server, err := net.Dial("tcp", net.JoinHostPort(target.Fields["host"], target.Fields["port"]))
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer func() { _ = server.Close() }()
+		var asked atomic.Bool
+		go func() {
+			defer func() { _ = client.Close() }()
+			for buffer := make([]byte, 1<<16); ; {
+				n, err := server.Read(buffer)
+				if err != nil {
+					return
+				}
+				if asked.Load() {
+					n -= 3 // of the packet that ends the answer
+				}
+				if _, err := client.Write(buffer[:n]); err != nil {
+					return
+				}
+			}
+		}()
+		for buffer := make([]byte, 1<<16); ; {
+			n, err := client.Read(buffer)
+			if err != nil {
+				return
+			}
+			asked.Store(bytes.Contains(buffer[:n], []byte("connection_id()")))
+			if _, err := server.Write(buffer[:n]); err != nil {
+				return
+			}
+		}
+	}()
+	_, port, _ := net.SplitHostPort(listener.Addr().String())
+	ctx, stop := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer stop()
+	done := make(chan error, 1)
+	go func() {
+		session, err := Adapter{}.Open(ctx, with(target, "port", port))
+		if session != nil {
+			_ = session.Close()
+		}
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("it says that it is connected")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("still connecting")
 	}
 }

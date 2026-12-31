@@ -98,7 +98,7 @@ func TestConnectionsSuitAPooler(t *testing.T) {
 	known := []string{"user", "database", "client_encoding", "standard_conforming_strings", "application_name", "encrypted"}
 	p := pretend(t, "tcp", "127.0.0.1:0", nil)
 	s := open(t, p.target("false"))
-	_, _ = s.names.ask(t.Context(), query{text: "select 1"})
+	_, _ = s.names.ask(t.Context(), query{text: "select 1", columns: 1})
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if len(p.arrivals) != 2 {
@@ -114,7 +114,7 @@ func TestConnectionsSuitAPooler(t *testing.T) {
 
 	real := open(t, good(t))
 	look := func() string {
-		found, err := real.names.ask(t.Context(), query{text: "select concat_ws(' ', current_setting('search_path'), current_setting('transaction_read_only'), current_setting('lock_timeout'))"})
+		found, err := real.names.ask(t.Context(), query{text: "select concat_ws(' ', current_setting('search_path'), current_setting('transaction_read_only'), current_setting('lock_timeout'))", columns: 1})
 		if err != nil || len(found) != 1 || len(found[0]) != 1 {
 			t.Fatalf("%+v, %v", found, err)
 		}

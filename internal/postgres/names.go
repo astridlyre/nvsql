@@ -37,9 +37,13 @@ var errClosed = errors.New("the connection is closed")
 
 // query is a question for the catalog.
 type query struct {
-	text string
-	with []string
+	text    string
+	columns int // of each row; whoever reads the rows relies on it
+	with    []string
 }
+
+// errGarbled is what a server says that isn't one, or that something on the way has changed.
+var errGarbled = errors.New("the server sent something that doesn't fit the question")
 
 // ask sends all questions at once, and returns the rows of each. A null comes as an empty
 // text.
@@ -99,6 +103,9 @@ func send(ctx context.Context, conn *pgconn.PgConn, queries []query) ([][][]stri
 			return nil, result.Err
 		}
 		for _, values := range result.Rows {
+			if len(values) != queries[i].columns {
+				return nil, errGarbled
+			}
 			row := make([]string, len(values))
 			for j, value := range values {
 				row[j] = string(value)

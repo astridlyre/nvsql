@@ -67,7 +67,7 @@ func (s *session) origins(ctx context.Context, statement string, seen map[string
 		return origins, nil
 	}
 	rows, err := db.Collect(db.Limit{Rows: len(places), Bytes: 1 << 26}, func(sink db.Sink) error {
-		_, err := s.stream(ctx, findColumns+strings.Join(places, ",")+")", someRows, sink)
+		_, err := s.stream(ctx, findColumns+strings.Join(places, ",")+")", someRows, expecting(6, sink))
 		return err
 	})
 	if err != nil {

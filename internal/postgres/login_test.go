@@ -100,7 +100,7 @@ func TestSecondConnectionExposesNothing(t *testing.T) {
 	plain.mu.Lock()
 	plain.curious = true
 	plain.mu.Unlock()
-	if _, err := s.names.ask(t.Context(), query{text: "select 1"}); !errors.Is(err, db.ErrPasswordExposed) {
+	if _, err := s.names.ask(t.Context(), query{text: "select 1", columns: 1}); !errors.Is(err, db.ErrPasswordExposed) {
 		t.Errorf("error = %v", err)
 	}
 }

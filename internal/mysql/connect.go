@@ -58,6 +58,8 @@ func (c *connector) Connect(ctx context.Context) (sqldriver.Conn, error) {
 			return true
 		})
 	}
+	release := line.endWith(ctx)
+	defer release()
 	local := secure.Local(line.RemoteAddr())
 	c.elsewhere.Store(!local)
 	if !local && c.settings.TLS == nil {
@@ -88,7 +90,8 @@ func (c *connector) Connect(ctx context.Context) (sqldriver.Conn, error) {
 }
 
 // line is what a connection talks over. While the driver skips the rest of a result it
-// doesn't look at its context, so only closing the line ends that.
+// doesn't look at its context, not even while it connects, so only closing the line ends
+// that. Whatever may take long needs endWith or, for a query of the user, stoppable.
 type line struct {
 	*net.TCPConn // not net.Conn, or the driver could not check whether it is still open
 	forget       func()
@@ -97,6 +100,12 @@ type line struct {
 func (l *line) Close() error {
 	l.forget()
 	return l.TCPConn.Close()
+}
+
+// endWith closes the line when ctx ends, until release is called. That says whether it was
+// in time.
+func (l *line) endWith(ctx context.Context) (release func() bool) {
+	return context.AfterFunc(ctx, func() { _ = l.Close() })
 }
 
 // lineOf returns the line of a connection from one of our pools.

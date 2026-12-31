@@ -175,6 +175,19 @@ const (
 	bytea   uint32 = 17
 )
 
+// expecting is for our own questions: it refuses rows that don't have as many columns, since
+// whoever reads them relies on it.
+func expecting(columns int, sink db.Sink) db.Sink {
+	row := sink.Row
+	sink.Row = func(values []db.Value) error {
+		if len(values) != columns {
+			return errGarbled
+		}
+		return row(values)
+	}
+	return sink
+}
+
 func readRow(values [][]byte, types []uint32) ([]db.Value, error) {
 	if len(values) != len(types) {
 		return nil, fmt.Errorf("the server sent a row of %d values for %d columns", len(values), len(types))

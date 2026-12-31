@@ -129,7 +129,7 @@ Create a package only when a test needs it.
 ### Queries
 - Not everyone wants to be asked before a `DELETE`, so never run a statement the cursor isn't clearly on. When in doubt, `sqltext.At` returns nothing.
 - `sqltext.Changes` decides what asks first. An adapter lists what only reads (`Syntax.Reading`); all else asks, also what we never heard of. While the question is there every key is an answer, and only `y` is a yes.
-- While the MySQL driver skips the rest of a result it doesn't look at its context, so only closing the line ends that (`line` in `mysql/connect.go`). Take connections from `aside`, not from the pool.
+- While the MySQL driver skips the rest of a result it doesn't look at its context, so only closing the line ends that (`line` in `mysql/connect.go`). Take connections from `aside`, not from the pool, and use `endWith` while connecting.
 - One query runs at a time. Cancelling must keep the session, with its transaction and temporary tables; that's why the MySQL adapter sends `KILL QUERY` instead of cancelling the driver's context. A cancel can overtake its statement, and a server that is idle ignores it, so `insist` asks until the statement has stopped. No row reaches a `db.Sink` after a cancel, though the server may still send some.
 - An adapter returns a `db.MistakeError` with what the database says about the place of an error: an offset, or a name and its clause. `sqltext.Locate` finds it in the statement; if it isn't sure, only the line gets the message. A mark on the wrong word is worse than none.
 - Only the adapter knows whether a failure took the whole transaction with it, so it adds `db.ErrTransactionUndone`. The state of the transaction alone doesn't tell: a failed `create table` in MySQL has committed it.
@@ -250,6 +250,7 @@ Create a package only when a test needs it.
 - The driver reads `~/.pgpass`, `PGPASSWORD` and more by itself. `settingsFor` overrules all of it: only the config and the keyring count.
 - `names` is a second connection for all that must not wait for a query. It opens when needed and again when it has died, only reads, and gives up on locks, because the user's own transaction may hold them. Its `search_path` is empty, so that definitions name every schema; `within` leaves out the one we are in.
 - `searchPath` asks the user's session with `SHOW`, which takes no snapshot: after a `select`, `set transaction` would no longer work. While the session is busy the last answer counts. So `set` and `rollback` are in `reshaping`, and so is `commit`, because the second connection sees only what is committed.
+- A question to the catalog says how many columns its rows have (`query.columns`, `expecting`). Whoever reads them relies on it, and a row that lacks one would end nvsql. `TestGarbledAnswers` asks each question through a middleman that shortens the rows.
 - Whoever uses `session.conn` holds `busy`. Ask `status()` for the state of the transaction, not the driver.
 - Several functions can share a name, so the types of the arguments are part of `Object.Name`; `routineName` writes them for the list and for finding it again. A trigger's name only counts for its table: `Object.Of`.
 - `definition.go` writes tables from the catalog. `TestDefinitionsMakeTheSameAgain` runs the result in an empty schema and compares the catalogs: add to `everything` what a table can have.
