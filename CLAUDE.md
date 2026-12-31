@@ -294,7 +294,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - Shell: a few integration tests against the real thing. `nvim` tests compare our grid with what Neovim says is on its screen; `tui` tests run the whole app in a terminal emulator. Both need `nvim` installed.
 - Database tests use a throwaway MySQL and PostgreSQL: start them with `just test-db`. Without them `just test` skips them; `just test-all` fails instead. Never test against another database.
 - CI's tests should take less than two minutes. `scripts/test.sh` uses the race detector only for the packages it lists, those that do several things at once: add a new shell package there.
-- A test that measures time compares two measurements if it can, such as a short history and a long one. A fixed limit fails on a slower machine.
+- A test that measures time compares two measurements if it can, such as a short history and a long one. A fixed limit fails on a slower machine. For how work grows, compare with something linear on the same input (`TestLongFilesAreCheap`): sizes far apart differ in garbage collection and interruptions too.
 - A query can outlive the program that asked for it. An experiment on a test database gets a time limit on the server, or it locks tables for hours.
 - When breaking code on purpose, start from a green suite. Otherwise "caught" means nothing.
 - Speed: a key should reach the screen well within 16 ms. Check with `go test ./internal/ui -bench .` on an otherwise idle machine.

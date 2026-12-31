@@ -179,28 +179,32 @@ func TestNamesAreCleaned(t *testing.T) {
 	}
 }
 
-// Every key press may ask, so this has to be quick even for a huge schema.
 // A file grows over the years, and each key asks for suggestions at some place in it.
+// Splitting the text into tokens takes twice as long for twice the text, so that is what
+// we compare with: on the same text, a slow or busy machine slows down both.
 func TestLongFilesAreCheap(t *testing.T) {
 	const statement = "select a.id, b.name from orders a join customers b on a.id = b.id where a.total > 10 and b.name like 'x%' order by a.id;\n"
-	cost := func(text string) time.Duration {
+	cost := func(work func()) time.Duration {
 		took := time.Hour
 		for range 5 {
 			begin := time.Now()
-			At(text, len(text), syntax, shop)
+			work()
 			took = min(took, time.Since(begin))
 		}
 		return took
 	}
 	// Without a semicolon it is all one statement, as in a long insert.
 	for name, text := range map[string]string{"statements": statement, "one statement": strings.ReplaceAll(statement, ";", ""), "values": "(1, 'a', null), "} {
-		short, long := cost(strings.Repeat(text, 20_000/len(text))+"select "), cost(strings.Repeat(text, 160_000/len(text))+"select ")
-		if long > 20*short { // 8 would be fair
-			t.Errorf("%s: 8 times the text takes %d times as long, %v", name, long/short, long)
+		text = strings.Repeat(text, 160_000/len(text)) + "select "
+		splitting := cost(func() { sqltext.Tokens(text, syntax) })
+		suggesting := cost(func() { At(text, len(text), syntax, shop) })
+		if suggesting > 100*splitting { // 16 at most when this was written, and over 400 when it grew with the square
+			t.Errorf("%s: suggesting takes %d times as long as splitting, %v", name, suggesting/splitting, suggesting)
 		}
 	}
 }
 
+// Every key press may ask, so this has to be quick even for a huge schema.
 func TestHugeSchemas(t *testing.T) {
 	huge := db.Schema{Current: "s"}
 	for i := range 5000 {
