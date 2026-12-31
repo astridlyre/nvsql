@@ -143,6 +143,9 @@ func openWith(state State, password db.Secret) (State, []Effect) {
 }
 
 func currentProfile(state State) config.Profile {
+	if state.Connection.Profile >= len(state.Profiles) { // the config has none
+		return config.Profile{}
+	}
 	return state.Profiles[state.Connection.Profile]
 }
 

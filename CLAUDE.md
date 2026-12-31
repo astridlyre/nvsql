@@ -79,6 +79,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/screen` | pure | Turns Neovim redraw events into a grid of cells |
 | `internal/vimkey` | pure | Translates key names to Neovim notation |
 | `internal/ui` | pure | Renders state to text, places the cursor |
+| `internal/testkit` | tests | Seeds for random tests, a full disk |
 
 Create a package only when a test needs it.
 
@@ -128,6 +129,7 @@ Create a package only when a test needs it.
 ### Queries
 - Not everyone wants to be asked before a `DELETE`, so never run a statement the cursor isn't clearly on. When in doubt, `sqltext.At` returns nothing.
 - `sqltext.Changes` decides what asks first. An adapter lists what only reads (`Syntax.Reading`); all else asks, also what we never heard of. While the question is there every key is an answer, and only `y` is a yes.
+- While the MySQL driver skips the rest of a result it doesn't look at its context, so only closing the line ends that (`line` in `mysql/connect.go`). Take connections from `aside`, not from the pool.
 - One query runs at a time. Cancelling must keep the session, with its transaction and temporary tables; that's why the MySQL adapter sends `KILL QUERY` instead of cancelling the driver's context. A cancel can overtake its statement, and a server that is idle ignores it, so `insist` asks until the statement has stopped. No row reaches a `db.Sink` after a cancel, though the server may still send some.
 - An adapter returns a `db.MistakeError` with what the database says about the place of an error: an offset, or a name and its clause. `sqltext.Locate` finds it in the statement; if it isn't sure, only the line gets the message. A mark on the wrong word is worse than none.
 - Only the adapter knows whether a failure took the whole transaction with it, so it adds `db.ErrTransactionUndone`. The state of the transaction alone doesn't tell: a failed `create table` in MySQL has committed it.
@@ -304,6 +306,9 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - CI's tests should take less than two minutes. `scripts/test.sh` uses the race detector only for the packages it lists, those that do several things at once: add a new shell package there.
 - A test that measures time compares two measurements if it can, such as a short history and a long one. A fixed limit fails on a slower machine. For how work grows, compare with something linear on the same input (`TestLongFilesAreCheap`): sizes far apart differ in garbage collection and interruptions too.
 - A query can outlive the program that asked for it. An experiment on a test database gets a time limit on the server, or it locks tables for hours.
+- Tests that do random things take their seeds from `testkit.Seeds`: the same few in CI, new ones for as long as we like with `just test-long 5m 30s`, before a release. That also runs the fuzz targets. `NVSQL_SEED` repeats a round that failed; the bug it found then gets a small test of its own.
+- `TestTheWholeApp` (`ui`) plays random keys and events against a pretend shell and checks the rules that hold everywhere, such as "nothing that changes data runs without a yes" and "there is always a way out". A new effect needs a case in its `perform`, and has to come up.
+- `bad lines` in the contract suite puts a forwarder between an adapter and the real server, which cuts the line, falls silent or spoils bytes. Every call must come back, and leave nothing behind.
 - When breaking code on purpose, start from a green suite. Otherwise "caught" means nothing. `tools/mutate.py` sees to that: it takes a list of breaks and says which ones no test notices. Lists grow old quickly, so don't keep them.
 - `tools/drive.lua` plays keys into the real app and prints the screens. Use it before you say that something works. Helpers that outlive a step belong in `tools/`; `scripts/` is for what users, CI and releases need.
 - For a server that isn't local, tests use this machine's own network address (`dbtest.Elsewhere`).
@@ -326,6 +331,6 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - Once it is published, `just aur update` writes the version and checksums into `packaging/aur/PKGBUILD`; commit that. `just aur commit` prepares the push to the AUR, which the user does. There is no account yet, so that part was only tried on a local repository.
 
 ## Commands
-`just run [args]`, `just test`, `just test-all`, `just test-race`, `just lint`, `just mutate breaks.toml`, `just drive config.toml steps.lua`, `just build`, `just dist`, `just test-db`, `just test-db-stop`.
+`just run [args]`, `just test`, `just test-all`, `just test-race`, `just test-long`, `just lint`, `just mutate breaks.toml`, `just drive config.toml steps.lua`, `just build`, `just dist`, `just test-db`, `just test-db-stop`.
 
 The project is cgo-free: the justfile sets `CGO_ENABLED=0`. Set it yourself when running `go` directly on a machine without C headers. (`go test -race` does need cgo: use `just test-race`. Run it after touching goroutines; CI runs it too, on two versions of Neovim.)

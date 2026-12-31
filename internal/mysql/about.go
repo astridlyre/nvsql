@@ -69,7 +69,12 @@ func (s *session) About(ctx context.Context, table db.Object) (db.About, error) 
 }
 
 func (s *session) each(ctx context.Context, query string, table db.Object, add func(*sql.Rows) error) error {
-	rows, err := s.pool.QueryContext(ctx, query, table.Namespace, table.Name)
+	conn, release, err := s.aside(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	rows, err := conn.QueryContext(ctx, query, table.Namespace, table.Name)
 	if err != nil {
 		return err
 	}

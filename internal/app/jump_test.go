@@ -254,3 +254,18 @@ func TestCtrlOGoesBack(t *testing.T) {
 		t.Errorf("in the editor: %v", effects)
 	}
 }
+
+// A result stays while its connection is opened again by hand. Until that has worked,
+// nobody can answer.
+func TestNoJumpWithoutAConnection(t *testing.T) {
+	for _, state := range []State{inRows(), traceable()} {
+		state, _ = play(state, keys("l"))
+		for _, status := range []ConnectionStatus{Disconnected, FindingPassword, AskingPassword, Connecting, ConnectionFailed} {
+			state.Connection.Status = status
+			after, effects := jumpToRow(state)
+			if len(effects) > 0 || !strings.HasPrefix(after.Notice, "Not connected.") {
+				t.Errorf("%v: %v, %q", status, effects, after.Notice)
+			}
+		}
+	}
+}

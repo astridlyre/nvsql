@@ -71,8 +71,12 @@ func (s *session) stoppable(ctx context.Context, work func(hard context.Context)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	hard, abandon := context.WithCancel(context.Background())
-	defer abandon()
+	hard, end := context.WithCancel(context.Background())
+	defer end()
+	abandon := func() {
+		end()
+		_ = s.line.Close() // while it skips rows, the driver doesn't look at its context
+	}
 	release := s.killWhenCancelled(ctx, abandon)
 	err := work(hard)
 	release()
@@ -164,7 +168,9 @@ func (s *session) stream(hard, wanted context.Context, statement string, sink db
 		}
 	}
 	// What follows the first rows of a procedure can fail as well.
-	if failed := errors.Join(rows.Err(), rows.Close()); err == nil || call && failed != nil {
+	failed := errors.Join(rows.Err(), rows.Close())
+	var refusal *driver.MySQLError // after a KILL that is what we want
+	if err == nil || failed != nil && (call || !errors.As(failed, &refusal)) {
 		return failed
 	}
 	return err

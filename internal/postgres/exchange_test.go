@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgproto3"
+
+	"flat9.dev/nvsql/internal/testkit"
 )
 
 var errFull = errors.New("full")
@@ -118,7 +120,7 @@ func TestExchange(t *testing.T) {
 func TestExchangesEndOnce(t *testing.T) {
 	happens := []any{oneColumn, noColumns, rows("1"), rows("1"), rows("1", "2"), suspended, complete, refusal, stopped, errFull, &pgproto3.EmptyQueryResponse{}, &pgproto3.CopyInResponse{}, &pgproto3.NoticeResponse{}}
 	ended := 0
-	for seed := range uint64(20000) {
+	for seed := range testkit.Seeds(t, 20000) {
 		random := rand.New(rand.NewPCG(seed, 1))
 		e, _ := ask("select 1", []uint32{allRows, 2}[seed%2])
 		syncs, cancels, full, failed := 0, 0, false, false

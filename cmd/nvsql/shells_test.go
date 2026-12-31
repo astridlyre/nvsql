@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -140,7 +139,7 @@ func openShell(t *testing.T, shell string) (io.Writer, *output, string) {
 	t.Cleanup(func() {
 		// A shell that only loses its terminal still saves its history, into a folder
 		// that is being deleted. This way it can't, and script ends after it.
-		pid := shellIn(dir)
+		pid := processIn(dir, "pid")
 		if pid > 0 {
 			_ = syscall.Kill(pid, syscall.SIGKILL)
 		}
@@ -156,18 +155,11 @@ func openShell(t *testing.T, shell string) (io.Writer, *output, string) {
 	return keys, shown, dir
 }
 
-// shellIn returns the process of the shell, or 0 if it never started.
-func shellIn(dir string) int {
-	text, _ := os.ReadFile(filepath.Join(dir, "pid"))
-	pid, _ := strconv.Atoi(strings.TrimSpace(string(text)))
-	return pid
-}
-
 func until(t *testing.T, shown *output, what string, done func() bool) {
 	t.Helper()
 	for end := time.Now().Add(15 * time.Second); !done(); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(end) {
-			t.Fatalf("never saw %s:\n%q", what, shown)
+			t.Fatalf("never saw %s:\n%q", what, last(shown.String(), 3000))
 		}
 	}
 }
@@ -259,3 +251,5 @@ func TestPrintsScripts(t *testing.T) {
 		}
 	}
 }
+
+func last(text string, most int) string { return text[max(len(text)-most, 0):] }

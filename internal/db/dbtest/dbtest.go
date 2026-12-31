@@ -73,6 +73,7 @@ func Run(t *testing.T, subject Subject) {
 	t.Run("completing", subject.completes)
 	t.Run("reshaping", subject.knowsWhatChangesSchema)
 	t.Run("changes", subject.knowsWhatChanges)
+	t.Run("bad lines", subject.survives)
 }
 
 // Describes checks an adapter's description. It needs no database.

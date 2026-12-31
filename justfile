@@ -32,6 +32,10 @@ cc := "cc"
 test-race:
 	CC="{{cc}}" NVSQL_REQUIRE_DB=1 ./scripts/test.sh
 
+# before a release: random tests for longer, with new seeds: just test-long 5m 30s
+test-long *args:
+	./scripts/test-long.sh {{args}}
+
 lint:
 	go vet ./...
 	golangci-lint run

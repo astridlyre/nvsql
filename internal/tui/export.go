@@ -37,7 +37,7 @@ func checkFile(effect app.CheckFile) tea.Cmd {
 			return app.FileChecked{ID: effect.ID, Problem: err.Error()}
 		}
 		if effect.Private {
-			if err := makeOurs(filepath.Dir(path)); err != nil {
+			if err := files.MakeOurs(filepath.Dir(path)); err != nil {
 				return app.FileChecked{ID: effect.ID, Problem: err.Error()}
 			}
 		}

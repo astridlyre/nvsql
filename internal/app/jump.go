@@ -21,7 +21,7 @@ func noCell(state State) string {
 		return "Only the rows of a query or a table lead to others."
 	case run.Status != Succeeded || run.Row >= len(run.Result.Rows) || run.Column >= len(run.Result.Columns):
 		return "There is no value here."
-	case state.Connection.Status == Disconnected:
+	case !state.Connection.familiar():
 		return "Not connected. Choose a connection in the sidebar."
 	case run.Profile != currentProfile(state).Name:
 		return "These rows are from another connection."

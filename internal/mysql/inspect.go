@@ -13,7 +13,12 @@ import (
 
 // Definition implements db.Inspector.
 func (s *session) Definition(ctx context.Context, object db.Object) (string, error) {
-	rows, err := s.pool.QueryContext(ctx, "show create "+string(object.Kind)+" "+quote(object.Namespace)+"."+quote(object.Name))
+	conn, release, err := s.aside(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	rows, err := conn.QueryContext(ctx, "show create "+string(object.Kind)+" "+quote(object.Namespace)+"."+quote(object.Name))
 	if err != nil {
 		return "", err
 	}

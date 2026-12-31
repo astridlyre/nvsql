@@ -2,6 +2,7 @@ package mysql
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -148,5 +149,41 @@ func TestProceduresThatFailLater(t *testing.T) {
 	}
 	if got, err := run("select @counted = 4 * 3000000", 9); err != nil || got.Rows[0][0].Text != "1" {
 		t.Errorf("it was cut short: %+v, %v", got.Rows, err)
+	}
+}
+
+// A server may have no room for the connection that sends the KILL. Then only giving up on
+// the session ends a big result, as the driver would read all the rest of it.
+func TestCancelWithoutAKill(t *testing.T) {
+	const big = "select /*+ no_bnl() */ a.help_topic_id from mysql.help_topic a, mysql.help_topic b, mysql.help_topic c"
+	for name, limit := range map[string]int{"enough read": 3, "still reading": 1 << 30} {
+		t.Run(name, func(t *testing.T) {
+			opened, err := Adapter{}.Open(t.Context(), server(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := opened.(*session)
+			t.Cleanup(func() { _ = s.Close() })
+			nowhere, err := connect(with(server(t), "port", "1"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.killer = sql.OpenDB(nowhere)
+			ctx, stop := context.WithTimeout(t.Context(), 200*time.Millisecond)
+			defer stop()
+			done := make(chan error, 1)
+			go func() {
+				_, err := s.Run(ctx, big, db.Limit{Rows: limit, Bytes: 1 << 40})
+				done <- err
+			}()
+			select {
+			case err := <-done:
+				if !errors.Is(err, db.ErrSessionLost) {
+					t.Errorf("says %v", err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("still running")
+			}
+		})
 	}
 }

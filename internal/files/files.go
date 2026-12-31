@@ -160,6 +160,19 @@ func (f *File) Abort() {
 	_ = os.Remove(f.file.Name())
 }
 
+// MakeOurs creates one of our own folders, which only the user can look into.
+func MakeOurs(folder string) error { return ReasonFirst(os.MkdirAll(folder, 0o700)) }
+
+// ReasonFirst puts the path of an error last: there is little room for a message, and a
+// long path would leave none for the reason.
+func ReasonFirst(err error) error {
+	var problem *fs.PathError
+	if errors.As(err, &problem) {
+		return fmt.Errorf("%w: %s", problem.Err, problem.Path)
+	}
+	return err
+}
+
 // reason leaves out the path, which the user has just typed, and may not know:
 // that of the hidden file.
 func reason(err error) error {

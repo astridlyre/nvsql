@@ -32,7 +32,7 @@ LEFT_OUT = [".git", "build", "dist"]
 
 def test(folder, packages, run):
     command = ["go", "test", "-count=1", "-timeout", PATIENCE, "-run", run, *packages.split()]
-    return subprocess.run(command, cwd=folder, capture_output=True, text=True)
+    return subprocess.run(command, cwd=folder, capture_output=True, text=True, errors="replace")
 
 
 def outcome(folder, change):

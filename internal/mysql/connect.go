@@ -2,11 +2,13 @@ package mysql
 
 import (
 	"context"
+	"database/sql"
 	sqldriver "database/sql/driver"
 	"errors"
 	"io"
 	"log"
 	"net"
+	"sync"
 	"sync/atomic"
 
 	driver "github.com/go-sql-driver/mysql"
@@ -21,6 +23,7 @@ type connector struct {
 	settings  *driver.Config
 	preferred bool // encryption is, but it can go without
 	elsewhere atomic.Bool
+	lines     sync.Map // of each sqldriver.Conn
 }
 
 func connect(target db.Target) (*connector, error) {
@@ -42,9 +45,18 @@ func connect(target db.Target) (*connector, error) {
 // Connect implements the Connector of database/sql.
 func (c *connector) Connect(ctx context.Context) (sqldriver.Conn, error) {
 	var dialer net.Dialer
-	line, err := dialer.DialContext(ctx, "tcp", c.settings.Addr)
+	dialled, err := dialer.DialContext(ctx, "tcp", c.settings.Addr)
 	if err != nil {
 		return nil, err
+	}
+	line := &line{TCPConn: dialled.(*net.TCPConn)}
+	line.forget = func() {
+		c.lines.Range(func(conn, other any) bool {
+			if other == any(line) {
+				c.lines.Delete(conn)
+			}
+			return true
+		})
 	}
 	local := secure.Local(line.RemoteAddr())
 	c.elsewhere.Store(!local)
@@ -62,6 +74,7 @@ func (c *connector) Connect(ctx context.Context) (sqldriver.Conn, error) {
 	}
 	conn, err := inner.Connect(ctx)
 	if err == nil {
+		c.lines.Store(conn, line)
 		return conn, nil
 	}
 	_ = line.Close()
@@ -72,6 +85,31 @@ func (c *connector) Connect(ctx context.Context) (sqldriver.Conn, error) {
 		return nil, secure.ErrRefused
 	}
 	return nil, err
+}
+
+// line is what a connection talks over. While the driver skips the rest of a result it
+// doesn't look at its context, so only closing the line ends that.
+type line struct {
+	*net.TCPConn // not net.Conn, or the driver could not check whether it is still open
+	forget       func()
+}
+
+func (l *line) Close() error {
+	l.forget()
+	return l.TCPConn.Close()
+}
+
+// lineOf returns the line of a connection from one of our pools.
+func (c *connector) lineOf(conn *sql.Conn) (found *line, err error) {
+	err = conn.Raw(func(inner any) error {
+		value, ok := c.lines.Load(inner)
+		if !ok {
+			return errors.New("the connection has just been closed")
+		}
+		found = value.(*line)
+		return nil
+	})
+	return found, err
 }
 
 // Driver implements the Connector of database/sql.

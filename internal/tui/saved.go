@@ -3,7 +3,6 @@ package tui
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -35,9 +34,6 @@ func loadQueries(effect app.LoadQueries) tea.Cmd {
 	}
 }
 
-// makeOurs creates one of our own folders, which only the user can look into.
-func makeOurs(folder string) error { return os.MkdirAll(folder, 0o700) }
-
 func saveQuery(effect app.SaveQuery) tea.Cmd {
 	return func() tea.Msg {
 		err := writeText(effect)
@@ -52,7 +48,7 @@ func saveQuery(effect app.SaveQuery) tea.Cmd {
 }
 
 func writeText(effect app.SaveQuery) error {
-	if err := makeOurs(filepath.Dir(effect.Path)); err != nil {
+	if err := files.MakeOurs(filepath.Dir(effect.Path)); err != nil {
 		return err
 	}
 	file, err := files.Create(effect.Path, effect.Replace)

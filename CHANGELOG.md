@@ -37,6 +37,12 @@ config can rely on, and says so here. A patch (0.1.1) never does.
   ending: `kill` had no effect. It now saves your queries and the history, and goes.
 - If your last changes can't be saved anywhere when nvsql ends, for example because the disk
   is full, it says so after the screen has closed. Before, they were gone without a word.
+- MySQL: `ctrl+c` had no effect on a big result if the server had no room for a second
+  connection. Loading the names of tables could hang if the network broke at a bad moment.
+- `g d` on a result whose connection couldn't be opened again now says that you aren't
+  connected.
+- If a folder of nvsql can't be written to, the message begins with the reason. Before, the
+  path took all the space.
 
 ## [0.4.1] - 2026-12-30
 

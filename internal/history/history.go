@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"flat9.dev/nvsql/internal/app"
+	"flat9.dev/nvsql/internal/files"
 )
 
 const (
@@ -27,26 +28,30 @@ const (
 // Append adds entries to a file, one per line, and creates it if need be. Several
 // programs may do so at once.
 func Append(path string, entries []app.Entry) error {
+	if err := appendTo(path, entries); err != nil {
+		return fmt.Errorf("write history: %w", files.ReasonFirst(err))
+	}
+	return nil
+}
+
+func appendTo(path string, entries []app.Entry) error {
 	var lines bytes.Buffer
 	for _, entry := range entries {
 		line, err := json.Marshal(entry)
 		if err != nil {
-			return fmt.Errorf("write history: %w", err)
+			return err
 		}
 		lines.Write(append(line, '\n'))
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("write history: %w", err)
+	if err := files.MakeOurs(filepath.Dir(path)); err != nil {
+		return err
 	}
 	file, err := openLocked(path)
 	if err != nil {
-		return fmt.Errorf("write history: %w", err)
+		return err
 	}
 	err = add(file, path, lines.Bytes())
-	if err = errors.Join(err, file.Close()); err != nil { // closing unlocks it too
-		return fmt.Errorf("write history: %w", err)
-	}
-	return nil
+	return errors.Join(err, file.Close()) // closing unlocks it too
 }
 
 // openLocked waits until nobody else writes to the file. By then it may have been
@@ -116,7 +121,7 @@ func replace(file *os.File, path string, lines []byte) error {
 		return err
 	}
 	_, err = temporary.Write(slices.Concat(kept, lines))
-	if err = errors.Join(err, temporary.Close()); err == nil {
+	if err = errors.Join(err, temporary.Sync(), temporary.Close()); err == nil { // the old one goes, so the new one has to be on the disk
 		err = os.Rename(temporary.Name(), path)
 	}
 	if err != nil {

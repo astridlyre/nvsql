@@ -35,11 +35,11 @@ func (s *session) Schema(ctx context.Context) (db.Schema, error) {
 }
 
 func (s *session) schema(ctx context.Context, columnLimit, objectLimit int) (db.Schema, error) {
-	conn, err := s.pool.Conn(ctx)
+	conn, release, err := s.aside(ctx)
 	if err != nil {
-		return db.Schema{}, explain(err)
+		return db.Schema{}, err
 	}
-	defer func() { _ = conn.Close() }()
+	defer release()
 
 	// The session may have moved to another database. Asking it would have to
 	// wait for its query, and would wipe its warnings.
