@@ -329,6 +329,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - A change that users notice gets a line under `## [Unreleased]` in `CHANGELOG.md`, in the same commit.
 - To release: rename that heading to the version and date, add its link at the bottom, commit, push, wait for CI, then `git tag -a v0.2.0 -m v0.2.0` and push the tag. `release.yml` tests again, runs `scripts/dist.sh` and publishes. Only the user pushes tags. Never move a published tag: release a patch instead.
 - Known vulnerabilities (`scripts/vulnerabilities.sh`) stop a release, and are looked for every day. Go's own are fixed by a new Go: raise the version in `go.mod`, which CI and releases use. Dependabot doesn't do that, nor for the versions of `golangci-lint`, `govulncheck` and Neovim in the workflows and scripts.
+- `modernc.org/libc` and `modernc.org/memory` stay at exactly the versions in the `go.mod` of our `modernc.org/sqlite`: SQLite is only tested with those. `go get -u` raises them, so put them back.
 - Pin actions to a commit, not to the object of a tag: `git ls-remote` shows the commit with `^{}` behind the tag.
 - The archives must stay reproducible, byte for byte: `SECURITY.md` promises it. So nothing in `dist.sh` may depend on the time, the machine or the folder.
 - After a change of `release.yml`, start it by hand on `main` (Actions, Release, Run workflow): it does all but publish.
