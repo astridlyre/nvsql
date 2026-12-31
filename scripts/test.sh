@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-shell='/(cmd/nvsql|internal/(clipboard|files|history|keyring|logfile|mysql|nvim|postgres|setup|sqlite|tui))$'
+shell='/(cmd/nvsql|internal/(clipboard|files|history|keyring|logfile|mysql|nvim|postgres|secure|setup|sqlite|tui))$'
 mapfile -t raced < <(go list ./... | grep -E "$shell")
 mapfile -t pure < <(go list ./... | grep -vE "$shell")
 

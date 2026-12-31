@@ -121,7 +121,8 @@ func (s *shell) toEvent(msg tea.Msg) (app.Event, bool) {
 	case opened:
 		s.sessions[msg.id] = msg.session
 		s.watch(msg.id, msg.process)
-		return app.ConnectionOpened{ID: msg.id}, true
+		doubtful, ok := msg.session.(db.Unverified)
+		return app.ConnectionOpened{ID: msg.id, Unverified: ok && doubtful.Unverified()}, true
 	case tea.WindowSizeMsg:
 		return app.Resized{Width: msg.Width, Height: msg.Height}, true
 	case tea.KeyPressMsg:

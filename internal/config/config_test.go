@@ -91,6 +91,25 @@ func TestSwitchesOfAConnection(t *testing.T) {
 	}
 }
 
+// Whoever names an authority believes that it counts.
+func TestSettingsThatNeedOthers(t *testing.T) {
+	const connection = "[[connections]]\nname = \"work\"\nadapter = \"server\"\n"
+	adapters := []db.Description{{Name: "server", Fields: []db.Field{
+		{Name: "tls", Default: "off", Choices: []string{"on", "off"}},
+		{Name: "ca", Needs: [2]string{"tls", "on"}},
+	}}}
+	for text, want := range map[string]string{
+		"ca = \"x\"":                `ca means nothing without tls = "on"`,
+		"ca = \"x\"\ntls = \"off\"": `ca means nothing without tls = "on"`,
+		"ca = \"x\"\ntls = \"on\"":  "",
+		"tls = \"on\"":              "",
+	} {
+		if _, err := Parse([]byte(connection+text), adapters); (want == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+}
+
 func TestSetup(t *testing.T) {
 	const connection = "[[connections]]\nname = \"work\"\nadapter = \"file\"\npath = \"x\"\n"
 	for text, want := range map[string]Setup{

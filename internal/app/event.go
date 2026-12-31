@@ -50,7 +50,10 @@ type PasswordMissing struct {
 }
 
 // ConnectionOpened reports that a connection attempt succeeded.
-type ConnectionOpened struct{ ID int }
+type ConnectionOpened struct {
+	ID         int
+	Unverified bool // somebody else could pretend to be the server
+}
 
 // ConnectionRefused reports that a connection attempt failed.
 type ConnectionRefused struct {

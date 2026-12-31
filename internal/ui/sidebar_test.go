@@ -194,6 +194,8 @@ func TestConnectionNews(t *testing.T) {
 		"in a pause":   {app.Connection{Status: app.Dropped, Problem: "gone", Attempt: 2}, "gone\nTrying again in 1 s, ctrl+c stops"},
 		"evil":         {app.Connection{Status: app.ConnectionFailed, Problem: "a\x1b[2J\nb"}, "a␛[2J\nb"},
 		"fine":         {app.Connection{Status: app.Connected}, ""},
+		"maybe wrong":  {app.Connection{Status: app.Connected, Unverified: true}, unverified},
+		"no longer":    {app.Connection{Status: app.Connecting, Unverified: true}, "Connecting, ctrl+c stops"},
 	} {
 		if got := sidebarNews(app.State{Connection: tt.connection}); got != tt.want {
 			t.Errorf("%s: %q, want %q", name, got, tt.want)
@@ -203,7 +205,11 @@ func TestConnectionNews(t *testing.T) {
 	if got := sidebarNews(partial); got != "Not all tables are listed: there are too many" {
 		t.Errorf("too many tables: %q", got)
 	}
-	partial.Connection = app.Connection{Status: app.Dropped, Problem: "gone"}
+	partial.Connection.Unverified = true
+	if got := sidebarNews(partial); got != "Not all tables are listed: there are too many\n"+unverified {
+		t.Errorf("both: %q", got)
+	}
+	partial.Connection = app.Connection{Status: app.Dropped, Problem: "gone", Unverified: true}
 	if got := sidebarNews(partial); !strings.HasPrefix(got, "gone\n") {
 		t.Errorf("a lost connection matters more: %q", got)
 	}

@@ -309,6 +309,9 @@ func parseProfile(settings map[string]any, defaults Profile, adapters []db.Descr
 			errs = append(errs, fmt.Errorf("%s %w", field.Name, err))
 		}
 		profile.Fields[field.Name] = value
+		if need := field.Needs; value != "" && need[0] != "" && profile.Fields[need[0]] != need[1] {
+			errs = append(errs, fmt.Errorf("%s means nothing without %s = %q", field.Name, need[0], need[1]))
+		}
 	}
 	return profile, append(errs, unknownKeys("", settings, known...)...)
 }

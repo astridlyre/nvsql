@@ -31,6 +31,8 @@ type session struct {
 	busy  sync.Mutex // held for as long as conn is in use
 	names *names
 
+	unverified bool
+
 	pathLock sync.Mutex
 	path     string // the search path, as it was when we last asked
 }

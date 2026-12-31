@@ -93,6 +93,11 @@ func Describes(t *testing.T, adapter db.Adapter) {
 			t.Errorf("field name %q is empty, reserved or used twice", field.Name)
 		}
 		seen = append(seen, field.Name)
+		if need := field.Needs; need[0] != "" && !slices.ContainsFunc(description.Fields, func(f db.Field) bool {
+			return f.Name == need[0] && slices.Contains(f.Choices, need[1])
+		}) {
+			t.Errorf("%s needs %s = %q, which doesn't exist", field.Name, need[0], need[1])
+		}
 		if field.Default == "" {
 			continue
 		}

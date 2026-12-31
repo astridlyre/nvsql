@@ -57,6 +57,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 | `internal/postgres` | shell | Database adapter for PostgreSQL |
 | `internal/setup` | shell | Runs the command that makes a database reachable |
 | `internal/sqlite` | shell | Database adapter for SQLite; thin for now |
+| `internal/secure` | shell | Decides how a connection over the network is protected, for all adapters |
 | `internal/keyring` | shell | Stores passwords in the OS keyring |
 | `internal/clipboard` | shell | Puts text on the desktop's clipboard |
 | `internal/files` | shell | Lists folders, writes files that are complete or not there |
@@ -268,7 +269,9 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - `setup` is a command that lives as long as its connection. `setups` in `internal/tui` guarantees that none outlives nvsql, and `guard` in `internal/setup` that this holds even if nvsql is killed: a shell whose input ends with us. It stops after the session has closed, and the next one starts once it is gone, because both may want the same port. If the port was taken beforehand, only a command that has finished is trusted.
 - `Preparing` lasts until `SetupReady`. That event only changes what we say: the connection may be there before it arrives.
 - What a setup command writes may be secret: show it, but never log it, nor the command.
-- No password goes readable over a connection that isn't encrypted, on this machine either, since a port may be a tunnel; only a socket may have it. `mysql/login.go` replaces two of the driver's plugins, because theirs would hide it with a key from whoever answers. In PostgreSQL `keepPassword` decides for each attempt, as `preferred` tries twice. `db.ErrPasswordExposed` isn't a rejection: nobody knows whether the password was right, so `app` forgets it if it hasn't worked yet.
+- A server that isn't on this machine must encrypt, and no setting changes that. `secure.Local` decides by the address we have reached, never by the name. So the MySQL adapter dials by itself (`mysql/connect.go`), and `keepSafe` in PostgreSQL looks at each attempt before anything is sent. This holds for every connection of a session, also those for names and for cancelling.
+- `tls` means the same for every database: `secure.Fields` has the settings and `secure.Config` turns them into what Go needs. A setting that would mean nothing is an error (`Field.Needs`). `db.Unverified` makes the sidebar say that nobody checked who the server is; on this machine there is no such note.
+- No password goes readable over a connection that isn't encrypted, on this machine either, since a port may be a tunnel; only a socket may have it. `mysql/login.go` replaces two of the driver's plugins, because theirs would hide it with a key from whoever answers. In PostgreSQL `keepSafe` decides for each attempt, as `preferred` tries twice. `db.ErrPasswordExposed` isn't a rejection: nobody knows whether the password was right, so `app` forgets it if it hasn't worked yet.
 - Passwords travel as `db.Secret`, which prints as `[hidden]`. Call `Reveal` only where the text is really needed.
 
 ### Command line
@@ -296,7 +299,9 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - CI's tests should take less than two minutes. `scripts/test.sh` uses the race detector only for the packages it lists, those that do several things at once: add a new shell package there.
 - A test that measures time compares two measurements if it can, such as a short history and a long one. A fixed limit fails on a slower machine. For how work grows, compare with something linear on the same input (`TestLongFilesAreCheap`): sizes far apart differ in garbage collection and interruptions too.
 - A query can outlive the program that asked for it. An experiment on a test database gets a time limit on the server, or it locks tables for hours.
-- When breaking code on purpose, start from a green suite. Otherwise "caught" means nothing.
+- When breaking code on purpose, start from a green suite. Otherwise "caught" means nothing. `tools/mutate.py` sees to that: it takes a list of breaks and says which ones no test notices. Lists grow old quickly, so don't keep them.
+- `tools/drive.lua` plays keys into the real app and prints the screens. Use it before you say that something works. Helpers that outlive a step belong in `tools/`; `scripts/` is for what users, CI and releases need.
+- For a server that isn't local, tests use this machine's own network address (`dbtest.Elsewhere`).
 - Speed: a key should reach the screen well within 16 ms. Check with `go test ./internal/ui -bench .` on an otherwise idle machine.
 - Don't test getters or the standard library.
 
@@ -316,6 +321,6 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - Once it is published, `just aur update` writes the version and checksums into `packaging/aur/PKGBUILD`; commit that. `just aur commit` prepares the push to the AUR, which the user does. There is no account yet, so that part was only tried on a local repository.
 
 ## Commands
-`just run [args]`, `just test`, `just test-all`, `just test-race`, `just lint`, `just build`, `just dist`, `just test-db`, `just test-db-stop`.
+`just run [args]`, `just test`, `just test-all`, `just test-race`, `just lint`, `just mutate breaks.toml`, `just drive config.toml steps.lua`, `just build`, `just dist`, `just test-db`, `just test-db-stop`.
 
 The project is cgo-free: the justfile sets `CGO_ENABLED=0`. Set it yourself when running `go` directly on a machine without C headers. (`go test -race` does need cgo: use `just test-race`. Run it after touching goroutines; CI runs it too, on two versions of Neovim.)

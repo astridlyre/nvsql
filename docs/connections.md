@@ -52,10 +52,29 @@ Nearly everything works with each of them. These are the differences:
 
 | `tls` | Encrypted | Checks that it is the right server |
 | --- | --- | --- |
-| `"preferred"` | if the server can | no |
+| `"preferred"` | if the server can, and always if it isn't on this machine | no |
 | `"skip-verify"` | always | no |
 | `"true"` | always | yes, by its certificate |
-| `"false"` | never | no |
+| `"false"` | never; only for a server on this machine | no |
+
+A server is on this machine if its address is `127.0.0.1` or `::1`, or a socket. All others
+need encryption, also those in your own network, and no setting turns that off. If a server
+can't encrypt, connect [through a tunnel](#through-a-tunnel): then the tunnel does it.
+
+Encryption keeps others from listening, but not from pretending to be the server. As long as
+nobody checks that, the sidebar says "Server not verified". `"true"` checks it by the
+certificate:
+
+```toml
+tls = "true"
+tls_ca = "~/certs/company-ca.pem"      # optional: who has signed it
+tls_server_name = "db.example.com"     # optional: the name in it
+```
+
+- Without `tls_ca`, the authorities that your system trusts count. With it, only those in
+  that file, which must be PEM. Hosted databases often have one of their own to download.
+- `tls_server_name` is for when that isn't `host`, for example because you connect to
+  `127.0.0.1` through a tunnel.
 
 Without encryption, nvsql proves that it knows your password but never sends the password
 itself. If the server insists, nvsql doesn't connect and says that the password wasn't sent:
@@ -67,8 +86,6 @@ itself. If the server insists, nvsql doesn't connect and says that the password 
 - This is also so on your own machine, because a port there can be a tunnel to another.
   Only a socket is an exception.
 
-Only `"true"` keeps out somebody who pretends to be the server. Use it for a server on
-the internet.
 
 ## PostgreSQL
 

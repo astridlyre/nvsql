@@ -37,6 +37,8 @@ type Connection struct {
 	Attempt   int  // counts how often we tried by ourselves; 0 if the user asked
 	Next      Next // what the user is waiting to do
 
+	Unverified bool // nobody has checked that this is the right server
+
 	Transaction db.Transaction
 	Released    bool // the user has agreed to lose the transaction
 	Lost        bool // the connection before this one had a transaction
@@ -167,10 +169,10 @@ func setupReady(state State, event SetupReady) State {
 
 func connectionOpened(state State, event ConnectionOpened) (State, []Effect) {
 	if !state.Connection.awaits(event.ID, Connecting) {
-		return state, []Effect{CloseConnection(event)}
+		return state, []Effect{CloseConnection{ID: event.ID}}
 	}
 	c := state.Connection
-	state.Connection = Connection{ID: c.ID, Profile: c.Profile, Status: Connected, Lost: c.Lost}
+	state.Connection = Connection{ID: c.ID, Profile: c.Profile, Status: Connected, Lost: c.Lost, Unverified: event.Unverified}
 	state, effects := loadSchema(state)
 	effects = append(effects, beat(c.ID))
 	if !c.Reopening {

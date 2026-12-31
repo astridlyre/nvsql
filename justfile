@@ -39,6 +39,14 @@ lint:
 fix:
 	go fix ./...
 
+# break the code on purpose, and see whether a test notices; tools/mutate.py says how
+mutate breaks:
+	./tools/mutate.py {{breaks}}
+
+# play keys into the real app and print its screens; tools/drive.lua says how
+drive config steps: build
+	nvim --clean -l tools/drive.lua {{config}} {{steps}}
+
 # start a throwaway MySQL on port 3399 and PostgreSQL on 3398 for the tests; their data
 # lives in memory. For another version: just postgres=15 test-db
 postgres := "19"

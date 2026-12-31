@@ -6,6 +6,23 @@ What changes for people who use nvsql, newest first, in the form of
 (0.2.0) may change the config file, the keys, the command line or what a Neovim
 config can rely on, and says so here. A patch (0.1.1) never does.
 
+## [Unreleased]
+
+### Changed
+
+- **A server on another machine has to encrypt the connection.** `tls = "false"` works only for
+  one on this machine, and `"preferred"` no longer goes without encryption elsewhere. If your
+  server can't encrypt, connect [through a tunnel](docs/connections.md#through-a-tunnel).
+- PostgreSQL: with `tls = "true"`, `~/.postgresql/root.crt` and `PGSSLROOTCERT` no longer
+  count. Name the file in `tls_ca`.
+
+### Added
+
+- `tls_ca` and `tls_server_name`, for servers whose certificate isn't signed by somebody your
+  system trusts, or has another name.
+- The sidebar says "Server not verified" if nobody has checked that a server on another
+  machine is the right one. `tls = "true"` does.
+
 ## [0.4.1] - 2026-12-30
 
 ### Fixed

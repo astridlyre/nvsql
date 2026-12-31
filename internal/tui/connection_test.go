@@ -73,6 +73,9 @@ type fakeSession struct {
 	name string
 }
 
+// Unverified is true for one of them.
+func (s fakeSession) Unverified() bool { return s.name == "other" }
+
 // Transaction goes by the last "begin" or "commit".
 func (s fakeSession) Transaction(context.Context) (db.Transaction, error) {
 	s.db.mu.Lock()
@@ -343,6 +346,17 @@ func TestExposedPasswordIsAskedForAgain(t *testing.T) {
 	term.waitFor("could not connect")
 	term.typeKeys("\r")
 	term.waitFor("Password")
+}
+
+func TestDoubtsAboutTheServerAreShown(t *testing.T) {
+	term := openWith(t, &fakeDB{}, fakePasswords{"work": "letmein", "other": "letmein"})
+	const doubt = "Server not verified"
+	term.typeKeys("j\r")
+	term.waitForConnection("other")
+	term.waitFor(doubt)
+	term.typeKeys("-k\r")
+	term.waitForConnection("work")
+	term.wait("no doubt", func(screen string) bool { return !strings.Contains(screen, doubt) })
 }
 
 func TestConnectionProblemIsShown(t *testing.T) {

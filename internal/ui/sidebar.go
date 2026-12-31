@@ -110,16 +110,26 @@ func drawTreeRow(state app.State, row app.TreeRow, selected bool, width int) str
 	return name + muted.Render(detail)
 }
 
+// unverified is for a connection that is encrypted, but maybe to somebody else.
+const unverified = "Server not verified"
+
 // sidebarNews says more about what is going on.
 func sidebarNews(state app.State) string {
 	_, slow := app.Loader(state, app.LoadingNames)
 	if slow && len(state.Schema.Tables)+len(state.Schema.Objects) == 0 {
 		return "Loading the tables"
 	}
-	if news := connectionNews(state); news != "" || !state.Schema.Partial {
+	if news := connectionNews(state); news != "" {
 		return news
 	}
-	return "Not all tables are listed: there are too many"
+	var news []string
+	if state.Schema.Partial {
+		news = append(news, "Not all tables are listed: there are too many")
+	}
+	if c := state.Connection; c.Status == app.Connected && c.Unverified {
+		news = append(news, unverified)
+	}
+	return strings.Join(news, "\n")
 }
 
 // newsLines describes the connection in at most height lines, starting with an

@@ -37,7 +37,7 @@ host = "127.0.0.1"
 port = 3306
 user = "app"
 database = "shop"  # optional
-tls = "preferred"  # or "true", "false", "skip-verify"
+tls = "preferred"  # or "true", "false", "skip-verify". See docs/connections.md.
 # count_rows = false  # for this connection only
 # history = false     # for this connection only
 
@@ -59,11 +59,13 @@ auto_reconnect = true
 [[connections]]
 name = "warehouse"
 adapter = "postgres"
-host = "127.0.0.1"  # or the folder of a socket, such as "/run/postgresql"
+host = "db.example.com"  # or the folder of a socket, such as "/run/postgresql"
 port = 5432
 user = "app"
 database = "warehouse"  # one connection for each database
-tls = "preferred"       # or "true", "false", "skip-verify"
+tls = "true"            # make sure that it is the right server
+# tls_ca = "~/certs/company-ca.pem"   # who has signed its certificate
+# tls_server_name = "db.example.com"  # the name in it, if that isn't the host
 
 [[connections]]
 name = "notes"

@@ -74,11 +74,15 @@ func TestPasswordsAreNotExposed(t *testing.T) {
 
 // Attempts share their settings, so what holds for one must not stay for the next.
 func TestEachAttemptIsJudgedAnew(t *testing.T) {
-	conn, other := net.Pipe()
-	defer func() { _, _ = conn.Close(), other.Close() }()
+	server := pretend(t, "tcp", "127.0.0.1:0", nil)
+	conn, err := net.Dial("tcp", server.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
 	settings := &pgconn.Config{}
 	for i, conn := range []net.Conn{conn, tls.Client(conn, nil), conn} {
-		if _, err := keepPassword(t.Context(), settings, conn); err != nil {
+		if _, err := keepSafe(t.Context(), settings, conn); err != nil {
 			t.Fatal(err)
 		}
 		if refuses := settings.RequireAuth == noPassword; refuses != (i != 1) {

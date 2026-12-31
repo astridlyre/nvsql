@@ -179,6 +179,12 @@ const (
 	FailedTransaction  Transaction = "failed" // the database refuses everything until a rollback
 )
 
+// Unverified is a Session that knows whether somebody else could pretend to be the server.
+// It is optional.
+type Unverified interface {
+	Unverified() bool
+}
+
 // Transactor is a Session that knows about its transaction. It is optional.
 type Transactor interface {
 	// Transaction needs the session to itself, like Run.
@@ -360,6 +366,8 @@ type Field struct {
 	Required bool
 	Number   bool     // only whole numbers are valid
 	Choices  []string // if set, only these are valid
+	// Needs names another field, and the value without which this one means nothing.
+	Needs [2]string
 }
 
 // Target is where to connect to. Fields holds a value for every field the

@@ -5,16 +5,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
-	"io"
-	"log"
-	"net"
+	"slices"
 	"sync"
 	"time"
 
 	driver "github.com/go-sql-driver/mysql"
 
 	"flat9.dev/nvsql/internal/db"
+	"flat9.dev/nvsql/internal/secure"
 	"flat9.dev/nvsql/internal/sqltext"
 )
 
@@ -56,32 +54,21 @@ func (Adapter) Describe() db.Description {
 		Host:     "host",
 		Port:     "port",
 		Syntax:   syntax,
-		Fields: []db.Field{
+		Fields: slices.Concat([]db.Field{
 			{Name: "host", Default: "127.0.0.1"},
 			{Name: "port", Default: "3306", Number: true},
 			{Name: "user", Required: true},
 			{Name: "database"},
-			// These mean what they mean to the driver.
-			{Name: "tls", Default: "preferred", Choices: []string{"preferred", "true", "false", "skip-verify"}},
-		},
+		}, secure.Fields),
 	}
 }
 
 // Open implements db.Adapter.
 func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
-	settings := driver.NewConfig()
-	settings.Net = "tcp"
-	settings.Addr = net.JoinHostPort(target.Fields["host"], target.Fields["port"])
-	settings.User = target.Fields["user"]
-	settings.Passwd = target.Password.Reveal()
-	settings.DBName = target.Fields["database"]
-	settings.TLSConfig = target.Fields["tls"]
-	settings.Logger = log.New(io.Discard, "", 0) // it would print over the TUI
-	connector, err := driver.NewConnector(settings)
+	connector, err := connect(target)
 	if err != nil {
-		return nil, fmt.Errorf("mysql settings: %w", err)
+		return nil, err
 	}
-
 	pool := sql.OpenDB(connector)
 	conn, err := pool.Conn(ctx)
 	if err != nil {
@@ -89,6 +76,7 @@ func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
 		return nil, explain(err)
 	}
 	s := &session{pool: pool, conn: conn, killer: sql.OpenDB(connector)}
+	s.unverified = connector.elsewhere.Load() && !secure.Checked(target.Fields)
 	s.killer.SetMaxIdleConns(-1)
 	s.pool.SetConnMaxIdleTime(idleTime)
 	if err := conn.QueryRowContext(ctx, "select connection_id()").Scan(&s.id); err != nil {
@@ -109,7 +97,12 @@ type session struct {
 	busy   sync.Mutex // held while conn is in use, as the driver drops it if two use it at once
 	conn   *sql.Conn
 	id     uint64 // what the server calls the connection
+
+	unverified bool
 }
+
+// Unverified implements db.Unverified.
+func (s *session) Unverified() bool { return s.unverified }
 
 // Ping implements db.Session.
 func (s *session) Ping(ctx context.Context) error {
