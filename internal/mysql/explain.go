@@ -51,7 +51,7 @@ func (s *session) Explain(ctx context.Context, statement string) ([]db.Step, err
 // Measure implements db.Measurer, for MySQL 8.0.18 and later. MySQL also accepts
 // some statements that change tables here, so we refuse those.
 func (s *session) Measure(ctx context.Context, statement string) ([]db.Step, error) {
-	if sqltext.Changes(statement, syntax) || sqltext.Unfamiliar(statement, syntax) != "" {
+	if sqltext.Against(sqltext.Measuring, statement, syntax) != (sqltext.Objection{}) {
 		return nil, errors.New("not run, because it may change something")
 	}
 	result, err := s.runAfter(ctx, "explain analyze ", sqltext.Bare(statement, syntax), planLimit)

@@ -44,7 +44,7 @@ func TestFunctionsAreFamiliar(t *testing.T) {
 	}
 	odd := []string{"load_extension", "fts3_tokenizer", "writefile", "readfile", "edit", "->", "->>"}
 	for _, name := range all {
-		if known := sqltext.Unfamiliar("select "+name+"(1)", syntax) == ""; known == slices.Contains(odd, name) && !strings.HasPrefix(name, "-") {
+		if known := sqltext.Against(sqltext.Repeating, "select "+name+"(1)", syntax).Calls == ""; known == slices.Contains(odd, name) && !strings.HasPrefix(name, "-") {
 			t.Errorf("%s: known is %v", name, known)
 		}
 	}

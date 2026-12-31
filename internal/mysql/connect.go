@@ -49,7 +49,7 @@ func (c *connector) Connect(ctx context.Context) (sqldriver.Conn, error) {
 	local := secure.Local(line.RemoteAddr())
 	c.elsewhere.Store(!local)
 	if !local && c.settings.TLS == nil {
-		_ = line.Close()
+		_ = line.Close() // nothing was said yet, here and below
 		return nil, secure.ErrOff
 	}
 	settings := c.settings.Clone()

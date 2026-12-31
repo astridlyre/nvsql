@@ -34,6 +34,7 @@ func untraced(run Run) bool { return run.Table == (db.Object{}) && run.Origins =
 func untraceable(state State) string {
 	run, syntax := state.Run, currentProfile(state).Syntax
 	first := sqltext.FirstWord(run.Statement, syntax)
+	against := sqltext.Against(sqltext.Tracing, run.Statement, syntax)
 	switch {
 	case len(syntax.Traced) == 0:
 		return "nvsql can't tell yet which tables these columns are from in this kind of database."
@@ -41,13 +42,12 @@ func untraceable(state State) string {
 		return "The rows of " + grid.Clean(strings.ToUpper(first)) + " don't lead to others."
 	case moved(state):
 		return "Names may mean something else since this ran. Run it again first."
-	case syntax.TracesUnrun || sqltext.Repeatable(run.Statement, syntax):
-		return ""
+	case against.Changes:
+		return "This statement may change something, so nvsql can't look into it again."
+	case against.Calls != "":
+		return "This calls " + grid.Clean(against.Calls) + "(), which may change something, so nvsql can't look into it again."
 	}
-	if name := sqltext.Unfamiliar(run.Statement, syntax); name != "" && !sqltext.Changes(run.Statement, syntax) {
-		return "This calls " + grid.Clean(name) + "(), which may change something, so nvsql can't look into it again."
-	}
-	return "This statement may change something, so nvsql can't look into it again."
+	return ""
 }
 
 // moved says whether the names in the current statement may stand for other
@@ -123,7 +123,7 @@ func traceFailed(state State, event TraceFailed) (State, []Effect) {
 // mayRefer guesses by the name of the selected column. It is for the hint only,
 // and quick, because every key press asks.
 func mayRefer(state State) bool {
-	if _, reason := cellFrom(state); reason != "" || !untraced(state.Run) || moved(state) {
+	if noCell(state) != "" || !untraced(state.Run) || moved(state) {
 		return false
 	}
 	syntax := currentProfile(state).Syntax

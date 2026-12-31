@@ -13,24 +13,23 @@ type Jump struct {
 	Statement string // finds the row
 }
 
-// cellFrom returns the selected value, or says why there is none to jump from.
-func cellFrom(state State) (db.Value, string) {
+// noCell says why there is no value to jump from, or "".
+func noCell(state State) string {
 	run := state.Run
 	switch {
 	case state.Detail.Open || state.Batch.Shown:
-		return db.Value{}, "Only the rows of a query or a table lead to others."
+		return "Only the rows of a query or a table lead to others."
 	case run.Status != Succeeded || run.Row >= len(run.Result.Rows) || run.Column >= len(run.Result.Columns):
-		return db.Value{}, "There is no value here."
+		return "There is no value here."
 	case state.Connection.Status == Disconnected:
-		return db.Value{}, "Not connected. Choose a connection in the sidebar."
+		return "Not connected. Choose a connection in the sidebar."
 	case run.Profile != currentProfile(state).Name:
-		return db.Value{}, "These rows are from another connection."
+		return "These rows are from another connection."
 	}
-	value := run.Result.Rows[run.Row][run.Column]
-	if value.Kind == db.Null {
-		return value, run.Result.Columns[run.Column] + " is null, so this refers to nothing."
+	if run.Result.Rows[run.Row][run.Column].Kind == db.Null {
+		return run.Result.Columns[run.Column] + " is null, so this refers to nothing."
 	}
-	return value, ""
+	return ""
 }
 
 // originOf returns the table that the selected value is from, and which of its
@@ -54,7 +53,7 @@ func originOf(run Run) (table db.Object, columns []string) {
 
 // jumpFrom says where the selected value leads, or why it leads nowhere.
 func jumpFrom(state State) (Jump, string) {
-	if _, reason := cellFrom(state); reason != "" {
+	if reason := noCell(state); reason != "" {
 		return Jump{}, reason
 	}
 	run := state.Run
@@ -118,7 +117,7 @@ func indexFold(names []string, name string) int {
 // jumpToRow shows the row that the selected value refers to. esc leads back to
 // the value.
 func jumpToRow(state State) (State, []Effect) {
-	if _, reason := cellFrom(state); reason == "" && untraced(state.Run) {
+	if noCell(state) == "" && untraced(state.Run) {
 		return trace(state)
 	}
 	jump, reason := jumpFrom(state)

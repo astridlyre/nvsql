@@ -25,7 +25,7 @@ const widestStep = 300
 // unexplainable says why a statement can't be explained, or measured, if so.
 // Measuring runs it, so that is only for what surely changes nothing.
 func unexplainable(statement string, measure bool, syntax sqltext.Syntax, keys []keymap.Binding) (problem string) {
-	first := sqltext.FirstWord(statement, syntax)
+	first, against := sqltext.FirstWord(statement, syntax), sqltext.Against(sqltext.Measuring, statement, syntax)
 	switch {
 	case len(syntax.Explained) == 0:
 		return "nvsql can't explain statements of this kind of database."
@@ -34,10 +34,10 @@ func unexplainable(statement string, measure bool, syntax sqltext.Syntax, keys [
 	case !measure:
 	case len(syntax.Measured) == 0:
 		return "nvsql can't measure in this database. " + keymap.First(keys, keymap.ExplainStatement) + " shows the plan."
-	case !slices.Contains(syntax.Measured, first) || sqltext.Changes(statement, syntax):
+	case !slices.Contains(syntax.Measured, first) || against.Changes:
 		return "Not run: it may change something. " + keymap.First(keys, keymap.ExplainStatement) + " shows its plan."
-	case !syntax.MeasuresSafely && sqltext.Unfamiliar(statement, syntax) != "":
-		return "Not run: it calls " + grid.Clean(sqltext.Unfamiliar(statement, syntax)) + "(), which may change something. " +
+	case against.Calls != "":
+		return "Not run: it calls " + grid.Clean(against.Calls) + "(), which may change something. " +
 			keymap.First(keys, keymap.ExplainStatement) + " shows its plan."
 	}
 	return ""

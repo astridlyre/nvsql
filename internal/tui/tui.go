@@ -4,8 +4,10 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -40,25 +42,55 @@ type PasswordFinder interface {
 	Get(connection string) (db.Secret, error)
 }
 
+// leavePatience is how long the program gets to end by itself, and then to put the terminal
+// back after we have ended it.
+const leavePatience = 2 * time.Second
+
 // Run shows the app until the user quits or ctx is cancelled.
 func Run(ctx context.Context, state app.State, config Config, opts ...tea.ProgramOption) error {
 	config.Groups = state.Theme.Groups()
 	config.Keys = keymap.ForNeovim(app.Bindings(state))
-	sh := &shell{config: config, started: time.Now(), cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, jobs: map[slot]*job{}, stopLoading: func() {}, written: &written{}, stopInspecting: map[app.Aspect]context.CancelFunc{}}
-	opts = append([]tea.ProgramOption{tea.WithContext(ctx)}, opts...)
+	sh := &shell{config: config, last: state, started: time.Now(), cancels: map[int]context.CancelFunc{}, sessions: map[int]db.Session{}, jobs: map[slot]*job{}, stopLoading: func() {}, written: &written{}, stopInspecting: map[app.Aspect]context.CancelFunc{}}
+	alive, kill := context.WithCancel(context.Background())
+	defer kill()
+	opts = append([]tea.ProgramOption{tea.WithContext(alive), tea.WithoutSignalHandler()}, opts...)
 	program := tea.NewProgram(model{state: state, shell: sh}, opts...)
 	sh.send = func(event app.Event) { program.Send(event) }
-	defer sh.close()
 
-	last, err := program.Run()
-	if m, ok := last.(model); ok {
-		m.end()
+	err := follow(ctx, program, func() {
+		config.Logger.Warn("the terminal doesn't answer, so we leave without it")
+		kill()
+	})
+	if err != nil && ctx.Err() == nil {
+		err = fmt.Errorf("run tui: %w", err)
+	} else {
+		err = nil // we were asked to go, which is no problem to report
 	}
-	if ctx.Err() != nil {
-		return nil // we were asked to go, which is no problem to report
+	return errors.Join(err, sh.leave())
+}
+
+// follow runs the program until it ends. When ctx does, that is an event like any other, so
+// that there is one way out. But a terminal that has stopped reading blocks the program for
+// good, and then we go without it.
+func follow(ctx context.Context, program *tea.Program, kill func()) error {
+	ended := make(chan error, 1)
+	go func() {
+		_, err := program.Run()
+		ended <- err
+	}()
+	select {
+	case err := <-ended:
+		return err
+	case <-ctx.Done():
 	}
-	if err != nil {
-		return fmt.Errorf("run tui: %w", err)
+	go program.Send(app.Terminated{})
+	for _, giveUp := range []func(){kill, func() {}} { // after a kill it still puts the terminal back
+		select {
+		case err := <-ended:
+			return err
+		case <-time.After(leavePatience):
+			giveUp()
+		}
 	}
 	return nil
 }
@@ -71,29 +103,29 @@ type model struct {
 func (m model) Init() tea.Cmd { return nil }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m.shell.turn.Lock()
+	defer m.shell.turn.Unlock()
+	if m.shell.left {
+		return m, nil
+	}
 	event, ok := m.shell.toEvent(msg)
 	if !ok {
 		return m, nil
 	}
-	state, effects := app.Update(m.state, event)
-	m.state = state
-	// Effects start here, in order. Bubble Tea runs commands concurrently, so
-	// key presses sent as commands could overtake each other.
-	cmds := make([]tea.Cmd, len(effects))
-	for i, effect := range effects {
-		cmds[i] = m.shell.perform(effect)
-	}
-	return m, tea.Batch(cmds...)
+	state, cmd := m.shell.play(m.state, event)
+	return model{state: state, shell: m.shell}, cmd
 }
 
-// end keeps in the history what still runs, if we didn't quit by ourselves.
-func (m model) end() {
-	_, effects := app.Update(m.state, app.Terminated{})
-	for _, effect := range effects {
-		if kept, ok := effect.(app.Remember); ok {
-			m.shell.remember(kept)
-		}
+// play updates the state and starts the effects, in order. Bubble Tea runs commands
+// concurrently, so key presses sent as commands could overtake each other.
+func (s *shell) play(state app.State, event app.Event) (app.State, tea.Cmd) {
+	state, effects := app.Update(state, event)
+	s.last = state
+	cmds := make([]tea.Cmd, len(effects))
+	for i, effect := range effects {
+		cmds[i] = s.perform(effect)
 	}
+	return state, tea.Batch(cmds...)
 }
 
 var cursorShapes = map[screen.Shape]tea.CursorShape{
@@ -137,6 +169,11 @@ func (s *shell) toEvent(msg tea.Msg) (app.Event, bool) {
 type shell struct {
 	config Config
 	send   func(app.Event) // only for use from other goroutines
+
+	turn sync.Mutex // held while an event is dealt with, or while we leave
+	last app.State  // after the last event
+	left bool       // nothing may start any more
+
 	editor *nvim.Editor
 
 	// By connection id. Only touched from Bubble Tea's Update.
@@ -327,10 +364,20 @@ func exited(err error) app.EditorExited {
 	return app.EditorExited{Problem: err.Error()}
 }
 
-func (s *shell) close() {
-	if s.editor != nil {
-		s.editor.Close()
+// leave ends all that runs, whichever way we got here. What can get lost comes first: the
+// queries, then the history, then the sessions and the commands behind them.
+func (s *shell) leave() error {
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	if !s.last.Exited { // the terminal is gone, or Bubble Tea has failed
+		s.play(s.last, app.Terminated{})
 	}
-	s.closeConnections()
+	s.left = true
+	var err error
+	if s.editor != nil {
+		err = s.editor.Close()
+	}
 	s.finishHistory()
+	s.closeConnections()
+	return err
 }

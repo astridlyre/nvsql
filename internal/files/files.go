@@ -91,7 +91,7 @@ func Create(path string, replace bool) (*File, error) {
 		if err != nil {
 			return nil, reason(err)
 		}
-		_ = old.Close()
+		_ = old.Close() // nothing was written
 	}
 	file, err := createNear(path, mode)
 	if err != nil {
@@ -99,7 +99,7 @@ func Create(path string, replace bool) (*File, error) {
 	}
 	if replaces { // what the user set counts, whatever is usual for new files
 		if err := file.Chmod(mode); err != nil {
-			_, _ = file.Close(), os.Remove(file.Name())
+			_, _ = file.Close(), os.Remove(file.Name()) // the first problem is the one to report
 			return nil, reason(err)
 		}
 	}
@@ -149,7 +149,8 @@ func (f *File) Commit() error {
 	return nil
 }
 
-// Abort throws it away. After Commit it does nothing.
+// Abort throws it away. After Commit it does nothing. If that fails, a hidden file stays,
+// and whoever aborts has a problem to report already.
 func (f *File) Abort() {
 	if f.done {
 		return

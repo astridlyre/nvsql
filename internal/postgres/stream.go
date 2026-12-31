@@ -55,7 +55,8 @@ func (s *session) stream(ctx context.Context, statement string, batch uint32, si
 	return s.exchange(ctx, statement, batch, sink)
 }
 
-// exchange is stream for whoever holds the connection.
+// exchange is stream for whoever holds the connection. What to do about each message is
+// up to the pure functions in exchange.go.
 func (s *session) exchange(ctx context.Context, statement string, batch uint32, sink db.Sink) (pgconn.CommandTag, error) {
 	if err := ctx.Err(); err != nil {
 		return pgconn.CommandTag{}, err
@@ -63,86 +64,56 @@ func (s *session) exchange(ctx context.Context, statement string, batch uint32, 
 	release := s.cancelWith(ctx)
 	defer release()
 
-	server := s.conn.Frontend()
-	server.SendParse(&pgproto3.Parse{Query: statement})
-	server.SendBind(&pgproto3.Bind{})
-	server.SendDescribe(&pgproto3.Describe{ObjectType: 'P'})
-	server.SendExecute(&pgproto3.Execute{MaxRows: batch})
-	server.Send(&pgproto3.Flush{})
-	if err := server.Flush(); err != nil {
-		return pgconn.CommandTag{}, lost(err)
-	}
-
-	var tag pgconn.CommandTag
-	var fields []uint32 // the types of the columns
-	var problem error   // the first one, whether the server's or the sink's
-	synced := false     // we have said that this was all, so what comes now is about the end
+	e, do := ask(statement, batch)
 	for {
+		if err := s.send(do.send); err != nil {
+			return e.tag, lost(err)
+		}
+		if do.cancel {
+			s.cancel() // if that fails, we only skip more rows
+		}
+		if e.phase == over {
+			break
+		}
+		if problem := give(ctx, sink, do); problem != nil {
+			e, do = e.stop(problem)
+			continue
+		}
 		// The context would close the connection, so it isn't given.
 		message, err := s.conn.ReceiveMessage(context.Background())
 		if err != nil {
-			return tag, lost(err)
+			return e.tag, lost(err)
 		}
-		enough, over := problem != nil, false
-		switch message := message.(type) {
-		case *pgproto3.RowDescription:
-			names := make([]string, len(message.Fields))
-			fields = make([]uint32, len(message.Fields))
-			for i, field := range message.Fields {
-				names[i], fields[i] = string(field.Name), field.DataTypeOID
-			}
-			problem = sink.Columns(names)
-		case *pgproto3.DataRow:
-			if problem == nil {
-				problem = ctx.Err()
-			}
-			if problem == nil {
-				var row []db.Value
-				if row, problem = readRow(message.Values, fields); problem == nil {
-					problem = sink.Row(row)
-				}
-			}
-		case *pgproto3.PortalSuspended:
-			if over = problem != nil; !over {
-				server.SendExecute(&pgproto3.Execute{MaxRows: batch})
-				server.Send(&pgproto3.Flush{})
-				if err := server.Flush(); err != nil {
-					return tag, lost(err)
-				}
-			}
-		case *pgproto3.CopyInResponse: // we have nothing to send
-			server.Send(&pgproto3.CopyFail{Message: "nvsql has no input to send"})
-			if err := server.Flush(); err != nil {
-				return tag, lost(err)
-			}
-		case *pgproto3.CommandComplete:
-			tag, over = pgconn.NewCommandTag(string(message.CommandTag)), true
-		case *pgproto3.EmptyQueryResponse:
-			problem, over = errors.New("no statement"), true
-		case *pgproto3.ErrorResponse:
-			// At the end, a commit has failed. Then nothing of the statement stays, and that
-			// matters more than why we stopped reading.
-			if problem == nil || synced {
-				problem = pgconn.ErrorResponseToPgError(message)
-			}
-			over = true
-		case *pgproto3.ReadyForQuery:
-			if ctx.Err() != nil && problem != nil {
-				problem = ctx.Err()
-			}
-			return tag, problem
-		}
-		if batch == allRows && problem != nil && !enough && !over {
-			s.cancel() // and skip what is still on its way
-		}
-		if over && !synced { // the server waits for this before it is ready again, and answers each one
-			synced = true
-			server.SendSync(&pgproto3.Sync{})
-			if err := server.Flush(); err != nil {
-				return tag, lost(err)
-			}
-		}
+		e, do = e.next(message)
 	}
+	if ctx.Err() != nil && e.problem != nil {
+		return e.tag, ctx.Err()
+	}
+	return e.tag, e.problem
+}
+
+func (s *session) send(messages []pgproto3.FrontendMessage) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	for _, message := range messages {
+		s.conn.Frontend().Send(message)
+	}
+	return s.conn.Frontend().Flush()
+}
+
+// give hands over what there is for the sink. No row reaches it after a cancel.
+func give(ctx context.Context, sink db.Sink, do todo) error {
+	if do.columns != nil {
+		return sink.Columns(do.columns)
+	}
+	if do.row == nil {
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return sink.Row(do.row)
 }
 
 // cancelWith asks the server to stop the statement when ctx ends, until release is
@@ -243,7 +214,7 @@ func readBytes(text string) string {
 		if text[i] == '\\' && i+1 < len(text) {
 			if i+3 < len(text) && text[i+1] != '\\' {
 				octal, _ := strconv.ParseUint(text[i+1:i+4], 8, 8)
-				b.WriteByte(byte(octal))
+				b.WriteByte(byte(octal)) // 0 if it is none, which the server never sends
 				i += 3
 				continue
 			}

@@ -104,7 +104,7 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	t.Cleanup(editor.Close)
+	t.Cleanup(func() { _ = editor.Close() })
 	s.Editor = editor
 	s.waitFor("the first frame", func() bool { return s.screen.Mode == "normal" })
 	return s
@@ -294,7 +294,7 @@ func TestStartFailures(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	defer editor.Close()
+	defer func() { _ = editor.Close() }()
 	select {
 	case err := <-exited:
 		if err == nil || !strings.Contains(err.Error(), "it broke") {
@@ -314,7 +314,9 @@ func TestCloseKillsWhatDoesNotLeave(t *testing.T) {
 		t.Fatal(err)
 	}
 	begin := time.Now()
-	editor.Close()
+	if err := editor.Close(); err != nil {
+		t.Error(err)
+	}
 	if took := time.Since(begin); took < 2*closeTimeout || took > 3*closeTimeout {
 		t.Errorf("Close took %v, want a little over %v", took, 2*closeTimeout)
 	}
@@ -336,14 +338,16 @@ func TestCloseLeavesNoProcess(t *testing.T) {
 			s.Input(keys)
 			time.Sleep(50 * time.Millisecond)
 			begin := time.Now()
-			s.Close()
+			if err := s.Close(); err != nil {
+				t.Error(err)
+			}
 			if took := time.Since(begin); took > 2*time.Second {
 				t.Errorf("Close took %v", took)
 			}
 			if s.process.ProcessState == nil {
 				t.Error("the process was not reaped")
 			}
-			s.Close() // closing twice is fine
+			_ = s.Close() // closing twice is fine
 		})
 	}
 }

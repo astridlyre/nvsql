@@ -112,7 +112,9 @@ func TestOwnConfig(t *testing.T) {
 		t.Error("nvsql changed the colours")
 	}
 	s.mu.Unlock()
-	s.Close()
+	if err := s.Close(); err != nil {
+		t.Error(err)
+	}
 
 	// The documented way to get nvsql's colours.
 	s = startWith(t, write("if vim.g.nvsql then require('nvsql.theme').apply() end"), groups)

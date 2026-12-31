@@ -15,7 +15,6 @@ config can rely on, and says so here. A patch (0.1.1) never does.
   server can't encrypt, connect [through a tunnel](docs/connections.md#through-a-tunnel).
 - PostgreSQL: with `tls = "true"`, `~/.postgresql/root.crt` and `PGSSLROOTCERT` no longer
   count. Name the file in `tls_ca`.
-
 - Two connections whose names differ only in capitals are an error. On a Mac they shared
   their queries and history. If you rename one, rename its files in `~/.local/share/nvsql`
   and `~/.local/state/nvsql/history` too.
@@ -31,6 +30,13 @@ config can rely on, and says so here. A patch (0.1.1) never does.
   system trusts, or has another name.
 - The sidebar says "Server not verified" if nobody has checked that a server on another
   machine is the right one. `tls = "true"` does.
+
+### Fixed
+
+- A terminal that stopped reading, for example behind a dead SSH connection, kept nvsql from
+  ending: `kill` had no effect. It now saves your queries and the history, and goes.
+- If your last changes can't be saved anywhere when nvsql ends, for example because the disk
+  is full, it says so after the screen has closed. Before, they were gone without a word.
 
 ## [0.4.1] - 2026-12-30
 

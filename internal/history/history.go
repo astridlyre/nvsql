@@ -42,8 +42,8 @@ func Append(path string, entries []app.Entry) error {
 	if err != nil {
 		return fmt.Errorf("write history: %w", err)
 	}
-	defer func() { _ = file.Close() }() // this unlocks it too
-	if err := add(file, path, lines.Bytes()); err != nil {
+	err = add(file, path, lines.Bytes())
+	if err = errors.Join(err, file.Close()); err != nil { // closing unlocks it too
 		return fmt.Errorf("write history: %w", err)
 	}
 	return nil
@@ -58,7 +58,7 @@ func openLocked(path string) (*os.File, error) {
 			return nil, err
 		}
 		if err := lock(file); err != nil {
-			_ = file.Close()
+			_ = file.Close() // nothing was written
 			return nil, err
 		}
 		ours, err := file.Stat()
@@ -66,7 +66,7 @@ func openLocked(path string) (*os.File, error) {
 		if err == nil && gone == nil && os.SameFile(ours, current) {
 			return file, nil
 		}
-		_ = file.Close()
+		_ = file.Close() // nor here
 	}
 }
 
@@ -120,7 +120,7 @@ func replace(file *os.File, path string, lines []byte) error {
 		err = os.Rename(temporary.Name(), path)
 	}
 	if err != nil {
-		_ = os.Remove(temporary.Name())
+		_ = os.Remove(temporary.Name()) // the first problem is the one to report
 	}
 	return err
 }

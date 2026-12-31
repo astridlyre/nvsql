@@ -33,7 +33,9 @@ func TestClosingKeepsWhatWasTyped(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "x.sql")
 			s.OpenQueries(path, "mysql")
 			s.Input(tt.keys)
-			s.Close()
+			if err := s.Close(); err != nil {
+				t.Error(err)
+			}
 			if got := read(path); got != tt.want {
 				t.Errorf("saved %d bytes: %.60q", len(got), got)
 			}
@@ -53,7 +55,9 @@ func TestClosingKeepsBothVersions(t *testing.T) {
 	s.Input("omine")
 	s.lua("require('nvsql').keep()", nil)
 	time.Sleep(1100 * time.Millisecond) // the name of a copy has the second in it
-	s.Close()
+	if err := s.Close(); err != nil {
+		t.Error(err)
+	}
 	copies, _ := filepath.Glob(filepath.Join(dir, "x.unsaved-*.sql"))
 	if read(path) != "theirs\n" || len(copies) != 1 || read(copies[0]) != "select 1;\nmine\n" {
 		t.Errorf("theirs %q, mine %q in %q", read(path), read(copies[0]), copies)

@@ -116,6 +116,6 @@ func (n *names) close() {
 	if n.conn != nil && !n.conn.IsClosed() {
 		ctx, stop := context.WithTimeout(context.Background(), cancelTimeout)
 		defer stop()
-		_ = n.conn.Close(ctx)
+		_ = n.conn.Close(ctx) // it only read
 	}
 }

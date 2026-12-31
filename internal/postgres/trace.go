@@ -86,7 +86,7 @@ func (s *session) origins(ctx context.Context, statement string, seen map[string
 				}
 				seen[table] = below
 			}
-			if at, _ := strconv.Atoi(number); at <= len(below) && below[at-1] != (db.Origin{}) {
+			if at, err := strconv.Atoi(number); err == nil && at > 0 && at <= len(below) && below[at-1] != (db.Origin{}) {
 				origin = below[at-1]
 				if origin.Source != "" {
 					origin.Source = table + " " + origin.Source

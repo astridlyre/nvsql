@@ -44,7 +44,7 @@ func (s *session) Explain(ctx context.Context, statement string) ([]db.Step, err
 // in the statement. So it may only read, and what it does anyway, such as with a temporary
 // table, is undone.
 func (s *session) Measure(ctx context.Context, statement string) ([]db.Step, error) {
-	if sqltext.Changes(statement, syntax) {
+	if sqltext.Against(sqltext.Measuring, statement, syntax) != (sqltext.Objection{}) {
 		return nil, errors.New("not run, because it may change something")
 	}
 	if err := ctx.Err(); err != nil {

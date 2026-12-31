@@ -103,7 +103,7 @@ var occasions = []struct {
 }{{4, "insert"}, {16, "update"}, {8, "delete"}, {32, "truncate"}}
 
 func whenRuns(kind, enabled string) string {
-	bits, _ := strconv.Atoi(kind)
+	bits, _ := strconv.Atoi(kind) // a smallint of the catalog
 	when := "after "
 	switch {
 	case bits&2 != 0:

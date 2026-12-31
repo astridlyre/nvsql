@@ -24,7 +24,7 @@ func TestUnfamiliar(t *testing.T) {
 		"":                                                            "",
 		"select f(":                                                   "f",
 	} {
-		if got := Unfamiliar(statement, syntax); got != want {
+		if got := unfamiliar(statement, syntax); got != want {
 			t.Errorf("%s\n got %q, want %q", statement, got, want)
 		}
 	}

@@ -279,7 +279,7 @@ func startTUI(state app.State, editor []string) error {
 		fmt.Fprintf(os.Stderr, "Warning: not logging: %v\n", err)
 		logger, closer = slog.New(slog.DiscardHandler), io.NopCloser(nil)
 	}
-	defer func() { _ = closer.Close() }()
+	defer func() { _ = closer.Close() }() // the last thing we do, so there is nobody to tell
 
 	logger.Info("started", "version", version)
 	settings := tui.Config{Logger: logger, Editor: editor, Adapters: adapters, Passwords: keyring.Keyring{}}

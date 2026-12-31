@@ -611,7 +611,7 @@ func TestFunctionsAreFamiliar(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"nextval", "setval", "pg_sleep", "pg_advisory_lock", "lo_import", "pg_terminate_backend", "set_config", "dblink", "query_to_xml"} {
-		if sqltext.Unfamiliar("select "+name+"(1)", syntax) == "" {
+		if sqltext.Against(sqltext.Repeating, "select "+name+"(1)", syntax).Calls == "" {
 			t.Errorf("%s passes", name)
 		}
 	}

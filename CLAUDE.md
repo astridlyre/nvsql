@@ -45,6 +45,7 @@ Fix what the review finds, then run `just test` and `just lint` and try the real
 - **State** is one plain value. **Events** say what happened (a key was pressed). **Actions** say what the user meant (focus left); the keymap turns keys into actions. **Effects** say what the shell should do.
 - `app.Update` is pure. It returns effects as structs, never functions, so tests can compare them.
 - Only the shell touches the terminal, network, processes, files, clock, environment or keyring. It makes no decisions.
+- There is one way out. A signal is a `Terminated` event, so Bubble Tea's own signal handler is off, and `shell.leave` ends everything, what can get lost first. A terminal that has stopped reading blocks Bubble Tea for good, so `follow` gives up on it after `leavePatience`; If Bubble Tea ends by itself, `leave` plays `Terminated`.
 - Pure packages never import shell packages. `depguard` in `.golangci.yml` enforces this: add each new pure package to its file list.
 
 ### Packages
@@ -90,6 +91,7 @@ Create a package only when a test needs it.
 
 - A message in Neovim must fit on one line (`warn` in `queries.lua`). After a longer one Neovim waits for Enter and does nothing else.
 - `queries.lua` decides what Enter means: only Neovim knows whether it is in the command-line window. It sends the text; `app` picks the statement and runs it.
+- `Editor.Close` returns an error if text could be saved nowhere. The screen is gone by then, so `main` prints it.
 - Keys overtake other requests. Send a request that later keys depend on with `finish`, not `notify`.
 
 - `setup.lua` runs before Neovim reads any config, so that a config can use `vim.g.nvsql`, `require('nvsql.theme')`, `require('nvsql.syntax')` and `require('nvsql.config')`. These are public, like `vim.g.nvsql_adapter`, which `queries.lua` sets: `docs/neovim.md` promises them.
@@ -132,7 +134,7 @@ Create a package only when a test needs it.
 - A session copes with several calls at once (`queues` in the contract suite), though `app` avoids them (`using`). Overlapping calls cost MySQL's driver the connection, hence `busy`.
 - A request says where its text is from (`Place`), and that travels with the statement, also through a question or a reconnect. Neovim marks a mistake (`mark` in `queries.lua`) only if the statement is still there, and takes the mark away once its lines change.
 - A request also says which file of queries Neovim had then (`Queries`). It may be late, after the user has chosen another connection, and must not run there (`outdated`). The path stays the same when a lost connection comes back.
-- What nvsql runs again by itself must be `sqltext.Repeatable`, which also means that it calls no function we don't know. An adapter needs a complete list of the harmless ones (`Syntax.Familiar`), or its results aren't counted; `TestFunctionsAreFamiliar` compares it with the server.
+- `sqltext.Against` is the only place that decides what nvsql may do with a statement by itself: a new purpose is a new `Task` there, and callers only word the refusal. What nvsql runs again must be `Repeatable`, which also means that it calls no function we don't know. An adapter needs a complete list of the harmless ones (`Syntax.Familiar`), or its results aren't counted; `TestFunctionsAreFamiliar` compares it with the server.
 - Where statements end has a referee: `TestStatementsEndWhereSQLiteSays` asks SQLite's own parser. `BEGIN` and `END` can be names, so `names` looks at the word before.
 - An `expr` mapping that does its work by itself returns `<Ignore>`. After an empty string Neovim waits for more keys and draws nothing.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
@@ -160,7 +162,7 @@ Create a package only when a test needs it.
 - It is the only place where SQL goes to disk without the user writing it there. `sqltext.Secret` decides what is left out, by the words in `Syntax.Secret` (`CommonSecrets` and those of the database; `=word` means the whole word); when in doubt it is left out, and so is the message of its failure.
 - A batch keeps its statements together (`Entry.Batch`), also those that never ran. Two nvsqls may write at once, so its entries need not be next to each other in the file.
 - `enter` only puts text into the editor (`PutText`). It never runs anything.
-- The shell writes in order and in the background, and finishes before nvsql quits. When the terminal goes, `end` plays a last `Terminated`, so what runs is kept too.
+- The shell writes in order and in the background, and finishes before nvsql quits.
 
 ### Keys
 - `keymap.Change` puts the user's keys (`[keys]` in the config) in place of the default ones. Ask `app.Bindings(state)` for the keys, never `keymap.Default`, and `keymap.First` or `keymap.Short` for a key in a message.
@@ -253,9 +255,9 @@ Create a package only when a test needs it.
 - Vim's SQL files misread PostgreSQL (`#>>`, `$$`), so `internal/nvim/postgres.vim` is ours. `TestColouredWordsAreReal` compares its words with the server's; leave out words that people name columns after.
 - `explain.go` turns plans into what `notes` expects. A scan says only what its filter leaves, so `Step.Read` has the size of the table from the catalog. Loops can be processes (`db.Shares`), and `ms` is spread over them. `withCTEs` moves a CTE below the step that reads it, because its time is a part of that step's.
 - `Measure` runs in a read-only transaction, or in a savepoint that only reads, and rolls back: a function doesn't say that it changes something.
-- A commit can fail after the answer to its statement: at `Sync`, which `exchange` sends exactly once. The server answers each one, so a second one shifts all later answers.
+- A commit can fail after the answer to its statement: at `Sync`, which `exchange.end` sends exactly once. The server answers each one, so a second one shifts all later answers.
 - A pooler such as PgBouncer refuses unknown settings of a connection, and gives a connection to others. So `names` sets what it needs at the start of each batch (`setUp`), until its end.
-- We speak the protocol ourselves, on the connection that `pgconn` opens (`stream.go`), because the driver can't ask for some rows.
+- We speak the protocol ourselves, on the connection that `pgconn` opens, because the driver can't ask for some rows. `exchange.go` decides what to do about each message and is pure: test it with a list of messages, without a server. `stream.go` only sends and receives.
 
 ### Database adapters
 Assume nothing about how a database behaves. Required operations stay minimal; everything else is an optional interface or data the adapter provides. No driver types leave an adapter, and every adapter passes one shared contract test suite.
@@ -290,7 +292,7 @@ To add a database: write a package that implements `db.Adapter`, run `dbtest.Run
 - **Mutation stays local:** a function may mutate only values it created. Pass state by value. Copy slices and maps (`slices.Clone`, `maps.Clone`) before changing them, because copying a struct still shares them. Package-level tables are read-only.
 - **Closed sets:** use an interface with an unexported marker method and a `//sumtype:decl` comment, or a typed constant. `gochecksumtype` and `exhaustive` report switches that miss a case. Don't add a `default` that hides one.
 - **Stay idiomatic:** plain loops are fine. Use typed structs, not generic maps, except for query rows.
-- Define interfaces where they are used, and keep them small. Wrap errors with `%w` and context.
+- Define interfaces where they are used, and keep them small. Wrap errors with `%w` and context. Return errors; where one is dropped, a comment says why, unless it is plain.
 
 ## Testing
 - A test must not build anything: in CI nothing is cached for that, and it takes the time from tests that measure theirs. `TestMain` in `cmd/nvsql` shows how a test program can stand in for nvsql.

@@ -80,12 +80,12 @@ func TestFunctionsAreFamiliar(t *testing.T) {
 	left := []string{"benchmark", "load_file", "roles_graphml", "validate_password_strength", "interval", "exists", "regexp", "like", "div", "mod"}
 	for _, row := range result.Rows {
 		name := row[0].Text
-		if got := sqltext.Unfamiliar("select "+name+"(1)", syntax); got != "" && !slices.Contains(left, name) {
+		if got := sqltext.Against(sqltext.Repeating, "select "+name+"(1)", syntax).Calls; got != "" && !slices.Contains(left, name) {
 			t.Errorf("%s is unknown", name)
 		}
 	}
 	for _, name := range []string{"get_lock", "release_lock", "load_file", "master_pos_wait", "next_id"} {
-		if sqltext.Unfamiliar("select "+name+"(1)", syntax) == "" {
+		if sqltext.Against(sqltext.Repeating, "select "+name+"(1)", syntax).Calls == "" {
 			t.Errorf("%s passes", name)
 		}
 	}

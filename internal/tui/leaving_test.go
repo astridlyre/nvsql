@@ -14,8 +14,9 @@ import (
 	"flat9.dev/nvsql/internal/db"
 )
 
-// Closing the window in the middle of it all loses neither text nor history.
-func TestClosingTheWindow(t *testing.T) {
+// typingWhileAQueryRuns is the middle of it all.
+func typingWhileAQueryRuns(t *testing.T) (*terminal, app.State) {
+	t.Helper()
 	state := app.New(config.Profile{Name: "work", Adapter: "fake", History: true, Fields: map[string]string{"name": "work"}})
 	state.Passwords = map[string]db.Secret{"work": db.NewSecret("letmein")}
 	state.HistoryDir, state.QueryDir = t.TempDir(), t.TempDir()
@@ -31,8 +32,19 @@ func TestClosingTheWindow(t *testing.T) {
 	term.waitFor("Running")
 	term.typeKeys("oselect 'half a")
 	term.waitFor("half a")
+	return term, state
+}
+
+// Closing the window in the middle of it all loses neither text nor history.
+func TestClosingTheWindow(t *testing.T) {
+	term, state := typingWhileAQueryRuns(t)
 	term.hangUp()
 	term.waitForExit()
+	keptAll(t, state)
+}
+
+func keptAll(t *testing.T, state app.State) {
+	t.Helper()
 	if text := read(t, filepath.Join(state.QueryDir, "work.sql")); !strings.Contains(text, "half a") {
 		t.Errorf("the queries: %q", text)
 	}

@@ -156,7 +156,7 @@ func (s *session) stream(hard, wanted context.Context, statement string, sink db
 	if err != nil && !call {
 		// Closing reads whatever is left, which could take hours. Killing a
 		// procedure is no option, though: it may have more to do than this query.
-		_ = s.kill()
+		_ = s.kill() // if this fails, ctrl+c tries again
 	}
 	for call && rows.NextResultSet() {
 		if sink.Another != nil {

@@ -227,7 +227,7 @@ func (s Subject) listsSchema(t *testing.T) {
 	session.must("insert into "+quoted+" values (7, 'x')", plenty)
 	for _, listed := range []db.Table{table, found[strings.ToLower(view)]} {
 		statement := s.Adapter.Describe().Syntax.Browsing(listed.Namespace, listed.Name)
-		if sqltext.Changes(statement, s.Adapter.Describe().Syntax) || !sqltext.Repeatable(statement, s.Adapter.Describe().Syntax) {
+		if !sqltext.Repeatable(statement, s.Adapter.Describe().Syntax) {
 			t.Errorf("%q should only read", statement)
 		}
 		result, err := session.db.Run(timeout(t), statement, plenty)

@@ -391,13 +391,20 @@ local function open(path, adapter)
   opening = false
 end
 
--- Whatever can't be asked about any more, because nvsql ends.
+-- Whatever can't be asked about any more, because nvsql ends. Returns the names of the
+-- files whose text could go nowhere.
 local function keep()
+  local lost = {}
   for buffer in pairs(vim.deepcopy(stamps)) do
-    if vim.api.nvim_buf_is_loaded(buffer) and not save(buffer) and saveCopy(buffer) then
-      vim.bo[buffer].modified = false -- once is enough
+    if vim.api.nvim_buf_is_loaded(buffer) and not save(buffer) then
+      if saveCopy(buffer) then
+        vim.bo[buffer].modified = false -- once is enough
+      else
+        table.insert(lost, vim.api.nvim_buf_get_name(buffer))
+      end
     end
   end
+  return lost
 end
 
 -- The screen goes first when nvsql is gone; by VimLeavePre the text would be too. If the

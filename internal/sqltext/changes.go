@@ -92,16 +92,6 @@ func OneLine(statement string, syntax Syntax) string {
 	return strings.TrimSpace(line.String())
 }
 
-// Repeatable says whether we may run a statement again by ourselves: that is
-// harmless and means the same. When in doubt, it is not.
-func Repeatable(statement string, syntax Syntax) bool {
-	tokens := Tokens(statement, syntax)
-	assigns := slices.ContainsFunc(tokens, func(t Token) bool { // SELECT @n := @n + 1
-		return t.Kind == Other && strings.HasPrefix(statement[t.Start:], ":=")
-	})
-	return !assigns && !Changes(statement, syntax) && Unfamiliar(statement, syntax) == ""
-}
-
 // Bare returns a statement without the comments, blanks and semicolons after
 // it, so that it can become a part of another one.
 func Bare(statement string, syntax Syntax) string {

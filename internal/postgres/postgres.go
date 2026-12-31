@@ -175,7 +175,7 @@ func noService(name string) (path string, err error) {
 	}
 	_, err = file.WriteString("[" + name + "]\n")
 	if err = errors.Join(err, file.Close()); err != nil {
-		_ = os.Remove(file.Name())
+		_ = os.Remove(file.Name()) // the first problem is the one to report
 	}
 	return file.Name(), err
 }

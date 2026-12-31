@@ -50,6 +50,7 @@ func Start(command, address string) (*Process, error) {
 	}
 	release, err := guard(p.command.Process.Pid)
 	if err != nil {
+		// If these fail, it has ended by itself, and that is all we want.
 		_ = syscall.Kill(-p.command.Process.Pid, syscall.SIGKILL)
 		_ = p.command.Wait()
 		return nil, fmt.Errorf("setup command: %w", err)
@@ -78,6 +79,7 @@ func guard(group int) (release func(), err error) {
 		return nil, err
 	}
 	return func() {
+		// If these fail, it has gone by itself.
 		_ = shell.Process.Kill() // before its input ends
 		_ = shell.Wait()
 		_ = input.Close()
@@ -151,6 +153,7 @@ func (p *Process) end() {
 		return
 	}
 	group := -p.command.Process.Pid
+	// Both signals fail only if nobody is left to get them.
 	_ = syscall.Kill(group, syscall.SIGTERM)
 	select {
 	case <-p.ended:
@@ -171,7 +174,7 @@ func answers(address string) bool {
 	if err != nil {
 		return false
 	}
-	_ = conn.Close()
+	_ = conn.Close() // we only wanted to know whether somebody is there
 	return true
 }
 

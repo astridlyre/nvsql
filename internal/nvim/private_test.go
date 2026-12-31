@@ -64,7 +64,9 @@ func TestCopiesArePrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Input("oselect 2;<Esc>")
-	s.Close()
+	if err := s.Close(); err != nil {
+		t.Error(err)
+	}
 	copies, err := filepath.Glob(filepath.Join(filepath.Dir(path), "*unsaved*"))
 	if err != nil || len(copies) != 1 {
 		t.Fatalf("%v, %v", copies, err)

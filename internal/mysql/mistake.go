@@ -52,7 +52,7 @@ func mistaken(err error, before, statement string) error {
 		if parts[1] == "" {
 			mistake.Message = "syntax error: something is missing at the end"
 		}
-		line, _ := strconv.Atoi(parts[2])
+		line, _ := strconv.Atoi(parts[2]) // the pattern lets only digits through
 		if at, ok := quotedAt(before+statement, parts[1], line); ok && at >= len(before) {
 			mistake.Found, mistake.At = true, at-len(before)
 		}

@@ -305,41 +305,61 @@ func KeyContext(state State) keymap.Context {
 		return keymap.Searching
 	case Filtering(state):
 		return keymap.Filtering
-	case state.Focus == Sidebar && state.Connection.Status == AskingPassword:
+	}
+	switch state.Focus {
+	case Sidebar:
+		return sidebarContext(state)
+	case Results:
+		return resultsContext(state)
+	case Query:
+	}
+	return queryContext(state)
+}
+
+func sidebarContext(state State) keymap.Context {
+	switch {
+	case state.Connection.Status == AskingPassword:
 		return keymap.Prompt
-	case state.Focus == Sidebar && state.Choice.Open:
+	case state.Choice.Open:
 		return keymap.Switching
-	case state.Focus == Sidebar && ListsConnections(state):
+	case ListsConnections(state):
 		return keymap.List
-	case state.Focus == Sidebar && state.Selected.Name != "":
+	case state.Selected.Name != "":
 		return groupOf(state.Selected).keys
-	case state.Focus == Sidebar:
-		return keymap.Branch
-	case state.Focus == Results && InRecord(state):
+	}
+	return keymap.Branch
+}
+
+func resultsContext(state State) keymap.Context {
+	switch {
+	case InRecord(state):
 		return keymap.Record
-	case state.Focus == Results && state.Detail.Open && state.Detail.List != "":
+	case state.Detail.Open && state.Detail.List != "":
 		return lists[state.Detail.List].keys
-	case state.Focus == Results && linked(state) != (db.Object{}):
+	case linked(state) != (db.Object{}):
 		return keymap.Linked
-	case state.Focus == Results && state.Detail.Open:
+	case state.Detail.Open:
 		return keymap.Detail
-	case state.Focus == Results && state.Batch.Shown:
+	case state.Batch.Shown:
 		return keymap.Overview
-	case state.Focus == Results:
-		if state.Run.active() {
-			return keymap.Waiting
-		}
-		_, reason := jumpFrom(state)
-		leads, above := reason == "" || mayRefer(state), state.Run.Title != "" || inBatch(state)
-		switch {
-		case leads && above:
-			return keymap.Referring
-		case leads:
-			return keymap.Leading
-		case above:
-			return keymap.Looking
-		}
-		return keymap.Grid
+	case state.Run.active():
+		return keymap.Waiting
+	}
+	_, reason := jumpFrom(state)
+	leads, above := reason == "" || mayRefer(state), state.Run.Title != "" || inBatch(state)
+	switch {
+	case leads && above:
+		return keymap.Referring
+	case leads:
+		return keymap.Leading
+	case above:
+		return keymap.Looking
+	}
+	return keymap.Grid
+}
+
+func queryContext(state State) keymap.Context {
+	switch {
 	case state.Editor.Status != EditorRunning:
 		return keymap.Stopped
 	case state.Editor.Silent:

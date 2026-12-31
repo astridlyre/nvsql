@@ -72,7 +72,7 @@ func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
 	pool := sql.OpenDB(connector)
 	conn, err := pool.Conn(ctx)
 	if err != nil {
-		_ = pool.Close()
+		_ = pool.Close() // it is empty
 		return nil, explain(err)
 	}
 	s := &session{pool: pool, conn: conn, killer: sql.OpenDB(connector)}

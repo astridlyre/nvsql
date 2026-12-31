@@ -167,13 +167,13 @@ func mentions(statement string, code []Token, syntax Syntax) []mention {
 			into = text == "into"
 			named = text == "end"
 		default:
-			m := mention{start: t.Start, end: t.End, text: unquoted(statement, t, syntax), clause: now.clause, query: now.query}
+			m := mention{start: t.Start, end: t.End, text: unquoted(statement, t), clause: now.clause, query: now.query}
 			if owner, _, more := strings.Cut(text, "."); more && t.Kind == Word {
 				m.owner = t.Start + len(owner)
 			}
 			for i+1 < len(code) && code[i+1].Start == m.end && (code[i+1].Kind == Word || code[i+1].Kind == Quoted && nameQuote(statement[m.end], syntax)) {
 				i++
-				piece := unquoted(statement, code[i], syntax)
+				piece := unquoted(statement, code[i])
 				if code[i].Kind == Quoted && statement[m.end-1] == statement[m.end] {
 					piece = statement[m.end:m.end+1] + piece // a doubled quote stands for one
 				} else if m.owner == 0 {
@@ -197,7 +197,7 @@ func keyword(text string, syntax Syntax) bool {
 }
 
 // unquoted returns a word, or what is between the quotes of a name.
-func unquoted(statement string, t Token, syntax Syntax) string {
+func unquoted(statement string, t Token) string {
 	text := statement[t.Start:t.End]
 	if t.Kind != Quoted {
 		return text

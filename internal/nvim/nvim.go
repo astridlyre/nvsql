@@ -316,26 +316,40 @@ func (e *Editor) Resize(width, height int) {
 }
 
 // Close stops Neovim, by force if it does not leave by itself. Before that, it saves the
-// queries, with all that has been typed.
-func (e *Editor) Close() {
-	saved := make(chan struct{})
+// queries, with all that has been typed. It returns an error if some of that is lost.
+func (e *Editor) Close() error {
+	type answer struct {
+		lost []string // files
+		err  error
+	}
+	saved := make(chan answer, 1)
 	e.requests.add(func() {
-		defer close(saved)
-		<-e.rpc.Go("nvim_exec_lua", nil, nil, "require('nvsql').keep()", []any{}).Done
+		var a answer
+		a.err = (<-e.rpc.Go("nvim_exec_lua", nil, &a.lost, "return require('nvsql').keep()", []any{}).Done).Err
+		saved <- a
 	})
+	var problem error
 	select {
-	case <-saved:
+	case a := <-saved:
+		if a.err != nil {
+			e.logger.Warn("saving the queries at the end failed", "type", fmt.Sprintf("%T", a.err)) // its text may hold SQL
+		}
+		if len(a.lost) > 0 {
+			problem = fmt.Errorf("your last changes could not be saved, not even as a copy: %s", strings.Join(a.lost, ", "))
+		}
 	case <-e.done:
 	case <-time.After(closeTimeout):
+		e.logger.Warn("neovim did not answer when asked to save")
 	}
 	e.requests.close()
-	go func() { _ = e.rpc.Close() }() // Neovim exits when its input ends
+	go func() { _ = e.rpc.Close() }() // Neovim exits when its input ends, and if not, we end it
 	select {
 	case <-e.done:
 	case <-time.After(closeTimeout):
-		_ = e.process.Process.Kill()
+		_ = e.process.Process.Kill() // it fails only if Neovim has just ended
 		<-e.done
 	}
+	return problem
 }
 
 // serve handles messages until the process ends, then reports that.
