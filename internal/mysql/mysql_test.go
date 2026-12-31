@@ -551,6 +551,7 @@ func TestStatementsWithPasswords(t *testing.T) {
 		"/*!50003 CREATE USER a IDENTIFIED BY 'x' */":                       true,
 		"insert into users (name, password_hash) values ('a', 'x')":         true,
 		"select aes_decrypt(card, 'key') from cards":                        true,
+		"update t set api_key = 'x'":                                        true,
 		"select id, password from users where id = 7":                       false,
 		"select * from orders where state = 'open' /* the big ones */":      false,
 	} {

@@ -34,7 +34,7 @@ var syntax = sqltext.Syntax{
 	Snippets:         snippets,
 	Reshaping:        reshaping,
 	Reading:          reading,
-	Secret:           []string{"password", "passwd", "pwd", "identified", "secret", "aes_encrypt", "aes_decrypt"},
+	Secret:           slices.Concat(sqltext.CommonSecrets, []string{"identified", "aes_encrypt", "aes_decrypt"}),
 	Browse:           "select * from <table>",
 	Bytes:            "x'<hex>'",
 	Explained:        explained,

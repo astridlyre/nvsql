@@ -375,11 +375,11 @@ func TestComingBackToTheSamePlace(t *testing.T) {
 	s.Input("ione<CR>two<CR>three<Esc>kl")
 	s.OpenQueries(filepath.Join(dir, "second.sql"), "mysql")
 	s.OpenQueries(first, "mysql")
-	s.waitForUnlocked("the first file", func() bool { return s.name() == first && s.buffer() == "one\ntwo\nthree" }, &[]string{})
-	var line int
-	if s.lua("return vim.fn.line('.')", &line); line != 2 {
-		t.Errorf("on line %d", line)
-	}
+	s.waitForUnlocked("the first file, on the same line", func() bool { // the line comes a moment after the text
+		var line int
+		s.lua("return vim.fn.line('.')", &line)
+		return s.name() == first && s.buffer() == "one\ntwo\nthree" && line == 2
+	}, &[]string{})
 }
 
 // A message that doesn't fit makes Neovim ask for Enter, and it does nothing

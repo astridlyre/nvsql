@@ -214,6 +214,19 @@ local function read_only(buffer)
   return vim.bo[buffer].readonly or vim.uv.fs_stat(name) and not vim.uv.fs_access(name, 'W')
 end
 
+-- Only the user may read queries, and so what Neovim keeps to undo them: that file gets the
+-- same permissions. A new file would let others read it.
+local private = tonumber('600', 8)
+local function protect(path)
+  local file = vim.uv.fs_stat(path)
+  if not file then
+    local new = vim.uv.fs_open(path, 'a', private)
+    if new then vim.uv.fs_close(new) end
+  elseif bit.band(file.mode, tonumber('077', 8)) ~= 0 then
+    vim.uv.fs_chmod(path, private)
+  end
+end
+
 -- Returns whether nothing is left to save.
 local function save(buffer)
   if not stamps[buffer] or not vim.bo[buffer].modified then
@@ -228,6 +241,7 @@ local function save(buffer)
     return false
   end
   local ok, problem = safely(function()
+    protect(vim.api.nvim_buf_get_name(buffer))
     vim.api.nvim_buf_call(buffer, function() vim.cmd('silent noautocmd lockmarks write!') end)
   end)
   if not ok or vim.bo[buffer].modified then
@@ -289,6 +303,7 @@ vim.api.nvim_create_autocmd('FileChangedShell', {
 local function saveCopy(buffer)
   local copy = vim.api.nvim_buf_get_name(buffer):gsub('%.sql$', '') .. os.date('.unsaved-%Y%m%d-%H%M%S.sql')
   local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, true)
+  protect(copy)
   local ok, result = pcall(vim.fn.writefile, lines, copy)
   if not ok or result ~= 0 then
     vim.fn.delete(copy) -- there may be half of it

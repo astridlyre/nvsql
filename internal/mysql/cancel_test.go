@@ -139,9 +139,12 @@ func TestProceduresThatFailLater(t *testing.T) {
 		if result, err := run("call "+name+"(1)", rows); err == nil || !strings.Contains(err.Error(), "the second half failed") {
 			t.Errorf("limit %d: %d rows, %v", rows, len(result.Rows), err)
 		}
-		if result, err := run("call "+name+"(0)", rows); err != nil || len(result.Rows) != min(rows, 2) {
-			t.Errorf("limit %d, without a failure: %d rows, %v", rows, len(result.Rows), err)
+		if result, err := run("call "+name+"(0)", rows); err != nil || len(result.Rows) != min(rows, 2) || result.Others != 1 {
+			t.Errorf("limit %d, without a failure: %d rows, %d others, %v", rows, len(result.Rows), result.Others, err)
 		}
+	}
+	if got, err := run("select 1", 9); err != nil || got.Others != 0 {
+		t.Errorf("a single result: %d others, %v", got.Others, err)
 	}
 	if got, err := run("select @counted = 4 * 3000000", 9); err != nil || got.Rows[0][0].Text != "1" {
 		t.Errorf("it was cut short: %+v, %v", got.Rows, err)

@@ -30,6 +30,24 @@ func TestSecret(t *testing.T) {
 	}
 }
 
+// People name columns in many ways, and an adapter adds the words of its database.
+func TestCommonSecrets(t *testing.T) {
+	syntax := mysql
+	syntax.Secret = append([]string{"=program"}, CommonSecrets...)
+	for name, want := range map[string]bool{
+		"password": true, "passwd": true, "db_pwd": true, "passphrase": true, "passcode": true, "client_secret": true,
+		"api_token": true, "accessToken": true, "api_key": true, "apiKey": true, "private_key": true, "PrivateKey": true,
+		"access_key_id": true, "credentials": true, "program": true,
+		"author": false, "key": false, "primary_key": false, "passenger": false, "bypass": false, "secretary": true, // when in doubt
+		"programs": false, "monkey": false, "keyword": false, "authorized": false,
+	} {
+		statement := "update t set " + name + " = 'x'"
+		if got := Secret(statement, syntax); got != want {
+			t.Errorf("%s: %v", statement, got)
+		}
+	}
+}
+
 // The history puts a delimiter behind a statement. It must stay the same one.
 func TestPiecesStayWhole(t *testing.T) {
 	random := rand.New(rand.NewPCG(3, 9)) //nolint:gosec // only makes up text

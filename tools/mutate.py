@@ -13,7 +13,8 @@ The file lists them. "old" must occur exactly once in "file":
     run = "Local|Elsewhere"     # which tests, as for go test -run; all if left out
 
 It works on copies, so the repository stays as it is. The tests have to pass before:
-otherwise "caught" means nothing, so that is checked first.
+otherwise "caught" means nothing, so that is checked first. Tests that never end count as
+caught, but only after a while, so choose few of them with "run".
 """
 
 import pathlib
@@ -25,11 +26,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORKERS = 4
+PATIENCE = "40s"  # for the tests of one package
 LEFT_OUT = [".git", "build", "dist"]
 
 
 def test(folder, packages, run):
-    command = ["go", "test", "-count=1", "-run", run, *packages.split()]
+    command = ["go", "test", "-count=1", "-timeout", PATIENCE, "-run", run, *packages.split()]
     return subprocess.run(command, cwd=folder, capture_output=True, text=True)
 
 
@@ -53,7 +55,12 @@ def work(changes):
     with tempfile.TemporaryDirectory(prefix="nvsql-mutate-") as folder:
         left_out = [f"--exclude=/{name}" for name in LEFT_OUT]
         subprocess.run(["rsync", "-a", *left_out, f"{ROOT}/", folder], check=True)
-        return [(number, outcome(folder, change), change) for number, change in changes]
+        return [report(number, outcome(folder, change), change) for number, change in changes]
+
+
+def report(number, what, change):
+    print(f"{number:3} {what:14} {change['file']}: {' '.join(change['old'].split())[:70]}", flush=True)
+    return what
 
 
 def main(path):
@@ -64,9 +71,7 @@ def main(path):
             if before.returncode != 0:
                 sys.exit(f"These tests fail already: {' '.join(suite)}\n{(before.stdout + before.stderr)[:2000]}")
         results = sum(pool.map(work, [changes[i::WORKERS] for i in range(WORKERS)]), [])
-    for number, what, change in sorted(results, key=lambda result: result[0]):
-        print(f"{number:3} {what:14} {change['file']}: {' '.join(change['old'].split())[:70]}")
-    sys.exit(any(what != "caught" for _, what, _ in results))
+    sys.exit(any(what != "caught" for what in results))
 
 
 if __name__ == "__main__":

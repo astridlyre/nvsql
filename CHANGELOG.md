@@ -16,8 +16,17 @@ config can rely on, and says so here. A patch (0.1.1) never does.
 - PostgreSQL: with `tls = "true"`, `~/.postgresql/root.crt` and `PGSSLROOTCERT` no longer
   count. Name the file in `tls_ca`.
 
+- Two connections whose names differ only in capitals are an error. On a Mac they shared
+  their queries and history. If you rename one, rename its files in `~/.local/share/nvsql`
+  and `~/.local/state/nvsql/history` too.
+- The history leaves out more statements: those with a text and a word such as `token`,
+  `api_key`, `private_key`, `passphrase` or `credentials`, and `copy … program` in PostgreSQL.
+- Only you can read the files with your queries, and what Neovim keeps to undo them. Before,
+  only their folder kept others out.
+
 ### Added
 
+- MySQL: if a procedure gives more than one result, nvsql says how many it doesn't show.
 - `tls_ca` and `tls_server_name`, for servers whose certificate isn't signed by somebody your
   system trusts, or has another name.
 - The sidebar says "Server not verified" if nobody has checked that a server on another

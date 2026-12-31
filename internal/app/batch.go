@@ -229,8 +229,16 @@ func outcome(run Run) string {
 	return outcomeNames[run.Status]
 }
 
-// RowsOf says how many rows a result has, and how many of them we read.
+// RowsOf says how many rows a result has, how many of them we read, and what we left out.
 func RowsOf(run Run) string {
+	rows := rowsRead(run)
+	if run.Result.Others > 0 {
+		rows += ", " + grid.Count(run.Result.Others, "more result") + " not shown"
+	}
+	return rows
+}
+
+func rowsRead(run Run) string {
 	read := len(run.Result.Rows)
 	switch {
 	case run.Total > read:

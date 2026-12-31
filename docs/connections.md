@@ -26,6 +26,9 @@ adapter = "sqlite"
 file = "~/notes.db"
 ```
 
+Each connection needs a name of its own. `Work` and `work` won't do, because some systems
+would take their files for the same one.
+
 A password never goes into this file. `nvsql password set local` puts it into your
 system's keyring, and `nvsql password delete local` removes it. Without one there, nvsql
 asks each time you start it.

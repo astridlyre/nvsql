@@ -221,6 +221,9 @@ type Streamer interface {
 type Sink struct {
 	Columns func(names []string) error
 	Row     func(values []Value) error
+	// Another is called for each further result of the statement, whose rows we leave
+	// out. It may be nil.
+	Another func()
 }
 
 // Counter is a Session that can count the rows of a result without fetching
@@ -327,6 +330,7 @@ type Result struct {
 	Rows      [][]Value
 	Truncated bool  // there were more rows
 	Affected  int64 // rows changed, or Unknown
+	Others    int   // how many more results there were, which we leave out
 }
 
 // Unknown stands for a number of rows the database doesn't tell.

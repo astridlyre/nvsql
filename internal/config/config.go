@@ -182,16 +182,21 @@ func Parse(text []byte, adapters []db.Description) (Config, error) {
 	}
 
 	config := Config{Theme: theme, Keymap: bindings, PromptForMutations: prompt, Editor: Editor{Config: editor}}
-	seen := map[string]bool{}
+	seen := map[string]string{} // the names, by how a Mac sees them
 	for i, settings := range file.Connections {
 		profile, problems := parseProfile(settings, defaults, adapters)
 		label := fmt.Sprintf("connection %q", profile.Name)
 		if profile.Name == "" {
 			label = fmt.Sprintf("connection %d", i+1)
-		} else if seen[profile.Name] {
-			problems = append(problems, errors.New("the name is used twice"))
 		}
-		seen[profile.Name] = true
+		if other, found := seen[strings.ToLower(profile.Name)]; found && other == profile.Name {
+			problems = append(problems, errors.New("the name is used twice"))
+		} else if found { // each has files of its own, and some systems would take them for the same
+			problems = append(problems, fmt.Errorf("the name differs from %q only in capitals", other))
+		}
+		if profile.Name != "" {
+			seen[strings.ToLower(profile.Name)] = profile.Name
+		}
 		for _, problem := range problems {
 			errs = append(errs, fmt.Errorf("%s: %w", label, problem))
 		}

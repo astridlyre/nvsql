@@ -158,8 +158,13 @@ func (s *session) stream(hard, wanted context.Context, statement string, sink db
 		// procedure is no option, though: it may have more to do than this query.
 		_ = s.kill()
 	}
+	for call && rows.NextResultSet() {
+		if sink.Another != nil {
+			sink.Another()
+		}
+	}
 	// What follows the first rows of a procedure can fail as well.
-	if failed := rows.Close(); err == nil || call && failed != nil {
+	if failed := errors.Join(rows.Err(), rows.Close()); err == nil || call && failed != nil {
 		return failed
 	}
 	return err

@@ -46,7 +46,7 @@ var syntax = sqltext.Syntax{
 	Traced:         traced,
 	TracesUnrun:    true,
 	MeasuresSafely: true,
-	Secret:         []string{"password", "passwd", "pwd", "secret", "crypt", "conninfo", "dblink", "subscription"},
+	Secret:         slices.Concat(sqltext.CommonSecrets, []string{"crypt", "conninfo", "dblink", "subscription", "=program"}),
 	Browse:         "select * from <table>",
 	Bytes:          `'\x<hex>'::bytea`,
 }

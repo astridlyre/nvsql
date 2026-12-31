@@ -30,7 +30,7 @@ var syntax = sqltext.Syntax{
 	Snippets:     snippets,
 	Reshaping:    reshaping,
 	Reading:      reading,
-	Secret:       []string{"password", "passwd", "pwd", "secret"},
+	Secret:       sqltext.CommonSecrets,
 	Browse:       "select * from <table>",
 	Bytes:        "x'<hex>'",
 	Explained:    explained,

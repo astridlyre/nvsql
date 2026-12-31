@@ -137,6 +137,7 @@ Create a package only when a test needs it.
 - An `expr` mapping that does its work by itself returns `<Ignore>`. After an empty string Neovim waits for more keys and draws nothing.
 - A `db.Value` holds what the database stores, digit for digit. Everything from a database passes through `grid.Clean` or `grid.Text` before it reaches the screen, because it may contain escape sequences.
 - `save` always makes a backup (`safely`), whatever the config says: with a full disk Neovim would leave half a file. It never fails silently.
+- `protect` keeps query files at 0600. Neovim gives an undo file the permissions of its file, so nothing else is needed. Tests of permissions must set the umask, or they pass by luck.
 - `files` in `queries.lua` says whose queries a buffer has. Old ones that can't be saved stay open, but don't run on the new connection.
 - Each connection has a file of queries that saves itself. Switching closes the old file in every window, or its statements would run on the new connection; what can't be saved goes to a copy next to it. When the user closes the last buffer, it opens again: a nameless buffer is saved by nobody. Files the user opened are never touched.
 
@@ -156,7 +157,7 @@ Create a package only when a test needs it.
 
 ### History
 - `remember` in `app/history.go` compares the states before and after every event. So whatever ends a run is noticed, also switching or quitting, and new ways need no code. What nvsql runs by itself, such as a look into a table, has a `Title` and isn't kept.
-- It is the only place where SQL goes to disk without the user writing it there. `sqltext.Secret` decides what is left out, by the words in `Syntax.Secret`; when in doubt it is left out, and so is the message of its failure.
+- It is the only place where SQL goes to disk without the user writing it there. `sqltext.Secret` decides what is left out, by the words in `Syntax.Secret` (`CommonSecrets` and those of the database; `=word` means the whole word); when in doubt it is left out, and so is the message of its failure.
 - A batch keeps its statements together (`Entry.Batch`), also those that never ran. Two nvsqls may write at once, so its entries need not be next to each other in the file.
 - `enter` only puts text into the editor (`PutText`). It never runs anything.
 - The shell writes in order and in the background, and finishes before nvsql quits. When the terminal goes, `end` plays a last `Terminated`, so what runs is kept too.
@@ -218,6 +219,7 @@ Create a package only when a test needs it.
 - The clock brings the progress: `Ticked` says how many rows are written, so an export only raises a counter and never waits for the screen, not even while nvsql quits. We never count for the bar. If there are more rows than were counted, the bar goes.
 - `CountRows` finds the total of a result that was cut off. The user didn't ask for it, so it gives way to everything else in the session, ends after `countPatience`, and fails silently. `count_rows = false` turns it off, for all connections or for one.
 - What keeps a session busy is a `job` in `internal/tui`; closing a connection stops its jobs and waits for them.
+- Only the first result of a procedure is shown. `Sink.Another` counts the rest, and `RowsOf` says so.
 - `db.Streamer` and `db.Counter` are optional. `db.Collect` builds `Run` on top of a stream.
 
 ### Sidebar and details
@@ -229,6 +231,7 @@ Create a package only when a test needs it.
 - `g d` jumps from a value to the row it refers to (`app/jump.go`). It is a look too, on top of the one before, so `esc` leads back step by step. `db.Literal` writes the value into the statement, and the contract suite checks that it finds the same row, whatever is in it.
 - In the user's own results the names of columns prove nothing (`select id as customer_id`), so `g d` first asks where they are from (`app/trace.go`, `db.Tracer`). An `Origin` that isn't certain is empty, and then nothing opens. `Source` tells two rows of one table apart, for keys of several columns.
 - MySQL answers with the note of an `EXPLAIN` (`mysql/trace.go`). `limit 0` keeps it from putting values in place of columns, but it still works out some parts of the statement. So we ask only about statements that may run again. After a `create` or a `use` the names may mean something else (`State.Moved`).
+- `pragma trusted_schema` stays on: turning it off broke honest views and kept out nothing dangerous. `TestSchemasCanDoNoHarm` notices if an update changes that.
 - SQLite has no `Tracer`: its Go library hides the name of the original column, and the one in the result may be another's.
 - What may keep a session busy is a row of `uses` in `app/query.go`, which also says how to stop it. `ctrl+c` means the same in every pane.
 - IDs of runs come from `state.Runs`, because going back to an older result must not give an ID twice.

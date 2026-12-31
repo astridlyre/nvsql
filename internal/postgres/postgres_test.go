@@ -565,6 +565,9 @@ func TestWhatAsksFirst(t *testing.T) {
 // The history must not keep these.
 func TestStatementsWithPasswords(t *testing.T) {
 	for statement, want := range map[string]bool{
+		"copy t from program 'curl -u me:x example.com'":                      true,
+		"select * from programs where name = 'x'":                             false,
+		"update t set api_key = 'x'":                                          true,
 		"create role a login password 'x'":                                    true,
 		"ALTER USER a WITH ENCRYPTED PASSWORD 'x'":                            true,
 		"alter role a password $$x$$":                                         true,

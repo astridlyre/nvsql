@@ -167,7 +167,8 @@ puts a statement below your queries and doesn't run it; `P` does so with everyth
 that ran together. `/` searches, and [`f` filters](#filtering-a-list).
 
 The history is in `~/.local/state/nvsql/history`, where only you can read it. A
-statement that may contain a password is left out, but other values in your SQL are
+statement that may contain a password is left out: one with a text in it and a word such as
+`password`, `token`, `secret`, `api_key` or `private_key`. Other values in your SQL are
 kept: `history = false` turns it off, at the top of the config or for a single
 connection. What is already there stays until you delete the file.
 

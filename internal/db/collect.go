@@ -21,6 +21,7 @@ func Collect(limit Limit, stream func(Sink) error) (Result, error) {
 			result.Rows = append(result.Rows, values)
 			return nil
 		},
+		Another: func() { result.Others++ },
 	})
 	if err != nil && !errors.Is(err, errEnough) {
 		return Result{}, err

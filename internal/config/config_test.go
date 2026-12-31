@@ -165,6 +165,7 @@ func TestParseRejects(t *testing.T) {
 		{"a number too big", "history = false\nx = 99999999999999999999", []string{"line 2"}},
 		{"no name", "[[connections]]\nadapter = \"file\"\npath = \"x\"", []string{"connection 1", "name"}},
 		{"name used twice", connection("adapter = \"file\"\npath = \"x\"\n") + connection("adapter = \"file\"\npath = \"y\""), []string{"work", "twice"}},
+		{"names that share a file on a Mac", connection("adapter = \"file\"\npath = \"x\"\n") + strings.Replace(connection("adapter = \"file\"\npath = \"y\""), "work", "WORK", 1), []string{`"WORK"`, `"work"`, "capitals"}},
 		{"no adapter", connection(""), []string{"work", "adapter", "server", "file"}},
 		{"unknown adapter", connection(`adapter = "oracle"`), []string{"work", "oracle", "server", "file"}},
 		{"unknown field", connection("adapter = \"file\"\npath = \"x\"\nhost = \"y\""), []string{"work", "host"}},
