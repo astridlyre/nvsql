@@ -43,6 +43,7 @@ type terminal struct {
 
 func open(t *testing.T, state app.State, config Config) *terminal {
 	t.Helper()
+	t.TempDir() // what comes first is cleaned up last: no folder of the test may go while Neovim writes to it
 	ctx, cancel := context.WithCancel(t.Context())
 	input, keyboard := io.Pipe()
 	term := &terminal{t: t, hangUp: cancel, screen: &lockedScreen{emulator: vt.NewEmulator(80, 24)}, keyboard: keyboard, done: make(chan error, 1), logs: &bytes.Buffer{}}

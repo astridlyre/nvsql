@@ -48,6 +48,7 @@ func startSession(t *testing.T, command []string, setup Setup, logger *slog.Logg
 	if setup.Keys == nil {
 		setup.Keys = keymap.ForNeovim(keymap.Default)
 	}
+	t.TempDir() // what comes first is cleaned up last: no folder of the test may go while Neovim writes to it
 	editor, err := Start(command, setup, Handlers{
 		Redraw: func(events [][]any) {
 			changes, err := screen.Decode(events)
