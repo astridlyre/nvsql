@@ -268,7 +268,7 @@ Assume nothing about how a database behaves. Required operations stay minimal; e
 To add a database: write a package that implements `db.Adapter`, run `dbtest.Run` on it, and add it to `adapters` in `cmd/nvsql/main.go`. The config file, password handling and sidebar follow from its `Description`.
 
 ### Connections
-- There is one connection at a time. Choosing another closes the old one first, so nobody runs a query on the wrong database.
+- There is one connection at a time. Choosing another lets go of the old one first, so nobody runs a query on the wrong database. Closing it takes its time while the new one opens.
 - Disconnecting takes a new ID too, so that a plan or an export that still ends on the old one keeps nobody waiting. The queries stay in the editor until another connection brings its own.
 - Every attempt has an ID, and answers carry it. `app` ignores late answers and closes connections nobody waits for any more.
 - `Dropped` means that a connection worked and is gone. The tree stays, and anything that needs the database connects again (`reopenFor`). `auto_reconnect` does so at once, with the pauses in `retries`. Never retry a rejected password by ourselves.

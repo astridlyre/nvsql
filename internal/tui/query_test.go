@@ -100,10 +100,8 @@ func TestClosingWaitsForTheQuery(t *testing.T) {
 			term.wait("the query", fake.saw("run wait"))
 			term.typeKeys(leave)
 			term.wait("the end", fake.saw("close work"))
-			fake.mu.Lock()
-			defer fake.mu.Unlock()
-			if events := strings.Join(fake.events, ", "); !strings.Contains(events, "stopped work, close work") {
-				t.Errorf("events: %s", events)
+			if !fake.sawInOrder("stopped work", "close work")("") {
+				t.Errorf("events: %q", fake.seen())
 			}
 		})
 	}

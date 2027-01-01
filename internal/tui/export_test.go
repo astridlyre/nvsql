@@ -118,9 +118,7 @@ func TestExportsThatEndEarly(t *testing.T) {
 			term.wait("the count", fake.saw("count slowly"))
 			term.typeKeys("ev" + dir + "/x\r")
 			term.waitFor("exporting, ") // and then how far it is
-			if !fake.saw("counted no more\nguard on\nstream slowly")("") {
-				t.Errorf("the count was still running: %q", fake.events)
-			}
+			term.wait("the export, after the count", fake.saw("counted no more\nguard on\nstream slowly"))
 			term.typeKeys(end)
 			switch name {
 			case "cancelled":
@@ -128,7 +126,7 @@ func TestExportsThatEndEarly(t *testing.T) {
 				term.typeKeys(ctrlW + "k\r")
 				term.wait("another run", fake.saw("stopped work\nguard off\nrun slowly"))
 			default:
-				term.wait("the end", fake.saw("stopped work\nguard off\nclose work"))
+				term.wait("the end", fake.sawInOrder("stopped work", "guard off", "close work")) // while another one opens
 			}
 			if name == "quit" {
 				term.waitForExit()

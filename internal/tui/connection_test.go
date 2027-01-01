@@ -43,6 +43,21 @@ func (f *fakeDB) saw(event string) func(string) bool {
 	}
 }
 
+// sawInOrder allows other events in between, such as those of another connection.
+func (f *fakeDB) sawInOrder(events ...string) func(string) bool {
+	return func(string) bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		next := 0
+		for _, event := range f.events {
+			if next < len(events) && event == events[next] {
+				next++
+			}
+		}
+		return next == len(events)
+	}
+}
+
 func (f *fakeDB) Describe() db.Description {
 	return db.Description{Name: "fake", Password: true, Syntax: sqltext.Syntax{Browse: "select * from <table>", Reading: map[string][]string{"many": nil, "slowly": nil, "select": nil}, Explained: []string{"select"}, Measured: []string{"select"}, Traced: []string{"select"}}}
 }
@@ -173,6 +188,12 @@ func (s fakeSession) Measure(_ context.Context, statement string) ([]db.Step, er
 // Stream gives "many" 5,000 rows; "slowly" goes on until it is cancelled.
 func (s fakeSession) Stream(ctx context.Context, statement string, sink db.Sink) error {
 	s.db.record("stream " + statement)
+	defer func() { // whoever noticed the cancel first: we, or the sink
+		if ctx.Err() != nil {
+			time.Sleep(50 * time.Millisecond)
+			s.db.record("stopped " + s.name)
+		}
+	}()
 	if err := sink.Columns([]string{"n"}); err != nil {
 		return err
 	}
@@ -181,8 +202,6 @@ func (s fakeSession) Stream(ctx context.Context, statement string, sink db.Sink)
 			time.Sleep(time.Millisecond)
 		}
 		if ctx.Err() != nil {
-			time.Sleep(50 * time.Millisecond)
-			s.db.record("stopped " + s.name)
 			return ctx.Err()
 		}
 		if err := sink.Row([]db.Value{{Kind: db.Number, Text: strconv.Itoa(i)}}); err != nil {
