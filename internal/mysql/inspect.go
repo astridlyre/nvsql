@@ -12,12 +12,12 @@ import (
 )
 
 // Definition implements db.Inspector.
-func (s *session) Definition(ctx context.Context, object db.Object) (string, error) {
-	conn, release, err := s.aside(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer release()
+func (s *session) Definition(ctx context.Context, object db.Object) (definition string, err error) {
+	err = s.aside(ctx, func(conn *sql.Conn) (err error) { definition, err = define(ctx, conn, object); return err })
+	return definition, err
+}
+
+func define(ctx context.Context, conn *sql.Conn, object db.Object) (string, error) {
 	rows, err := conn.QueryContext(ctx, "show create "+string(object.Kind)+" "+quote(object.Namespace)+"."+quote(object.Name))
 	if err != nil {
 		return "", err

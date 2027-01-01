@@ -69,22 +69,19 @@ func (s *session) About(ctx context.Context, table db.Object) (db.About, error) 
 }
 
 func (s *session) each(ctx context.Context, query string, table db.Object, add func(*sql.Rows) error) error {
-	conn, release, err := s.aside(ctx)
-	if err != nil {
-		return err
-	}
-	defer release()
-	rows, err := conn.QueryContext(ctx, query, table.Namespace, table.Name)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		if err := add(rows); err != nil {
+	return s.aside(ctx, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx, query, table.Namespace, table.Name)
+		if err != nil {
 			return err
 		}
-	}
-	return rows.Err()
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			if err := add(rows); err != nil {
+				return err
+			}
+		}
+		return rows.Err()
+	})
 }
 
 func addIndex(indexes []db.Index, rows *sql.Rows) ([]db.Index, error) {

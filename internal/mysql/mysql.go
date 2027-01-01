@@ -82,11 +82,7 @@ func (Adapter) Open(ctx context.Context, target db.Target) (db.Session, error) {
 	s.unverified = connector.elsewhere.Load() && !secure.Checked(target.Fields)
 	s.killer.SetMaxIdleConns(-1)
 	s.pool.SetConnMaxIdleTime(idleTime)
-	release := s.line.endWith(ctx)
-	err = conn.QueryRowContext(ctx, "select connection_id()").Scan(&s.id)
-	if !release() && err == nil {
-		err = ctx.Err() // it came too late: the line is closed
-	}
+	err = s.line.endWith(ctx, func() error { return conn.QueryRowContext(ctx, "select connection_id()").Scan(&s.id) })
 	if err != nil {
 		return nil, errors.Join(explain(err), s.Close())
 	}
@@ -114,21 +110,19 @@ type session struct {
 // Unverified implements db.Unverified.
 func (s *session) Unverified() bool { return s.unverified }
 
-// aside returns a connection for what must not wait for a query. It ends with ctx, whatever
+// aside lends a connection to work that must not wait for a query. It ends with ctx, whatever
 // it is doing.
-func (s *session) aside(ctx context.Context) (conn *sql.Conn, release func(), err error) {
-	if conn, err = s.pool.Conn(ctx); err != nil {
-		return nil, nil, explain(err)
+func (s *session) aside(ctx context.Context, work func(conn *sql.Conn) error) error {
+	conn, err := s.pool.Conn(ctx)
+	if err != nil {
+		return explain(err)
 	}
+	defer func() { _ = conn.Close() }() // it goes back to the pool
 	line, err := s.lines.lineOf(conn)
 	if err != nil {
-		return nil, nil, errors.Join(err, conn.Close())
+		return err
 	}
-	keep := line.endWith(ctx)
-	return conn, func() {
-		keep()
-		_ = conn.Close() // it goes back to the pool
-	}, nil
+	return line.endWith(ctx, func() error { return work(conn) })
 }
 
 // Ping implements db.Session.

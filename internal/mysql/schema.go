@@ -34,17 +34,19 @@ func (s *session) Schema(ctx context.Context) (db.Schema, error) {
 	return s.schema(ctx, maxColumns, maxObjects)
 }
 
-func (s *session) schema(ctx context.Context, columnLimit, objectLimit int) (db.Schema, error) {
-	conn, release, err := s.aside(ctx)
-	if err != nil {
-		return db.Schema{}, err
-	}
-	defer release()
+func (s *session) schema(ctx context.Context, columnLimit, objectLimit int) (schema db.Schema, err error) {
+	err = s.aside(ctx, func(conn *sql.Conn) (err error) {
+		schema, err = s.readSchema(ctx, conn, columnLimit, objectLimit)
+		return err
+	})
+	return schema, err
+}
 
+func (s *session) readSchema(ctx context.Context, conn *sql.Conn, columnLimit, objectLimit int) (db.Schema, error) {
 	// The session may have moved to another database. Asking it would have to
 	// wait for its query, and would wipe its warnings.
 	var schema db.Schema
-	err = conn.QueryRowContext(ctx, "select coalesce(max(db), '') from information_schema.processlist where id = ?", s.id).Scan(&schema.Current)
+	err := conn.QueryRowContext(ctx, "select coalesce(max(db), '') from information_schema.processlist where id = ?", s.id).Scan(&schema.Current)
 	if err != nil {
 		return db.Schema{}, err
 	}

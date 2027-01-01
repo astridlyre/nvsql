@@ -58,8 +58,6 @@ func (c *connector) Connect(ctx context.Context) (sqldriver.Conn, error) {
 			return true
 		})
 	}
-	release := line.endWith(ctx)
-	defer release()
 	local := secure.Local(line.RemoteAddr())
 	c.elsewhere.Store(!local)
 	if !local && c.settings.TLS == nil {
@@ -74,10 +72,14 @@ func (c *connector) Connect(ctx context.Context) (sqldriver.Conn, error) {
 		_ = line.Close()
 		return nil, err
 	}
-	conn, err := inner.Connect(ctx)
+	var conn sqldriver.Conn
+	err = line.endWith(ctx, func() (err error) { conn, err = inner.Connect(ctx); return err })
 	if err == nil {
 		c.lines.Store(conn, line)
 		return conn, nil
+	}
+	if conn != nil { // it came too late
+		_ = conn.Close()
 	}
 	_ = line.Close()
 	switch {
@@ -102,10 +104,15 @@ func (l *line) Close() error {
 	return l.TCPConn.Close()
 }
 
-// endWith closes the line when ctx ends, until release is called. That says whether it was
-// in time.
-func (l *line) endWith(ctx context.Context) (release func() bool) {
-	return context.AfterFunc(ctx, func() { _ = l.Close() })
+// endWith does some work with the line, and closes it when ctx ends. Then that is the reason
+// it returns, as the driver may notice first that the line is closed.
+func (l *line) endWith(ctx context.Context, work func() error) error {
+	release := context.AfterFunc(ctx, func() { _ = l.Close() })
+	err := work()
+	if !release() {
+		return ctx.Err()
+	}
+	return err
 }
 
 // lineOf returns the line of a connection from one of our pools.

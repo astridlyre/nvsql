@@ -6,6 +6,13 @@ What changes for people who use nvsql, newest first, in the form of
 (0.2.0) may change the config file, the keys, the command line or what a Neovim
 config can rely on, and says so here. A patch (0.1.1) never does.
 
+## [Unreleased]
+
+### Fixed
+
+- MySQL: if connecting or loading the names of tables took too long, the message could say
+  "invalid connection" instead.
+
 ## [0.5.0] - 2026-12-31
 
 ### Changed
