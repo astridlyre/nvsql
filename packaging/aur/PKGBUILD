@@ -4,7 +4,7 @@
 # checksums, so don't change those by hand.
 
 pkgname=nvsql-bin
-pkgver=0.4.1
+pkgver=0.5.0
 pkgrel=1
 pkgdesc='Terminal client for MySQL, PostgreSQL and SQLite, with Neovim inside'
 arch=(x86_64 aarch64)
@@ -24,8 +24,8 @@ conflicts=(nvsql)
 options=(!strip !debug) # it comes stripped
 source_x86_64=("$url/releases/download/v$pkgver/nvsql-v$pkgver-linux-amd64.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/nvsql-v$pkgver-linux-arm64.tar.gz")
-sha256sums_x86_64=('49ff440b7bfb61bc1bba6cff92b3e08ffd13f00dbbcee4a24fa5da3295a79611')
-sha256sums_aarch64=('a18a05a10f2220215bd01ccb24a1c3dab7f49603744cd88ca50a3e68c1f46247')
+sha256sums_x86_64=('e1186a668ce907d45a3bab226f64975f016b2456298ddb2432a329bfd3eb22c0')
+sha256sums_aarch64=('a8ff133a2ee0740bb8e0be35f09cbe2a31a271fe9d5f3df40771f307db645000')
 
 package() {
 	cd "nvsql-v$pkgver-linux-"*/ # the slash leaves out the archive itself
